@@ -104,12 +104,12 @@ RSpec.describe Gempilot::RBSTask do
 
     it "lists the bundle's default gems in the collection" do
       invoke("rbs:setup")
-      expect(gem_names(collection)).to include("erb")
+      expect(gem_names(collection)).to include("tsort")
     end
 
     it "pins the bundle's default gems" do
       invoke("rbs:setup")
-      expect(gem_names(lockfile)).to include("erb")
+      expect(gem_names(lockfile)).to include("tsort")
     end
   end
 
@@ -153,6 +153,18 @@ RSpec.describe Gempilot::RBSTask do
       invoke("rbs:setup")
       expect(Pathname("nested_gem/.gem_rbs_collection")).to be_directory
     end
+
+    context "when the outer project locks another default gem" do
+      before do
+        Pathname("Gemfile").write(%(source "https://rubygems.org"\ngem "rbs"\ngem "erb"\n))
+        Gempilot::Shell.run("bundle", "lock", "--local")
+      end
+
+      it "lists only the gem's own default gems" do
+        invoke("rbs:default_gems")
+        expect(gem_names(Pathname("nested_gem/rbs_collection.yaml"))).not_to include("erb")
+      end
+    end
   end
 
   describe "rbs:collection:install" do
@@ -179,7 +191,12 @@ RSpec.describe Gempilot::RBSTask do
 
     it "adds a default gem the bundle uses" do
       invoke("rbs:default_gems")
-      expect(gem_names(collection)).to include("erb")
+      expect(gem_names(collection)).to include("tsort")
+    end
+
+    it "leaves out a default gem only the running bundle uses" do
+      invoke("rbs:default_gems")
+      expect(gem_names(collection)).not_to include("erb")
     end
 
     it "adds only that one default gem" do
@@ -201,7 +218,7 @@ RSpec.describe Gempilot::RBSTask do
         collection.write(<<~YAML)
           path: .gem_rbs_collection
           gems:
-            - name: erb
+            - name: tsort
             - name: steep
               ignore: true
         YAML
@@ -214,7 +231,7 @@ RSpec.describe Gempilot::RBSTask do
 
       it "does not list a gem twice" do
         invoke("rbs:default_gems")
-        expect(gem_names(collection).count("erb")).to eq(1)
+        expect(gem_names(collection).count("tsort")).to eq(1)
       end
     end
   end

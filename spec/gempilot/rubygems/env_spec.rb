@@ -41,4 +41,30 @@ RSpec.describe Gempilot::Rubygems::Env do
       expect(default_gem_names).not_to include exclude_control
     end
   end
+
+  describe "#default_gems for another bundle's lockfile" do
+    subject(:env) { described_class.new(lockfile: root / "Gemfile.lock") }
+
+    let(:root) { Pathname(Dir.mktmpdir("env_spec")) }
+    let(:default_gem_names) { env.default_gems.map(&:name) }
+
+    before do
+      (root / "Gemfile").write(%(source "https://rubygems.org"\ngem "rbs"\n))
+      Gempilot::Shell.run("bundle", "lock", "--local", chdir: root, unbundled: true)
+    end
+
+    after { FileUtils.rm_r(root) }
+
+    it "includes a default gem that lockfile locks" do
+      expect(default_gem_names).to include("tsort")
+    end
+
+    it "leaves out a default gem only the running bundle locks" do
+      expect(default_gem_names).not_to include("erb")
+    end
+
+    it "lists a gem locked for several platforms once" do
+      expect(default_gem_names.count("prism")).to eq(1)
+    end
+  end
 end
