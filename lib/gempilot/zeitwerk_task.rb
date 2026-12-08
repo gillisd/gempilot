@@ -2,14 +2,39 @@ require "rake/tasklib"
 require_relative "../gempilot"
 
 module Gempilot
-  ## Rake tasks for validating and inspecting a gem's Zeitwerk loader.
+  ## Rake tasks that check and list what a gem's Zeitwerk loaders manage.
+  ## +zeitwerk:validate+ loads every file and fails if one doesn't define the
+  ## constant its name promises; +zeitwerk:all+ lists each constant and its file.
   ##
-  ## Owned by gempilot and consumed by generated gems via
-  ## <tt>require "gempilot/zeitwerk_task"; Gempilot::ZeitwerkTask.new</tt>, so
-  ## the logic rolls forward on a gempilot bump instead of being copied into
-  ## every gem's Rakefile. Each task boots a clean child process so eager
-  ## loading surfaces naming errors without polluting the Rake process.
+  ##   # Rakefile
+  ##   require "gempilot/zeitwerk_task"
+  ##   Gempilot::ZeitwerkTask.new
+  ##
+  ##   $ rake zeitwerk:all
+  ##   MyGem           /home/ada/my_gem/lib/my_gem
+  ##   MyGem::VERSION  /home/ada/my_gem/lib/my_gem/version.rb
   class ZeitwerkTask < Rake::TaskLib
+    # Child-process preamble: loads the gem, then collects the loaders rooted at or below its lib directory.
+    LOADERS_SCRIPT = <<~'RUBY'.freeze
+      lib, require_path = ARGV
+      require require_path
+      under_lib = ->(dir) { File.realpath(dir).then { |real| real == lib || real.start_with?("#{lib}/") } }
+      all_loaders = defined?(Zeitwerk::Loader) ? ObjectSpace.each_object(Zeitwerk::Loader).to_a : []
+      loaders = all_loaders.select { |loader| loader.dirs.any?(&under_lib) }
+      abort "Zeitwerk: no loader has a root directory under #{lib}" if loaders.empty?
+    RUBY
+
+    VALIDATE_SCRIPT = <<~RUBY.freeze
+      loaders.each { |loader| loader.eager_load(force: true) }
+      puts 'Zeitwerk: All files loaded successfully.'
+    RUBY
+
+    ALL_SCRIPT = <<~'RUBY'.freeze
+      rows = loaders.flat_map { |loader| loader.all_expected_cpaths.to_a }.sort_by(&:last)
+      width = rows.map { |_path, cpath| cpath.length }.max || 0
+      rows.each { |path, cpath| puts format("%-#{width}s  %s", cpath, path) }
+    RUBY
+
     attr_reader :project
 
     def initialize(root: Dir.pwd)
@@ -29,42 +54,18 @@ module Gempilot
 
     def define_validate_task
       desc "Verify all files follow Zeitwerk naming conventions"
-      task(:validate) { Shell.run(RbConfig.ruby, "-Ilib", "-e", validate_script) }
+      task(:validate) { run_with_loaders(VALIDATE_SCRIPT) }
     end
 
     def define_all_task
       desc "List every constant Zeitwerk manages and the file it expects"
-      task(:all) { Shell.run(RbConfig.ruby, "-Ilib", "-e", all_script) }
+      task(:all) { run_with_loaders(ALL_SCRIPT) }
     end
 
-    def entry_file
-      project.lib.join("#{project.require_path}.rb")
+    def run_with_loaders(script)
+      Shell.run(RbConfig.ruby, "-I", lib, "-e", LOADERS_SCRIPT + script, lib, project.require_path)
     end
 
-    def find_loader_script
-      <<~RUBY
-        require '#{project.require_path}'
-        loader = ObjectSpace.each_object(Zeitwerk::Loader)
-                            .find { |candidate| candidate.all_expected_cpaths.key?('#{entry_file}') }
-        abort 'Zeitwerk: no loader manages #{entry_file}' unless loader
-      RUBY
-    end
-
-    def validate_script
-      <<~RUBY
-        #{find_loader_script}
-        loader.eager_load(force: true)
-        puts 'Zeitwerk: All files loaded successfully.'
-      RUBY
-    end
-
-    def all_script
-      <<~RUBY
-        #{find_loader_script}
-        rows = loader.all_expected_cpaths.sort_by(&:last)
-        width = rows.map { |_path, cpath| cpath.length }.max || 0
-        rows.each { |path, cpath| puts format("%-\#{width}s  %s", cpath, path) }
-      RUBY
-    end
+    def lib = project.lib.realpath.to_s
   end
 end

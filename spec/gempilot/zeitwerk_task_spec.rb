@@ -115,4 +115,172 @@ RSpec.describe Gempilot::ZeitwerkTask do
       end
     end
   end
+
+  context "when a dependency also uses Zeitwerk" do
+    let(:entry_source) do
+      <<~RUBY
+        require "zeitwerk"
+        require_relative "../dep/other"
+        module MyGem
+          Zeitwerk::Loader.for_gem.setup
+        end
+      RUBY
+    end
+
+    before do
+      mkdir_p("dep/other")
+      File.write("dep/other.rb", %(module Other\n  Zeitwerk::Loader.for_gem.setup\nend\n))
+      File.write("dep/other/thing.rb", "module Other; class Thing; end; end\n")
+    end
+
+    describe "zeitwerk:validate" do
+      subject(:task) { Rake::Task["zeitwerk:validate"] }
+
+      it "validates the gem's own files" do
+        File.write("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n")
+
+        expect { task.invoke }
+          .to raise_error(Gempilot::Shell::CommandFailed)
+          .and output(a_string_including("oops.rb to define constant MyGem::Oops")).to_stderr_from_any_process
+      end
+    end
+
+    describe "zeitwerk:all" do
+      subject(:task) { Rake::Task["zeitwerk:all"] }
+
+      it "lists the gem's constants" do
+        expect { task.invoke }.to output(row("MyGem::VERSION", "/lib/my_gem/version.rb")).to_stdout_from_any_process
+      end
+
+      it "leaves out the dependency's constants" do
+        expect { task.invoke }.not_to output(a_string_including("Other::Thing")).to_stdout_from_any_process
+      end
+    end
+  end
+
+  context "when the loader is rooted below lib with push_dir" do
+    let(:entry_source) do
+      <<~RUBY
+        require "zeitwerk"
+        module MyGem
+          loader = Zeitwerk::Loader.new
+          loader.push_dir("\#{__dir__}/my_gem", namespace: MyGem)
+          loader.inflector.inflect("version" => "VERSION")
+          loader.setup
+        end
+      RUBY
+    end
+
+    describe "zeitwerk:validate" do
+      subject(:task) { Rake::Task["zeitwerk:validate"] }
+
+      it "passes" do
+        expect { task.invoke }
+          .to output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
+      end
+    end
+
+    describe "zeitwerk:all" do
+      subject(:task) { Rake::Task["zeitwerk:all"] }
+
+      it "lists the gem's constants" do
+        expect { task.invoke }.to output(row("MyGem::VERSION", "/lib/my_gem/version.rb")).to_stdout_from_any_process
+      end
+    end
+  end
+
+  context "when the gem is an extension (foo-bar in lib/foo/bar.rb)" do
+    let(:gem_name) { "foo-bar" }
+    let(:require_path) { "foo/bar" }
+    let(:module_name) { "Foo::Bar" }
+    let(:entry_source) do
+      <<~RUBY
+        require "zeitwerk"
+        module Foo
+          module Bar
+            Zeitwerk::Loader.for_gem_extension(Foo).setup
+          end
+        end
+      RUBY
+    end
+
+    describe "zeitwerk:validate" do
+      subject(:task) { Rake::Task["zeitwerk:validate"] }
+
+      it "fails when a file breaks the naming convention" do
+        File.write("lib/foo/bar/oops.rb", "module Foo; module Bar; class Correct; end; end; end\n")
+
+        expect { task.invoke }
+          .to raise_error(Gempilot::Shell::CommandFailed)
+          .and output(a_string_including("oops.rb to define constant Foo::Bar::Oops")).to_stderr_from_any_process
+      end
+    end
+
+    describe "zeitwerk:all" do
+      subject(:task) { Rake::Task["zeitwerk:all"] }
+
+      it "lists constants under the extension's namespace" do
+        expect { task.invoke }
+          .to output(row("Foo::Bar::VERSION", "/lib/foo/bar/version.rb")).to_stdout_from_any_process
+      end
+    end
+  end
+
+  describe "zeitwerk:validate with an unusual root" do
+    subject(:task) { Rake::Task["zeitwerk:validate"] }
+
+    context "when root is a relative path containing a quote" do
+      let(:root) { "o'brien" }
+
+      it "passes" do
+        expect { task.invoke }
+          .to output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
+      end
+    end
+
+    context "when root goes through a symlink" do
+      let(:root) do
+        File.symlink(".", "link")
+        File.join(Dir.pwd, "link")
+      end
+
+      it "passes" do
+        expect { task.invoke }
+          .to output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
+      end
+    end
+  end
+
+  describe "zeitwerk:validate without a usable loader" do
+    subject(:task) { Rake::Task["zeitwerk:validate"] }
+
+    context "when the gem does not use Zeitwerk" do
+      let(:entry_source) { "module MyGem; end\n" }
+
+      it "fails, naming the lib directory it searched" do
+        message = "Zeitwerk: no loader has a root directory under #{File.realpath("lib")}\n"
+
+        expect { task.invoke }
+          .to raise_error(Gempilot::Shell::CommandFailed)
+          .and output(a_string_including(message)).to_stderr_from_any_process
+      end
+    end
+
+    context "when the gem's loader was never set up" do
+      let(:entry_source) do
+        <<~RUBY
+          require "zeitwerk"
+          module MyGem
+            LOADER = Zeitwerk::Loader.for_gem
+          end
+        RUBY
+      end
+
+      it "fails with Zeitwerk's error" do
+        expect { task.invoke }
+          .to raise_error(Gempilot::Shell::CommandFailed)
+          .and output(a_string_including("Zeitwerk::SetupRequired")).to_stderr_from_any_process
+      end
+    end
+  end
 end
