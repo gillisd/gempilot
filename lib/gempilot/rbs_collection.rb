@@ -5,7 +5,7 @@ module Gempilot
   ## the standard libraries given, and returns what it added and removed.
   ##
   ##   collection = Gempilot::RBSCollection.new("rbs_collection.yaml")
-  ##   collection.sync_stdlib(%w[json], stdlib: Gempilot::RBSStdlib.new.names)
+  ##   collection.sync_stdlib(%w[json], stdlib: Gempilot::RBSStdlib.new)
   ##   # => [["json"], []]
   class RBSCollection
     ## Raised when the file is not shaped the way rbs reads it.
@@ -23,7 +23,8 @@ module Gempilot
     end
 
     # Adds the +required+ libraries that are missing and removes plain
-    # (+name+-only) entries for libraries in +stdlib+ that are not +required+.
+    # (+name+-only) entries for libraries in +stdlib+ that are not +required+, or
+    # that +stdlib+ says rbs retired.
     # Leaves the file untouched when nothing changes.
     def sync_stdlib(required, stdlib:)
       settings = load
@@ -52,7 +53,8 @@ module Gempilot
     end
 
     def stale?(entry, required, stdlib)
-      entry.keys == ["name"] && stdlib.include?(entry["name"]) && !required.include?(entry["name"])
+      name = entry["name"]
+      entry.keys == ["name"] && (stdlib.retired?(name) || (stdlib.include?(name) && !required.include?(name)))
     end
 
     def invalid(problem, value)

@@ -1,7 +1,20 @@
 module Gempilot
   class RBSStdlib
-    @names: Array[String]
+    # Anything that answers whether a name is a stdlib library, such as an RBSStdlib or an Array.
+    interface _Membership
+      def include?: (String name) -> bool
+    end
 
-    def names: () -> Array[String]
+    DEPRECATED: Array[String]
+
+    @retired_names: Array[String]
+
+    def include?: (String name) -> bool
+
+    def retired?: (String name) -> bool
+
+    private
+
+    def retired_names: () -> Array[String]
   end
 end

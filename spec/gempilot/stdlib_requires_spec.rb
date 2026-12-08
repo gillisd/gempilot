@@ -1,7 +1,7 @@
 require "spec_helper"
 
 RSpec.describe Gempilot::StdlibRequires do
-  subject(:stdlib_requires) { described_class.new(root, stdlib: Gempilot::RBSStdlib.new.names) }
+  subject(:stdlib_requires) { described_class.new(root, stdlib: Gempilot::RBSStdlib.new) }
 
   let(:root) { Pathname(Dir.mktmpdir("stdlib_requires_spec")) }
 
@@ -39,20 +39,24 @@ RSpec.describe Gempilot::StdlibRequires do
       expect(names_for(%(require "digest/sha2"\n))).to eq(["digest"])
     end
 
-    it "names net/smtp, a bundled gem, as net-smtp" do
-      expect(names_for(%(require "net/smtp"\n))).to eq(["net-smtp"])
+    it "leaves out net/smtp, a bundled gem that left stdlib" do
+      expect(names_for(%(require "net/smtp"\n))).to be_empty
+    end
+
+    it "leaves out logger, a bundled gem that left stdlib" do
+      expect(names_for(%(require "logger"\n))).to be_empty
+    end
+
+    it "names yaml, a default gem, as yaml" do
+      expect(names_for(%(require "yaml"\n))).to eq(["yaml"])
     end
 
     it "names random/formatter as random-formatter" do
       expect(names_for(%(require "random/formatter"\n))).to eq(["random-formatter"])
     end
 
-    it "names bigdecimal/math as the library rbs splits out, bigdecimal-math" do
-      expect(names_for(%(require "bigdecimal/math"\n))).to eq(["bigdecimal-math"])
-    end
-
-    it "names bigdecimal/util as bigdecimal" do
-      expect(names_for(%(require "bigdecimal/util"\n))).to eq(["bigdecimal"])
+    it "leaves out bigdecimal/math, whose rbs library is deprecated" do
+      expect(names_for(%(require "bigdecimal/math"\n))).to be_empty
     end
 
     it "names cgi/escape as cgi-escape" do

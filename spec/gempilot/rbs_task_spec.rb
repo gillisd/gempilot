@@ -290,6 +290,24 @@ RSpec.describe Gempilot::RBSTask do
       end
     end
 
+    context "when the collection lists a library rbs retired into a bundled gem" do
+      before do
+        collection.write("gems:\n  - name: json\n  - name: logger\n")
+        Pathname("lib/my_gem.rb").write(%(require "json"\nrequire "logger"\n))
+      end
+
+      it "removes it" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["json"])
+      end
+
+      it "says rbs retired it" do
+        expect { invoke("rbs:stdlib") }.to output(
+          "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib\n",
+        ).to_stdout
+      end
+    end
+
     context "when the collection lists a library rbs names after more of the path" do
       before do
         collection.write("gems:\n  - name: cgi-escape\n")

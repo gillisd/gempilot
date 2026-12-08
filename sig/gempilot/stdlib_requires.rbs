@@ -4,9 +4,9 @@ module Gempilot
     end
 
     @root: Pathname
-    @stdlib: Array[String]
+    @stdlib: RBSStdlib::_Membership
 
-    def initialize: (Pathname | String root, stdlib: Array[String]) -> void
+    def initialize: (Pathname | String root, stdlib: RBSStdlib::_Membership) -> void
 
     def names: () -> Array[String]
 

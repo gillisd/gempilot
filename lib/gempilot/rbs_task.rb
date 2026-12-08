@@ -63,10 +63,14 @@ module Gempilot
     end
 
     def sync_stdlib(yaml)
-      stdlib = RBSStdlib.new.names
+      stdlib = RBSStdlib.new
       added, removed = RBSCollection.new(yaml).sync_stdlib(StdlibRequires.new(root, stdlib:).names, stdlib:)
       added.each { puts "Added #{it} to #{yaml.basename}" }
-      removed.each { puts "Removed #{it} from #{yaml.basename}: no file in lib/ or exe/ requires it" }
+      removed.each { puts "Removed #{it} from #{yaml.basename}: #{removal_reason(stdlib, it)}" }
+    end
+
+    def removal_reason(stdlib, name)
+      stdlib.retired?(name) ? "rbs no longer ships it as stdlib" : "no file in lib/ or exe/ requires it"
     end
 
     def define_clobber_task

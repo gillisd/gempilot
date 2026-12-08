@@ -4,15 +4,19 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 
 ```yaml
 # Terms
-#   stdlib library — a directory name under the rbs gem's stdlib/ in the bundle that
-#                    runs rake (e.g. "socket", "io-console", "net-http", "pathname").
+#   stdlib library — a name rbs collection treats as stdlib: RBS::Collection::Sources::Stdlib
+#                    .instance.has?(name, nil) in the bundle that runs rake
+#                    (e.g. "socket", "io-console", "net-http", "pathname"),
+#                    minus what rbs retired: LockfileGenerator::ALUMNI_STDLIBS keys (logger, net-smtp,
+#                    bigdecimal, csv, cgi, base64, ...) and "bigdecimal-math". rbs warns about those
+#                    entries and asks for them to be deleted; their gems resolve through Gemfile.lock.
 #                    This is the ONLY membership test, for adding AND removing.
 #                    RubyGems' default gem list is no longer consulted for membership.
 #   library name   — what a require path maps to: the first of these that is a stdlib library
-#                      1. the path's hyphenated prefixes, longest first (a/b/c → a-b-c, a-b)
-#                         rbs names some libraries after more of the path than the gem does
-#                      2. Gem.find_default_spec(path)&.name           (RubyGems: default gems)
-#                      3. Gem::Specification.find_by_path(path)&.name (RubyGems: bundled/installed gems)
+#                      1. Gem.find_default_spec(path)&.name           (RubyGems: default gems)
+#                      2. Gem::Specification.find_by_path(path)&.name (RubyGems: bundled/installed gems)
+#                      3. the path's hyphenated prefixes, longest first (a/b/c → a-b-c, a-b):
+#                         rbs's names for libraries that are not gems (cgi/escape → cgi-escape)
 #                      4. the path's first segment (socket, digest: not gems at all)
 #                    none matches → the require is not stdlib and is left out.
 #
@@ -23,11 +27,12 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   "io/console"    → io-console      yes   (first segment "io" is WRONG)
 #   "net/http"      → net-http        yes   (first segment "net" is WRONG)
 #   "digest/sha2"   → digest          yes   (no default spec; first-segment fallback)
-#   "net/smtp"      → net-smtp        yes   (bundled gem, not a default gem)
+#   "yaml"          → yaml            yes   (default gem)
 #   "random/formatter" → random-formatter yes
-#   "bigdecimal/math"  → bigdecimal-math  yes (RubyGems says bigdecimal; rbs splits it out)
-#   "bigdecimal/util"  → bigdecimal       yes
-#   "cgi/escape"    → cgi-escape      yes
+#   "cgi/escape"    → cgi-escape      yes   (not a gem; rbs's hyphenated name)
+#   "net/smtp"      → net-smtp        no    (retired by rbs: bundled gem)
+#   "logger"        → logger          no    (retired by rbs: bundled gem)
+#   "bigdecimal/math" → bigdecimal / bigdecimal-math  no (both retired by rbs)
 #   "socket"        → socket          yes   (not a default gem)
 #   "pathname"      → pathname        yes   (not a default gem)
 #   "tsort"         → tsort           yes
@@ -59,16 +64,18 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 
 unit_specs:
   Gempilot::RBSStdlib:
-    # Role: lists the stdlib libraries the bundle's rbs ships signatures for.
-    # Data source: Gem::Specification.find_by_name("rbs").gem_dir + "/stdlib", child dir names.
-    # Sole source of the stdlib set; StdlibRequires and RBSTask both receive it, neither recomputes it.
-    "#names":
-      - includes "socket", "io-console", "net-http", "pathname", "json"
-      - excludes "english", "ruby2_keywords", "rake"
-      - is sorted
+    # Role: answers whether a name is a stdlib library, the way rbs collection does.
+    # Data source: RBS::Collection::Sources::Stdlib.instance.has?(name, nil); requires rbs lazily.
+    # Sole stdlib authority; RBSTask passes one instance to StdlibRequires and RBSCollection.
+    "#include?":
+      - true for "socket", "pathname", "io-console", "net-http", "cgi-escape", "random-formatter", "json"
+      - false for "english", "ruby2_keywords", "rake", "io", "net"
+      - false for "logger", "net-smtp", "bigdecimal", "csv", "bigdecimal-math"   # retired
+    "#retired?":
+      - true for "logger", "bigdecimal-math"; false for "json"
 
   Gempilot::StdlibRequires:
-    # new(root, stdlib:) — stdlib is RBSStdlib#names, passed in, used verbatim.
+    # new(root, stdlib:) — stdlib answers include?(name): an RBSStdlib, or an Array in specs.
     # Scans root/lib/**/*.rb (files only) and root/exe/* files whose first line is a ruby shebang.
     # Counts only `require "<literal>"` with no receiver, at ANY depth.
     "#names":
@@ -79,11 +86,12 @@ unit_specs:
       - 'require "net/http"'                  → ["net-http"]
       - 'require "digest/sha2"'               → ["digest"]
       - 'require "socket"'                    → ["socket"]
-      - 'require "net/smtp"'                  → ["net-smtp"]
+      - 'require "yaml"'                      → ["yaml"]
       - 'require "random/formatter"'          → ["random-formatter"]
-      - 'require "bigdecimal/math"'           → ["bigdecimal-math"]
-      - 'require "bigdecimal/util"'           → ["bigdecimal"]
       - 'require "cgi/escape"'                → ["cgi-escape"]
+      - 'require "net/smtp"'                  → []
+      - 'require "logger"'                    → []
+      - 'require "bigdecimal/math"'           → []
       - 'require "English"'                   → []
       - 'require "ruby2_keywords"'            → []
       - 'require "rake"'                      → []
@@ -95,7 +103,7 @@ unit_specs:
       - 'require "socket"' + 'require "json"' + 'require "io/console"' → ["io-console", "json", "socket"]  # sorted
       - json required from lib/my_gem.rb AND lib/my_gem/parser.rb → ["json"]  # once
       - socket required only from lib/my_gem/parser.rb → includes "socket"
-      - new(root, stdlib: ["json"]) with json and socket required → ["json"]
+      - new(root, stdlib: ["json"]) with json and socket required → ["json"]  # uses what it is given
       - lib/my_gem/types.rb is a directory → skipped, no crash
       - lib/my_gem/broken.rb with a syntax error → raises ParseError starting "lib/my_gem/broken.rb:"
       - exe/my_gem with "#!/usr/bin/env ruby\nrequire \"optparse\"" → ["optparse"]
@@ -133,6 +141,9 @@ integration_specs:
       # "# Keep this comment\npath: .gem_rbs_collection\ngems:\n  - name: json\n"
       - file bytes unchanged (comment kept)
       - prints nothing
+    collection lists json and logger, lib requires json and logger:
+      - gem_names == ["json"]
+      - prints "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"
     collection lists cgi-escape, lib requires cgi/escape:
       - gem_names == ["cgi-escape"]
     invalid file:
@@ -184,7 +195,7 @@ docs:
 cleanup:
   - env_spec: delete the "loaded gems" describe (it only guarded removed #default_gems)
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
-  - sig/ updated for RBSStdlib, RBSCollection and StdlibRequires#initialize(root, stdlib:)
+  - sig/ updated for RBSStdlib (with the _Membership interface), RBSCollection and StdlibRequires
 
 # Out of scope
 #   - requires computed at runtime, autoload, Kernel.require with a receiver

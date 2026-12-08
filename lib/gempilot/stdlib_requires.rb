@@ -9,7 +9,7 @@ module Gempilot
   ##   require "json"
   ##
   ##   require "gempilot"
-  ##   Gempilot::StdlibRequires.new("my_gem", stdlib: Gempilot::RBSStdlib.new.names).names
+  ##   Gempilot::StdlibRequires.new("my_gem", stdlib: Gempilot::RBSStdlib.new).names
   ##   # => ["io-console", "json"]
   class StdlibRequires
     ## Raised for a source file that Ruby cannot parse.
@@ -26,13 +26,11 @@ module Gempilot
 
     private
 
-    # rbs names some libraries after more of the path than the gem does
-    # (bigdecimal/math is bigdecimal-math), so its longest hyphenated match wins.
-    # RubyGems then names the gem that holds the file.
+    # RubyGems names the gem that holds the file. Libraries that are not gems
+    # (cgi/escape is cgi-escape, socket is socket) go by rbs's hyphenated name.
     def library_name(path)
-      candidates = hyphenated_prefixes(path) +
-                   [Gem.find_default_spec(path)&.name, Gem::Specification.find_by_path(path)&.name,
-                    path.split("/").first]
+      candidates = [Gem.find_default_spec(path)&.name, Gem::Specification.find_by_path(path)&.name,
+                    *hyphenated_prefixes(path), path.split("/").first]
       candidates.find { @stdlib.include?(it) }
     end
 
