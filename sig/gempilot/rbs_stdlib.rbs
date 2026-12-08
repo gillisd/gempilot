@@ -1,0 +1,7 @@
+module Gempilot
+  class RBSStdlib
+    @names: Array[String]
+
+    def names: () -> Array[String]
+  end
+end

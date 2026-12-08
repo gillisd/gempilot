@@ -1,12 +1,15 @@
 module Gempilot
   class StdlibRequires
     @root: Pathname
+    @stdlib: Array[String]
 
-    def initialize: (Pathname | String root) -> void
+    def initialize: (Pathname | String root, stdlib: Array[String]) -> void
 
     def names: () -> Array[String]
 
     private
+
+    def library_name: (String path) -> String
 
     def sources: () -> Array[Pathname]
 

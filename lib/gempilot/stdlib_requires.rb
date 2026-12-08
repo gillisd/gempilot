@@ -1,21 +1,30 @@
 require "prism"
 
 module Gempilot
-  ## Lists the default gems (the libraries that ship with Ruby) that a gem's own
-  ## code in +lib/+ and +exe/+ requires.
+  ## Lists the standard libraries that a gem's own code in +lib/+ and +exe/+
+  ## requires, named the way +rbs_collection.yaml+ names them.
   ##
-  ##   Gempilot::StdlibRequires.new("my_gem").names # => ["json", "optparse"]
+  ##   # lib/my_gem.rb
+  ##   require "io/console"
+  ##   require "json"
+  ##
+  ##   Gempilot::StdlibRequires.new("my_gem", stdlib: Gempilot::RBSStdlib.new.names).names
+  ##   # => ["io-console", "json"]
   class StdlibRequires
-    def initialize(root)
+    def initialize(root, stdlib:)
       @root = Pathname(root)
+      @stdlib = stdlib
     end
 
     def names
-      default_gems = Rubygems::Env.new.all_default_gems.map(&:name)
-      required_paths.map { it.split("/").first }.uniq.select { default_gems.include?(it) }.sort
+      required_paths.map { library_name(it) }.uniq.select { @stdlib.include?(it) }.sort
     end
 
     private
+
+    def library_name(path)
+      Gem.find_default_spec(path)&.name || path.split("/").first
+    end
 
     def sources
       @root.glob("lib/**/*.rb") + @root.glob("exe/*").select(&:file?)

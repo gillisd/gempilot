@@ -4,7 +4,8 @@ require "yaml"
 require_relative "../gempilot"
 
 module Gempilot
-  ## Defines rake tasks that install and validate a gem's RBS collection.
+  ## Defines rake tasks that install and validate a gem's RBS collection. +rake setup+
+  ## also lists the standard libraries the gem requires in +rbs_collection.yaml+.
   ##
   ##   # Rakefile
   ##   require "gempilot/rbs_task"
@@ -32,7 +33,7 @@ module Gempilot
         define_setup_task
         define_clobber_task
         define_validate_task
-        define_default_gems_task
+        define_stdlib_task
         namespace(:collection) { define_collection_tasks }
       end
       define_top_level_hooks
@@ -46,30 +47,28 @@ module Gempilot
 
     def define_setup_task
       desc "Install the rbs collection rbs_collection.lock.yaml pins"
-      task setup: ["rbs:default_gems", "rbs:collection:install"]
+      task setup: ["rbs:stdlib", "rbs:collection:install"]
     end
 
-    def define_default_gems_task
+    def define_stdlib_task
       yaml = collection_yaml
-      stdlib = StdlibRequires.new(root)
       desc "Sync rbs_collection.yaml with the stdlib the gem's code requires"
-      task(default_gems: ["rbs:collection:init"]) { sync_collection_gems(yaml, stdlib.names) }
+      task(stdlib: ["rbs:collection:init"]) do
+        stdlib = RBSStdlib.new.names
+        sync_collection_gems(yaml, stdlib, StdlibRequires.new(root, stdlib:).names)
+      end
     end
 
-    def sync_collection_gems(yaml, names)
+    def sync_collection_gems(yaml, stdlib, names)
       collection = YAML.load_file(yaml) || {}
-      kept = (collection.fetch("gems", nil) || []).reject { stale_stdlib?(it, names) }
+      kept = (collection["gems"] || []).reject { stale_stdlib?(it, stdlib, names) }
       missing = names - kept.map { it["name"] }
       collection["gems"] = kept + missing.map { { "name" => it } }
       yaml.write(YAML.dump(collection))
     end
 
-    def stale_stdlib?(entry, names)
-      entry.keys == ["name"] && default_gem_names.include?(entry["name"]) && !names.include?(entry["name"])
-    end
-
-    def default_gem_names
-      @default_gem_names ||= Rubygems::Env.new.all_default_gems.map(&:name)
+    def stale_stdlib?(entry, stdlib, names)
+      entry.keys == ["name"] && stdlib.include?(entry["name"]) && !names.include?(entry["name"])
     end
 
     def define_clobber_task
