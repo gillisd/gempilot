@@ -41,25 +41,37 @@ module Gempilot
       end
 
       def project
-        @project ||= Project.new(Dir.pwd, name: @gem_name)
+        @project ||= Project.new(name: @gem_name)
       end
 
       def gem_constant(input)
         constant = GemConstant.new(input: input, gem_module: gem_module, require_path: @require_path)
-        refuse("#{input} is not a constant name.") unless constant.valid?
+        refuse("#{input} is not a constant name gempilot can name a file after.") unless constant.valid?
         refuse("#{input} is the gem's own module; its file is the gem's entry point.") if constant.own_parts.empty?
 
         constant
       end
 
-      # A command's constant, named the way CommandKit's auto-loader will look it up from its file name.
+      # A command's constant and file, both named by CommandKit's inflector: its auto-loader camelizes the file
+      # name to find the class, and camelizing does not always undo underscoring (a_b becomes AB, and AB becomes ab).
       def command_constant(name)
-        file_name = begin
+        basename = command_file_name(name)
+        constant = GemConstant.new(input: "#{gem_module}::CLI::Commands::#{CommandKit::Inflector.camelize(basename)}",
+                                   gem_module: gem_module, require_path: @require_path, basename: basename)
+        refuse("#{name} is not a command name.") unless constant.valid?
+
+        constant
+      end
+
+      def command_file_name(name)
+        basename = begin
           CommandKit::Inflector.underscore(CommandKit::Inflector.demodularize(name))
         rescue ArgumentError
-          refuse("#{name} is not a command name.")
+          ""
         end
-        gem_constant("#{gem_module}::CLI::Commands::#{CommandKit::Inflector.camelize(file_name)}")
+        refuse("#{name} is not a command name.") if basename.empty?
+
+        basename
       end
     end
   end

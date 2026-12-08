@@ -7,11 +7,9 @@ RSpec.describe Gempilot::CLI::GemScaffold do
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
-  def create(name, *options) = command.main(scaffold_arguments(name, *options))
-
   describe "generated loader setup" do
     context "when the gem is flat" do
-      before { create("test_gem") }
+      before { scaffold("test_gem") }
 
       it "configures the loader with a tap setup" do
         main_rb = read("test_gem/lib/test_gem.rb")
@@ -29,7 +27,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
     end
 
     context "when the gem is a hyphenated extension" do
-      before { create("gempilot-encryption") }
+      before { scaffold("gempilot-encryption") }
 
       it "configures the extension loader with a tap setup" do
         entry = read("gempilot-encryption/lib/gempilot/encryption.rb")

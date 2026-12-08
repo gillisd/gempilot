@@ -10,28 +10,23 @@ RSpec.describe Gempilot::CLI::Commands::New do
 
   let(:stdout) { StringIO.new }
 
-  # Runs the command inside +gem+, a directory below the example's working directory.
-  def generate_in(gem, *arguments)
-    Dir.chdir(gem) { command.main(arguments) }
-  end
-
   context "when the gem's loader inflects its module (HTMLUtils in html_utils)" do
     before { scaffold_gem("html_utils", "--module", "HTMLUtils") }
 
     it "nests a bare class under the module as the gem's loader names it" do
-      generate_in("html_utils", "class", "Parser")
+      Dir.chdir("html_utils") { command.main(["class", "Parser"]) }
 
       expect(read("html_utils/lib/html_utils/parser.rb")).to include("module HTMLUtils\n")
     end
 
     it "accepts the module as the root of a qualified class" do
-      generate_in("html_utils", "class", "HTMLUtils::Parser")
+      Dir.chdir("html_utils") { command.main(["class", "HTMLUtils::Parser"]) }
 
       expect(Pathname("html_utils/lib/html_utils/parser.rb")).to exist
     end
 
     it "nests a command under the module as the gem's loader names it" do
-      generate_in("html_utils", "command", "deploy")
+      Dir.chdir("html_utils") { command.main(["command", "deploy"]) }
 
       expect(read("html_utils/lib/html_utils/cli/commands/deploy.rb")).to include("module HTMLUtils\n")
     end
@@ -41,17 +36,14 @@ RSpec.describe Gempilot::CLI::Commands::New do
     before { scaffold_gem("rspec-foo", "--module", "RSpec::Foo") }
 
     it "puts a sibling of the extension in the base gem's directory" do
-      generate_in("rspec-foo", "class", "RSpec::Widget")
+      Dir.chdir("rspec-foo") { command.main(["class", "RSpec::Widget"]) }
 
       expect(Pathname("rspec-foo/lib/rspec/widget.rb")).to exist
     end
   end
 
   context "when the gem can't be loaded to ask its loader for the module" do
-    before do
-      write_gem("my_gem", "MyGem")
-      write_entry_file("my_gem", "module MyGem; end\n")
-    end
+    before { write_gem("my_gem", "MyGem", entry: loaderless_entry("MyGem")) }
 
     it "refuses to generate a class" do
       expect(command.main(%w[class Widget])).to eq(1)
@@ -98,6 +90,22 @@ RSpec.describe Gempilot::CLI::Commands::New do
     it "refuses a command whose name can't be a constant" do
       expect(command.main(%w[command 2fa])).to eq(1)
     end
+
+    it "refuses an empty command name, naming what was typed" do
+      command.main(["command", "::"])
+
+      expect(stdout.string).to include(":: is not a command name.")
+    end
+
+    it "refuses a constant gempilot can't name a file after" do
+      expect(command.main(%w[class Ω])).to eq(1)
+    end
+
+    it "prints no banner for a constant it refuses" do
+      command.main(%w[class Ω])
+
+      expect(stdout.string).not_to include("Adding")
+    end
   end
 
   describe "command names" do
@@ -115,11 +123,23 @@ RSpec.describe Gempilot::CLI::Commands::New do
       expect(read("lib/my_gem/cli/commands/html_export.rb")).to include("the html-export command")
     end
 
+    it "keeps the file name CommandKit will look up when camelizing would lose it" do
+      command.main(%w[command a-b])
+
+      expect(read("lib/my_gem/cli/commands/a_b.rb")).to include("class AB < Command")
+    end
+
+    it "names the generated test after the same file name" do
+      command.main(%w[command a-b])
+
+      expect(Pathname("test/my_gem/cli/commands/a_b_test.rb")).to exist
+    end
+
     context "when the gem's own module is CLI" do
       before { scaffold_gem("cli") }
 
       it "still nests the command under the gem's CLI namespace" do
-        generate_in("cli", "command", "deploy")
+        Dir.chdir("cli") { command.main(["command", "deploy"]) }
 
         expect(Pathname("cli/lib/cli/cli/commands/deploy.rb")).to exist
       end

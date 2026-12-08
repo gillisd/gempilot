@@ -7,11 +7,6 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
-  # Runs the command inside +gem+, a directory below the example's working directory.
-  def destroy_in(gem, *arguments)
-    Dir.chdir(gem) { command.main(arguments) }
-  end
-
   context "when the gem's module does not underscore to its require path (OAuth2 in oauth2)" do
     before do
       scaffold_gem("oauth2", "--module", "OAuth2")
@@ -19,13 +14,13 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
     end
 
     it "finds a class given with the module" do
-      destroy_in("oauth2", "class", "OAuth2::Token")
+      Dir.chdir("oauth2") { command.main(["class", "OAuth2::Token"]) }
 
       expect(Pathname("oauth2/lib/oauth2/token.rb")).not_to exist
     end
 
     it "finds a class given bare" do
-      destroy_in("oauth2", "class", "Token")
+      Dir.chdir("oauth2") { command.main(["class", "Token"]) }
 
       expect(Pathname("oauth2/lib/oauth2/token.rb")).not_to exist
     end
@@ -33,8 +28,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
 
   context "when the gem can't be loaded to ask its loader for the module" do
     before do
-      write_gem("my_gem", "MyGem")
-      write_entry_file("my_gem", "module MyGem; end\n")
+      write_gem("my_gem", "MyGem", entry: loaderless_entry("MyGem"))
       write_file("lib/my_gem/widget.rb", "# placeholder\n")
     end
 
@@ -67,12 +61,26 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
     before do
       write_gem("my_gem", "MyGem")
       write_file("lib/my_gem/cli/commands/html_export.rb", "# placeholder\n")
+      write_file("lib/my_gem/cli/commands/a_b.rb", "# placeholder\n")
+      write_file("lib/my_gem/cli/commands/ab.rb", "# placeholder\n")
     end
 
     it "finds a command by the name gempilot new would give its file" do
       command.main(%w[command HTMLExport])
 
       expect(Pathname("lib/my_gem/cli/commands/html_export.rb")).not_to exist
+    end
+
+    it "removes the file CommandKit's inflector names, when camelizing would lose it" do
+      command.main(%w[command a-b])
+
+      expect(Pathname("lib/my_gem/cli/commands/a_b.rb")).not_to exist
+    end
+
+    it "leaves a different command's file alone" do
+      command.main(%w[command a-b])
+
+      expect(Pathname("lib/my_gem/cli/commands/ab.rb")).to exist
     end
   end
 end

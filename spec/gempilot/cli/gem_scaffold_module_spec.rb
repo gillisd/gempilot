@@ -7,11 +7,9 @@ RSpec.describe Gempilot::CLI::GemScaffold do
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
-  def create(name, *options) = command.main(scaffold_arguments(name, *options))
-
   describe "--module" do
     context "when the module is an acronym the gem name doesn't camelize to" do
-      before { create("html_utils", "--module", "HTMLUtils") }
+      before { scaffold("html_utils", "--module", "HTMLUtils") }
 
       it "names the entry file's module as given" do
         expect(read("html_utils/lib/html_utils.rb")).to include("module HTMLUtils\n")
@@ -36,7 +34,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
     end
 
     context "when the module is what the gem name camelizes to" do
-      before { create("test_gem", "--module", "TestGem") }
+      before { scaffold("test_gem", "--module", "TestGem") }
 
       it "adds no inflection" do
         expect(read("test_gem/lib/test_gem.rb")).to include("LOADER = Zeitwerk::Loader.for_gem.tap(&:setup)")
@@ -44,7 +42,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
     end
 
     context "when the gem is an extension of an acronym gem" do
-      before { create("html_utils-parser", "--module", "HTMLUtils::Parser") }
+      before { scaffold("html_utils-parser", "--module", "HTMLUtils::Parser") }
 
       it "extends the base module as given" do
         expect(read("html_utils-parser/lib/html_utils/parser.rb")).to include("for_gem_extension(HTMLUtils)")
@@ -57,7 +55,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
     end
 
     context "when an extension's own module is an acronym" do
-      before { create("html_utils-xml", "--module", "HTMLUtils::XML") }
+      before { scaffold("html_utils-xml", "--module", "HTMLUtils::XML") }
 
       it "inflects the extension's file name only" do
         expect(read("html_utils-xml/lib/html_utils/xml.rb"))
@@ -65,15 +63,23 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       end
     end
 
+    context "when the gem extends a namespace two levels deep (a-b-c)" do
+      before { scaffold("a-b-c", "--module", "A::B::C") }
+
+      it "extends the namespace it sits in, so the gem's own loader names its module" do
+        expect(Gempilot::Project.new("a-b-c").module_name).to eq("A::B::C")
+      end
+    end
+
     context "when the module has a different number of segments than the gem name" do
       it "exits with an error" do
-        expect(create("html_utils", "--module", "HTML::Utils")).to eq(1)
+        expect(scaffold("html_utils", "--module", "HTML::Utils")).to eq(1)
       end
     end
 
     context "when the module is not a constant path" do
       it "exits with an error" do
-        expect(create("html_utils", "--module", "html_utils")).to eq(1)
+        expect(scaffold("html_utils", "--module", "html_utils")).to eq(1)
       end
     end
   end

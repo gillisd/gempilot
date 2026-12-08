@@ -9,8 +9,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
   def use_rspec
-    mkdir_p("spec")
-    File.write("spec/spec_helper.rb", "")
+    write_file("spec/spec_helper.rb", "")
   end
 
   describe "generated helper requires" do

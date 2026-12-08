@@ -20,16 +20,40 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
       expect(gem_loaders.ask("arguments", "one", "two")).to eq(%w[one two])
     end
 
-    it "ignores what the gem prints while loading, terminated or not" do
+    it "ignores what the gem prints while loading" do
       write_entry_file("my_gem", zeitwerk_entry("MyGem", configuration: 'print "loading..."'))
 
       expect(gem_loaders.ask("loaders.size")).to eq(1)
+    end
+
+    it "is not fooled by a gem that prints something shaped like an answer" do
+      write_entry_file("my_gem", zeitwerk_entry("MyGem", configuration: %(puts '{"value": "forged"}')))
+
+      expect(gem_loaders.ask("loaders.size")).to eq(1)
+    end
+
+    it "answers a question that spans lines and contains a percent sign" do
+      expect(gem_loaders.ask("total = 7\ntotal % 4")).to eq(3)
     end
 
     it "runs from wherever the caller is, not only the gem's directory" do
       answer = gem_loaders.then { |loaders| Dir.chdir("lib") { loaders.ask("loaders.size") } }
 
       expect(answer).to eq(1)
+    end
+
+    context "when the question exits" do
+      let(:quiet) { true }
+
+      it "raises Error" do
+        expect { gem_loaders.ask("exit") }.to raise_error(described_class::Error)
+      end
+    end
+
+    context "when the answer can't be written as JSON" do
+      it "raises Error with the reason" do
+        expect { gem_loaders.ask("Float::NAN") }.to raise_error(described_class::Error, /GeneratorError/)
+      end
     end
 
     context "when the question raises" do
@@ -42,7 +66,7 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
     context "when the gem has no Zeitwerk loader" do
       let(:quiet) { true }
 
-      before { write_entry_file("my_gem", "module MyGem; end\n") }
+      before { write_entry_file("my_gem", loaderless_entry("MyGem")) }
 
       it "raises Error naming the gem" do
         expect { gem_loaders.ask("loaders.size") }
@@ -93,6 +117,11 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
 
       it "raises Shell::CommandFailed" do
         expect { gem_loaders.run("abort") }.to raise_error(Gempilot::Shell::CommandFailed)
+      end
+
+      it "names a one-line command, not the script's source" do
+        expect { gem_loaders.run("abort") }
+          .to raise_error(Gempilot::Shell::CommandFailed, satisfy("be one line") { it.lines.one? })
       end
     end
   end

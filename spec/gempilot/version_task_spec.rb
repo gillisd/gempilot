@@ -130,12 +130,9 @@ RSpec.describe Gempilot::VersionTask do
   end
 
   context "when the gem's loader inflects its module (HTMLUtils in html_utils)" do
-    let(:inflection) { 'loader.inflector.inflect("html_utils" => "HTMLUtils")' }
-
     before do
       rm_rf(%w[lib my_gem.gemspec])
-      write_gem("html_utils", "HTMLUtils", version: "1.0.0")
-      write_entry_file("html_utils", zeitwerk_entry("HTMLUtils", configuration: inflection))
+      write_gem("html_utils", "HTMLUtils", version: "1.0.0", configuration: inflect("html_utils" => "HTMLUtils"))
     end
 
     it "bumps the version" do

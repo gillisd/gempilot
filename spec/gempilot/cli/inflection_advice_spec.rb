@@ -23,8 +23,7 @@ RSpec.describe Gempilot::CLI::InflectionAdvice, :tmpdir do
   end
 
   before do
-    write_gem("my_gem", "MyGem")
-    write_entry_file("my_gem", entry_source)
+    write_gem("my_gem", "MyGem", entry: entry_source)
     write_file(constant.lib_path)
   end
 
@@ -88,14 +87,24 @@ RSpec.describe Gempilot::CLI::InflectionAdvice, :tmpdir do
       let(:input) { "Concerns::Thing" }
       let(:loader_configuration) { %(loader.collapse("\#{__dir__}/my_gem/concerns")) }
 
-      it "names what the loader expects, which no inflection can change" do
+      it "names what the loader expects and offers no inflection, since the directory adds no namespace" do
         expect(advice.lines)
           .to eq(["Zeitwerk expects lib/my_gem/concerns/thing.rb to define MyGem::Thing, not MyGem::Concerns::Thing."])
       end
     end
 
+    context "when the loader collapses the directory of a file that needs an inflection" do
+      let(:input) { "API::HTMLThing" }
+      let(:loader_configuration) { %(loader.collapse("\#{__dir__}/my_gem/api")) }
+
+      it "offers the file's inflection and none for the collapsed directory" do
+        expect(advice.lines.last(2))
+          .to eq(["Add to your loader:", '  loader.inflector.inflect("html_thing" => "HTMLThing")'])
+      end
+    end
+
     context "when the gem has no Zeitwerk loader" do
-      let(:entry_source) { "module MyGem; end\n" }
+      let(:entry_source) { loaderless_entry("MyGem") }
 
       it "says the loader could not be asked" do
         expect(advice.lines).to contain_exactly(could_not_ask)
@@ -103,7 +112,7 @@ RSpec.describe Gempilot::CLI::InflectionAdvice, :tmpdir do
     end
 
     context "when the gem fails to load" do
-      let(:entry_source) { %(raise "broken entry file"\n) }
+      let(:entry_source) { GemLayout::BROKEN_ENTRY }
 
       it "says the loader could not be asked" do
         expect(advice.lines).to contain_exactly(could_not_ask)

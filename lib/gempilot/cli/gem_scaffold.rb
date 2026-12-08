@@ -105,7 +105,7 @@ module Gempilot
         @module_name = options[:module] || @require_path.camelize
         @module_parts = @module_name.split("::")
         validate_module_name
-        @base_module = @module_parts.first
+        @base_module = @module_parts[...-1].join("::")
         @hyphenated = @gem_name.include?("-")
         @entry_file = Pathname(@require_path).basename.to_s
         @inflect_entry_file = Zeitwerk::Inflector.new.camelize(@entry_file, nil) != @module_parts.last

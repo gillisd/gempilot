@@ -5,14 +5,12 @@ RSpec.describe Gempilot::CLI::GemScaffold do
   include FileHelpers
   include ScaffoldHelpers
 
-  let(:command) { described_class.new(stdout: StringIO.new) }
-
-  def create(name, *options) = command.main(scaffold_arguments(name, *options))
+  subject(:command) { described_class.new(stdout: StringIO.new) }
 
   describe "generated Rakefile zeitwerk wiring" do
     let(:rakefile) { read("test_gem/Rakefile") }
 
-    before { create("test_gem") }
+    before { scaffold("test_gem") }
 
     it "requires the gempilot zeitwerk task library" do
       expect(rakefile).to include('require "gempilot/zeitwerk_task"')

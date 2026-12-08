@@ -15,10 +15,8 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
   describe "command destruction with namespaced input" do
     context "when name contains :: separators" do
       before do
-        mkdir_p("lib/my_gem/cli/commands")
-        File.write("lib/my_gem/cli/commands/filter.rb", "# command")
-        mkdir_p("test/my_gem/cli/commands")
-        File.write("test/my_gem/cli/commands/filter_test.rb", "# test")
+        write_file("lib/my_gem/cli/commands/filter.rb", "# command")
+        write_file("test/my_gem/cli/commands/filter_test.rb", "# test")
       end
 
       it "removes the command file matching the last segment" do

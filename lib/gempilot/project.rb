@@ -9,13 +9,16 @@ module Gempilot
   class Project
     class ProjectIntrospectionError < StandardError; end
 
-    # The constant the gem's loader expects for the gem's own directory, and the VERSION it holds.
+    # The constant the gem's loader expects for the gem's own directory, and the VERSION it holds. A loader
+    # that doesn't read version.rb as VERSION leaves the constant undefined, so the file is loaded directly.
     MODULE_AND_VERSION = <<~RUBY.freeze
-      directory = arguments.fetch(0)
+      directory, version_file = arguments.map { |argument| Pathname(argument) }
       namespace = loaders.filter_map { |loader| loader.cpath_expected_at(directory) }.first
       raise "no loader manages \#{directory}" unless namespace
 
-      { "module" => namespace, "version" => Object.const_get(namespace).const_get(:VERSION) }
+      owner = Object.const_get(namespace)
+      load version_file.to_s if version_file.exist? && !owner.const_defined?(:VERSION, false)
+      { "module" => namespace, "version" => (owner.const_get(:VERSION, false) if owner.const_defined?(:VERSION, false)) }
     RUBY
     private_constant :MODULE_AND_VERSION
 
@@ -45,8 +48,7 @@ module Gempilot
     end
 
     def module_name
-      version
-      @module_name
+      loader_answer.fetch("module")
     end
 
     def version
@@ -54,6 +56,7 @@ module Gempilot
     end
 
     def refresh_version!
+      @loader_answer = nil
       @version = fetch_version
     end
 
@@ -132,19 +135,31 @@ module Gempilot
     end
 
     def fetch_version
-      path = lib_project.join("version.rb").tap { verify_existence! it }
-      answer = ask_loader
-      @module_name = answer.fetch("module")
+      path = version_file.tap { verify_existence! it }
+      value = loader_answer.fetch("version")
+      unless value.is_a?(String)
+        raise ProjectIntrospectionError, "Expected #{path} to define #{module_name}::VERSION as a String"
+      end
 
-      Version.new(path:, value: answer.fetch("version"))
+      Version.new(path:, value:)
+    end
+
+    def version_file
+      lib_project.join("version.rb")
+    end
+
+    def loader_answer
+      @loader_answer ||= ask_loader
     end
 
     # Asked in a child Ruby, so every read is a fresh one and loading the gem never touches this process.
     def ask_loader
       begin
-        GemLoaders.new(self).ask(MODULE_AND_VERSION, lib_project.realpath.to_s)
+        GemLoaders.new(self).ask(MODULE_AND_VERSION, lib_project.realpath.to_s, version_file.expand_path.to_s)
       rescue GemLoaders::Error => e
-        raise ProjectIntrospectionError, "Could not read #{name}'s module and version from its loader: #{e.message}"
+        raise ProjectIntrospectionError,
+              "Could not ask #{name}'s Zeitwerk loader for its module and version: #{e.message}. " \
+              "gempilot needs the gem to load and to set up a Zeitwerk loader"
       end
     end
 

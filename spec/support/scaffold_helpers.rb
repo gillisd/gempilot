@@ -23,6 +23,13 @@ module ScaffoldHelpers
      "--test", "minitest", "--no-exe", "--no-git", *options, name]
   end
 
+  ## Scaffolds +name+ with the including group's +command+, and returns its exit status.
+  ##
+  ##   scaffold("html_utils", "--module", "HTML::Utils") # => 1
+  def scaffold(name, *options)
+    command.main(scaffold_arguments(name, *options))
+  end
+
   ## Scaffolds a real gem to use as a fixture, in a directory named after it.
   ##
   ##   scaffold_gem("html_utils", "--module", "HTMLUtils")

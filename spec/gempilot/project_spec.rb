@@ -45,7 +45,7 @@ RSpec.describe Gempilot::Project, :tmpdir do
     describe "#refresh_version!" do
       it "re-reads the version after a file change" do
         project.version
-        Pathname(version_file).write(read(version_file).sub("1.2.3", "1.2.4"))
+        write_file(version_file, read(version_file).sub("1.2.3", "1.2.4"))
         project.refresh_version!
         expect(project.version.value).to eq("1.2.4")
       end
@@ -160,12 +160,31 @@ RSpec.describe Gempilot::Project, :tmpdir do
     let(:expected_require_path) { "html_utils" }
     let(:expected_module_name) { "HTMLUtils" }
     let(:version_file) { "lib/html_utils/version.rb" }
-    let(:inflection) { 'loader.inflector.inflect("html_utils" => "HTMLUtils")' }
 
     before do
-      write_gem("html_utils", "HTMLUtils", version: "1.2.3")
-      write_entry_file("html_utils", zeitwerk_entry("HTMLUtils", configuration: inflection))
+      write_gem("html_utils", "HTMLUtils", version: "1.2.3", configuration: inflect("html_utils" => "HTMLUtils"))
     end
+
+    it_behaves_like "a gem project"
+  end
+
+  describe "a gem with a plain loader, which does not read version.rb as VERSION" do
+    let(:expected_name) { "my_gem" }
+    let(:expected_require_path) { "my_gem" }
+    let(:expected_module_name) { "MyGem" }
+    let(:version_file) { "lib/my_gem/version.rb" }
+    let(:plain_loader_entry) do
+      <<~RUBY
+        require "zeitwerk"
+        loader = Zeitwerk::Loader.new
+        loader.push_dir(__dir__)
+        loader.ignore("\#{__dir__}/my_gem/version.rb")
+        loader.setup
+        module MyGem; end
+      RUBY
+    end
+
+    before { write_gem("my_gem", "MyGem", version: "1.2.3", entry: plain_loader_entry) }
 
     it_behaves_like "a gem project"
   end
@@ -178,7 +197,7 @@ RSpec.describe Gempilot::Project, :tmpdir do
     end
 
     context "when the gem has no Zeitwerk loader" do
-      before { write_entry_file("my_gem", "module MyGem; end\n") }
+      before { write_entry_file("my_gem", loaderless_entry("MyGem")) }
 
       it "raises ProjectIntrospectionError saying so" do
         expect { project.module_name }.to introspection_error("my_gem did not load, or has no Zeitwerk loader")
@@ -186,7 +205,7 @@ RSpec.describe Gempilot::Project, :tmpdir do
     end
 
     context "when the gem fails to load" do
-      before { write_entry_file("my_gem", %(raise "broken entry file"\n)) }
+      before { write_entry_file("my_gem", GemLayout::BROKEN_ENTRY) }
 
       it "raises ProjectIntrospectionError" do
         expect { project.version }
@@ -207,6 +226,18 @@ RSpec.describe Gempilot::Project, :tmpdir do
 
       it "raises ProjectIntrospectionError naming the file" do
         expect { project.version }.to introspection_error("lib/my_gem/version.rb")
+      end
+
+      it "still knows the gem's module" do
+        expect(project.module_name).to eq("MyGem")
+      end
+    end
+
+    context "when the gem's VERSION is not a String" do
+      before { write_file("lib/my_gem/version.rb", "module MyGem\n  VERSION = [1, 2, 3].freeze\nend\n") }
+
+      it "raises ProjectIntrospectionError naming the constant" do
+        expect { project.version }.to introspection_error("to define MyGem::VERSION as a String")
       end
     end
   end

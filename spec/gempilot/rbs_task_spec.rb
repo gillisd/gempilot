@@ -5,19 +5,19 @@ RSpec.describe Gempilot::RBSTask do
   include FileUtils
   include RakeSandbox
   include FileHelpers
+  include GemLayout
 
   let(:rbs_task) { described_class.new(root: Dir.pwd) }
 
   around { |example| Bundler.with_unbundled_env { example.run } }
 
-  def write_gem
-    File.write("Gemfile", %(source "https://rubygems.org"\ngem "rbs"\n))
+  def write_bundle
+    write_file("Gemfile", %(source "https://rubygems.org"\ngem "rbs"\n))
     Gempilot::Shell.run("bundle", "lock", "--local")
   end
 
   def write_sig(source)
-    mkdir_p("sig")
-    File.write("sig/my_gem.rbs", source)
+    write_file("sig/my_gem.rbs", source)
   end
 
   def invoke(name)
@@ -25,7 +25,7 @@ RSpec.describe Gempilot::RBSTask do
   end
 
   before do
-    write_gem
+    write_bundle
     rbs_task
   end
 
@@ -115,7 +115,7 @@ RSpec.describe Gempilot::RBSTask do
     end
 
     it "leaves an existing rbs_collection.yaml alone" do
-      File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n")
+      write_file("rbs_collection.yaml", "path: .gem_rbs_collection\n")
       invoke("rbs:collection:init")
       expect(read("rbs_collection.yaml")).to eq("path: .gem_rbs_collection\n")
     end
@@ -126,9 +126,9 @@ RSpec.describe Gempilot::RBSTask do
 
     before do
       Gempilot::Shell.run("git", "init", "--quiet", ".")
-      File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n")
+      write_file("rbs_collection.yaml", "path: .gem_rbs_collection\n")
       mkdir("nested_gem")
-      Dir.chdir("nested_gem") { write_gem }
+      Dir.chdir("nested_gem") { write_bundle }
     end
 
     it "writes the gem's own rbs_collection.yaml" do
@@ -164,7 +164,7 @@ RSpec.describe Gempilot::RBSTask do
   describe "rbs:default_gems" do
     let(:collected_names) { YAML.load_file("rbs_collection.yaml").fetch("gems").map { it.fetch("name") } }
 
-    before { File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n") }
+    before { write_file("rbs_collection.yaml", "path: .gem_rbs_collection\n") }
 
     it "adds a default gem the bundle uses" do
       invoke("rbs:default_gems")
@@ -183,7 +183,7 @@ RSpec.describe Gempilot::RBSTask do
 
     context "when the collection already lists gems" do
       before do
-        File.write("rbs_collection.yaml", <<~YAML)
+        write_file("rbs_collection.yaml", <<~YAML)
           path: .gem_rbs_collection
           gems:
             - name: erb

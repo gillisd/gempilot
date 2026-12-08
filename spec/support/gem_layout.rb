@@ -16,9 +16,11 @@ module GemLayout
       gempilot_no_such_gem
   LOCK
 
+  BROKEN_ENTRY = %(raise "broken entry file"\n).freeze
+
   def write_rival_gem
+    write_file("lib/other.rb", "module Other; end\n")
     Pathname("lib/other").mkpath
-    Pathname("lib/other.rb").write("module Other; end\n")
   end
 
   ## Writes +content+ to +path+, creating the directories above it.
@@ -29,48 +31,54 @@ module GemLayout
   end
 
   ## Writes a gem gempilot can load: its gemspec, a version file, and an entry
-  ## file that sets up a Zeitwerk loader inside +modules+.
+  ## file. The entry file sets up a Zeitwerk loader inside +modules+, after running +configuration+ on it,
+  ## unless +entry+ gives its source.
   ##
   ##   write_gem("my-gem", "My", "Gem", version: "1.2.3")
   ##   # my-gem.gemspec, lib/my/gem.rb and lib/my/gem/version.rb defining My::Gem::VERSION = "1.2.3"
-  def write_gem(name, *modules, version: "0.0.1")
+  ##
+  ##   write_gem("html_utils", "HTMLUtils", configuration: inflect("html_utils" => "HTMLUtils"))
+  ##   write_gem("my_gem", "MyGem", entry: loaderless_entry("MyGem"))
+  def write_gem(name, *modules, version: "0.0.1", configuration: "", entry: zeitwerk_entry(*modules, configuration:))
     require_path = name.tr("-", "/")
-    write_gemspec(name)
-    write_version_file(require_path, *modules, version:)
-    write_entry_file(require_path, zeitwerk_entry(*modules))
-  end
-
-  ## Writes +<name>.gemspec+.
-  ##
-  ##   write_gemspec("my_gem")
-  def write_gemspec(name)
     write_file("#{name}.gemspec", "Gem::Specification.new { |s| s.name = #{name.dump} }\n")
-  end
-
-  ## Writes +lib/<require_path>/version.rb+ defining VERSION inside +modules+.
-  ##
-  ##   write_version_file("my/gem", "My", "Gem")
-  ##   # lib/my/gem/version.rb defining My::Gem::VERSION = "0.0.1"
-  def write_version_file(require_path, *modules, version: "0.0.1")
     write_file("lib/#{require_path}/version.rb", nest(modules, "VERSION = #{version.dump}.freeze"))
+    write_entry_file(require_path, entry)
   end
 
   ## Writes the gem's entry file, +lib/<require_path>.rb+.
   ##
-  ##   write_entry_file("my_gem", "module MyGem; end\n")
+  ##   write_entry_file("my_gem", loaderless_entry("MyGem"))
   def write_entry_file(require_path, source)
     write_file("lib/#{require_path}.rb", source)
   end
 
-  ## The source of an entry file that sets up a Zeitwerk loader inside
-  ## +modules+. +configuration+ is Ruby run on +loader+ before it is set up.
+  ## Loader configuration that teaches the gem's inflector +inflections+.
   ##
-  ##   zeitwerk_entry("MyGem", configuration: 'loader.inflector.inflect("api" => "API")')
+  ##   inflect("html_utils" => "HTMLUtils")
+  ##   # => "loader.inflector.inflect(\"html_utils\" => \"HTMLUtils\")"
+  def inflect(inflections)
+    "loader.inflector.inflect(#{inflections.map { |file, name| "#{file.dump} => #{name.dump}" }.join(", ")})"
+  end
+
+  ## The source of an entry file that defines +modules+ and sets up no loader.
+  ##
+  ##   loaderless_entry("MyGem")
+  ##   # => "module MyGem\nend\n"
+  def loaderless_entry(*modules)
+    nest(modules, "")
+  end
+
+  ## The source of an entry file that sets up a Zeitwerk loader inside
+  ## +modules+. +configuration+ is Ruby run on +loader+ before it is set up; +before+ runs before the modules open.
+  ##
+  ##   zeitwerk_entry("MyGem", configuration: inflect("api" => "API"))
   ##   # => "require \"zeitwerk\"\nmodule MyGem\n  Zeitwerk::Loader.for_gem.tap do |loader|\n..."
-  def zeitwerk_entry(*modules, configuration: "")
-    constructor = modules.one? ? "Zeitwerk::Loader.for_gem" : "Zeitwerk::Loader.for_gem_extension(#{modules.first})"
+  def zeitwerk_entry(*modules, configuration: "", before: "")
+    extended = modules[...-1].join("::")
+    constructor = modules.one? ? "Zeitwerk::Loader.for_gem" : "Zeitwerk::Loader.for_gem_extension(#{extended})"
     loader = "#{constructor}.tap do |loader|\n  #{configuration}\n  loader.setup\nend"
-    %(require "zeitwerk"\n#{nest(modules, loader)})
+    %(require "zeitwerk"\n#{before}\n#{nest(modules, loader)})
   end
 
   ## Gives the gem in the current directory a bundle that can't be loaded.
@@ -85,7 +93,8 @@ module GemLayout
   private
 
   def nest(modules, body)
-    source = modules.reverse.reduce(body) { |inner, name| "module #{name}\n#{inner.gsub(/^(?=.)/, "  ")}\nend" }
-    "#{source}\n"
+    modules.reverse.reduce(body) do |inner, name|
+      ["module #{name}", *inner.lines(chomp: true).map { it.empty? ? it : "  #{it}" }, "end"].join("\n")
+    end.concat("\n")
   end
 end

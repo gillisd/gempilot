@@ -19,8 +19,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
   describe "interactive mode" do
     context "when destroying a class" do
       before do
-        mkdir_p("lib/my_gem/services")
-        File.write("lib/my_gem/services/auth.rb", "# class")
+        write_file("lib/my_gem/services/auth.rb", "# class")
       end
 
       it "prepends the gem namespace to a bare name", :aggregate_failures do
@@ -45,7 +44,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
     end
 
     context "when destroying a module" do
-      before { File.write("lib/my_gem/middleware.rb", "# module") }
+      before { write_file("lib/my_gem/middleware.rb", "# module") }
 
       it "removes the module under the gem namespace" do
         destroy("2\nMiddleware\n")
@@ -56,8 +55,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
 
     context "when destroying a command" do
       before do
-        mkdir_p("lib/my_gem/cli/commands")
-        File.write("lib/my_gem/cli/commands/deploy.rb", "# command")
+        write_file("lib/my_gem/cli/commands/deploy.rb", "# command")
       end
 
       it "uses the type label and does not namespace the command", :aggregate_failures do
@@ -73,7 +71,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
         rm_f("my_gem.gemspec")
         rm_rf("lib/my_gem")
         write_gem("my-gem", "My", "Gem")
-        File.write("lib/my/widget.rb", "# class")
+        write_file("lib/my/widget.rb", "# class")
       end
 
       it "does not double the root segment when resolving partially-qualified input" do
@@ -83,8 +81,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
       end
 
       it "removes the generated test file at the non-duplicated path" do
-        mkdir_p("test/my/gem")
-        File.write("test/my/gem/gadget_test.rb", "# test")
+        write_file("test/my/gem/gadget_test.rb", "# test")
 
         destroy("1\nGadget\n")
 

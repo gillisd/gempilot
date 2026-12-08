@@ -124,15 +124,15 @@ module Gempilot
           ensure_directory(File.dirname(constant.lib_path))
 
           @command_class = constant.name
-          @command_name = CommandKit::Inflector.dasherize(CommandKit::Inflector.underscore(constant.name))
+          @command_name = CommandKit::Inflector.dasherize(constant.file_name)
           erb "command.rb.erb", constant.lib_path
         end
 
-        def rspec_command_content(command_name, test_path)
+        def rspec_command_content(constant, test_path)
           <<~RUBY
             require_relative "#{relative_path_to(test_path, "spec/spec_helper")}"
 
-            RSpec.describe #{gem_module}::CLI::Commands::#{command_name} do
+            RSpec.describe #{constant.qualified} do
               it "is defined" do
                 expect(described_class).not_to be_nil
               end
@@ -163,7 +163,7 @@ module Gempilot
           test_path = constant.test_path(@test_framework)
           ensure_directory(File.dirname(test_path))
           content = if @test_framework == :rspec
-                      rspec_command_content(constant.name, test_path)
+                      rspec_command_content(constant, test_path)
                     else
                       minitest_command_content(constant.name, test_path)
                     end

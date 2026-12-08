@@ -7,8 +7,6 @@ RSpec.describe Gempilot::CLI::GemScaffold do
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
-  def scaffold(name, *options) = command.main(scaffold_arguments(name, *options))
-
   describe "entry point loading" do
     context "with a single-word gem" do
       before { scaffold("test_gem", "--exe") }

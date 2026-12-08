@@ -5,11 +5,9 @@ RSpec.describe Gempilot::CLI::GemScaffold do
   include FileHelpers
   include ScaffoldHelpers
 
-  let(:command) { described_class.new(stdout: StringIO.new) }
+  subject(:command) { described_class.new(stdout: StringIO.new) }
 
-  def create(name, *options) = command.main(scaffold_arguments(name, *options))
-
-  before { create("test_gem") }
+  before { scaffold("test_gem") }
 
   describe "generated Rakefile rbs wiring" do
     let(:rakefile) { read("test_gem/Rakefile") }
@@ -41,13 +39,13 @@ RSpec.describe Gempilot::CLI::GemScaffold do
 
   describe "generated .gitignore" do
     it "ignores the installed rbs collection" do
-      expect(File.readlines("test_gem/.gitignore", chomp: true)).to include("/.gem_rbs_collection/")
+      expect(read("test_gem/.gitignore").lines(chomp: true)).to include("/.gem_rbs_collection/")
     end
   end
 
   describe "generated bin/setup" do
     it "runs rake setup after installing the bundle" do
-      lines = File.readlines("test_gem/bin/setup", chomp: true)
+      lines = read("test_gem/bin/setup").lines(chomp: true)
       expect(lines.last(2)).to eq(["bundle install", "bundle exec rake setup"])
     end
   end

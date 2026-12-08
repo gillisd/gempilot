@@ -1,6 +1,12 @@
 require "spec_helper"
 
 RSpec.describe Gempilot::GemConstant do
+  subject(:gem_constant) { described_class.new(input:, gem_module:, require_path:, basename:) }
+
+  let(:gem_module) { "MyGem" }
+  let(:require_path) { "my_gem" }
+  let(:basename) { nil }
+
   def constant(input, gem_module: "MyGem", require_path: "my_gem")
     described_class.new(input: input, gem_module: gem_module, require_path: require_path)
   end
@@ -87,40 +93,96 @@ RSpec.describe Gempilot::GemConstant do
   end
 
   describe "#own_parts" do
-    it "is the whole input for a bare constant" do
-      expect(constant("Services::Auth").own_parts).to eq(%w[Services Auth])
+    context "with a bare constant" do
+      let(:input) { "Services::Auth" }
+
+      it "is the whole input" do
+        expect(gem_constant.own_parts).to eq(%w[Services Auth])
+      end
     end
 
-    it "leaves out the gem module when the input starts with it" do
-      expect(constant("MyGem::Services::Auth").own_parts).to eq(%w[Services Auth])
+    context "with input that starts with the gem module" do
+      let(:input) { "MyGem::Services::Auth" }
+
+      it "leaves the gem module out" do
+        expect(gem_constant.own_parts).to eq(%w[Services Auth])
+      end
     end
 
-    it "leaves out only the segments an extension's sibling shares with the gem module" do
-      c = constant("My::Widget", gem_module: "My::Gem", require_path: "my/gem")
-      expect(c.own_parts).to eq(%w[Widget])
+    context "with a sibling of an extension gem" do
+      let(:input) { "My::Widget" }
+      let(:gem_module) { "My::Gem" }
+      let(:require_path) { "my/gem" }
+
+      it "leaves out only the segments shared with the gem module" do
+        expect(gem_constant.own_parts).to eq(%w[Widget])
+      end
     end
 
-    it "is empty for the gem module itself" do
-      c = constant("My::Gem", gem_module: "My::Gem", require_path: "my/gem")
-      expect(c.own_parts).to be_empty
+    context "with the gem module itself" do
+      let(:input) { "My::Gem" }
+      let(:gem_module) { "My::Gem" }
+      let(:require_path) { "my/gem" }
+
+      it "is empty" do
+        expect(gem_constant.own_parts).to be_empty
+      end
     end
   end
 
   describe "#valid?" do
-    it "accepts a constant path" do
-      expect(constant("Services::HTMLParser")).to be_valid
+    context "with a constant path" do
+      let(:input) { "Services::HTMLParser" }
+
+      it { is_expected.to be_valid }
     end
 
-    it "rejects a name that is not a constant" do
-      expect(constant("foo_bar")).not_to be_valid
+    context "with a name that is not a constant" do
+      let(:input) { "foo_bar" }
+
+      it { is_expected.not_to be_valid }
     end
 
-    it "rejects a dangling namespace" do
-      expect(constant("MyGem::")).not_to be_valid
+    context "with a dangling namespace" do
+      let(:input) { "MyGem::" }
+
+      it { is_expected.not_to be_valid }
     end
 
-    it "rejects a leading namespace separator" do
-      expect(constant("::Foo")).not_to be_valid
+    context "with a leading namespace separator" do
+      let(:input) { "::Foo" }
+
+      it { is_expected.not_to be_valid }
+    end
+
+    context "with a constant no file can be named after" do
+      let(:input) { "Ω" }
+
+      it { is_expected.not_to be_valid }
+    end
+  end
+
+  describe "#file_name" do
+    let(:input) { "CLI::Commands::AB" }
+
+    it "is the underscored constant name" do
+      expect(gem_constant.file_name).to eq("ab")
+    end
+
+    context "when given a basename" do
+      let(:basename) { "a_b" }
+
+      it "is that basename" do
+        expect(gem_constant.file_name).to eq("a_b")
+      end
+
+      it "names the source file" do
+        expect(gem_constant.lib_path).to eq("lib/my_gem/cli/commands/a_b.rb")
+      end
+
+      it "names the test file" do
+        expect(gem_constant.test_path(:rspec)).to eq("spec/my_gem/cli/commands/a_b_spec.rb")
+      end
     end
   end
 end
