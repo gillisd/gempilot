@@ -251,7 +251,7 @@ module Gempilot
 
         refute_includes output, "inflector"
         refute_includes output, "Zeitwerk expects"
-        refute_includes output, "Could not load"
+        refute_includes output, "Could not"
       end
 
       def test_new_module_names_the_inflection_a_namespace_lacks
@@ -267,7 +267,7 @@ module Gempilot
 
         refute_includes output, "inflector"
         refute_includes output, "Zeitwerk expects"
-        refute_includes output, "Could not load"
+        refute_includes output, "Could not"
       end
 
       def test_new_class_says_nothing_about_the_gem_module_itself
@@ -282,10 +282,8 @@ module Gempilot
 
         refute_includes output, "inflector"
         refute_includes output, "Zeitwerk expects"
-        refute_includes output, "Could not load"
+        refute_includes output, "Could not"
       end
-
-      # --- Inflection notice, when the gem can't be loaded to ask ---
 
       def test_new_class_names_only_the_inflections_the_loader_lacks
         write_loader('loader.inflector.inflect("api" => "API")')
@@ -307,7 +305,39 @@ module Gempilot
         output = run_new_command("class", "MyGem::HTMLParser")
 
         refute_includes output, "inflector"
-        refute_includes output, "Could not load"
+        refute_includes output, "Could not"
+        refute_includes output, "Zeitwerk expects"
+      end
+
+      def test_new_class_ignores_unterminated_output_from_the_gem
+        write_loader('print "loading..."')
+        output = run_new_command("class", "MyGem::HTMLParser")
+
+        assert_includes output, "to define MyGem::HtmlParser, not MyGem::HTMLParser"
+      end
+
+      def test_new_class_names_the_inflection_too_in_a_collapsed_directory
+        mkdir_p("lib/my_gem/concerns")
+        write_loader(%(loader.collapse("\#{__dir__}/my_gem/concerns")))
+        output = run_new_command("class", "MyGem::Concerns::HTMLThing")
+
+        assert_includes output, "define MyGem::HTMLThing in that file"
+        assert_includes output, 'loader.inflector.inflect("html_thing" => "HTMLThing")'
+      end
+
+      def test_new_class_says_so_when_the_gem_has_no_zeitwerk_loader
+        File.write("lib/my_gem.rb", "module MyGem; end\n")
+        output = run_new_command("class", "MyGem::HTMLParser")
+
+        assert_includes output, "Could not ask my_gem's Zeitwerk loader"
+      end
+
+      def test_new_class_writes_no_lockfile_into_a_gem_whose_bundle_is_not_installed
+        write_loader
+        File.write("Gemfile", %(source "https://rubygems.org"\n))
+        run_new_command("class", "MyGem::HTMLParser")
+
+        refute_path_exists "Gemfile.lock"
       end
 
       def test_new_class_says_where_the_loader_wants_a_constant_in_a_collapsed_directory
@@ -322,12 +352,26 @@ module Gempilot
       def test_new_class_asks_the_loader_inside_the_gems_bundle
         write_loader
         File.write("Gemfile", %(source "https://rubygems.org"\ngem "gempilot_no_such_gem"\n))
+        File.write("Gemfile.lock", <<~LOCK)
+          GEM
+            remote: https://rubygems.org/
+            specs:
+              gempilot_no_such_gem (1.0.0)
+
+          PLATFORMS
+            ruby
+
+          DEPENDENCIES
+            gempilot_no_such_gem
+        LOCK
         output = nil
         _out, err = capture_subprocess_io { output = run_new_command("class", "MyGem::HTMLParser") }
 
-        assert_includes output, "Could not load my_gem"
+        assert_includes output, "Could not ask my_gem's Zeitwerk loader"
         assert_empty err
       end
+
+      # --- Inflection notice, when the gem can't be loaded to ask ---
 
       def test_new_class_shows_no_backtrace_when_the_gem_cannot_be_loaded
         _out, err = capture_subprocess_io { run_new_command("class", "MyGem::HTMLParser") }
@@ -339,7 +383,7 @@ module Gempilot
         output = run_new_command("class", "MyGem::HTMLParser")
 
         assert_includes output, "rake zeitwerk:validate"
-        assert_includes output, "Could not load my_gem to ask its loader"
+        assert_includes output, "Could not ask my_gem's Zeitwerk loader"
         assert_includes output, 'loader.inflector.inflect("html_parser" => "HTMLParser")'
       end
 
@@ -347,7 +391,7 @@ module Gempilot
         output = run_new_command("class", "MyGem::Services::TokenValidator")
 
         refute_includes output, "inflector"
-        refute_includes output, "Could not load"
+        refute_includes output, "Could not"
       end
 
       # --- Commands ---

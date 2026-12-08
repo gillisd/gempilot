@@ -43,6 +43,11 @@ RSpec.describe Gempilot::GemConstant do
       expect(c.lib_path).to eq("lib/rspec/widget.rb")
     end
 
+    it "keeps the whole require path when the gem module has fewer segments than it" do
+      c = constant("Baz", gem_module: "FooBar", require_path: "foo/bar")
+      expect(c.lib_path).to eq("lib/foo/bar/baz.rb")
+    end
+
     it "uses the require path for the gem module, however it is inflected" do
       c = constant("OAuth2::Token", gem_module: "OAuth2", require_path: "oauth2")
       expect(c.lib_path).to eq("lib/oauth2/token.rb")

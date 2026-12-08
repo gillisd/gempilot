@@ -72,8 +72,8 @@ Creates the source file under `lib/` and a corresponding test file. For
 commands, generates a CommandKit command class in `lib/<gem>/cli/commands/`.
 
 The gem's module is read from `lib/<gem>/version.rb`, so it is spelled the way
-the gem spells it (`HTMLUtils`, not `HtmlUtils`). `new` and `destroy` stop with
-an error if that file is missing.
+the gem spells it (`HTMLUtils`, not `HtmlUtils`). `new`, and `destroy` for a class or
+module, stop with an error if that file is missing.
 
 If the gem's Zeitwerk loader would read the new file as a different constant,
 `new` prints the rule to add:

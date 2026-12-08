@@ -9,6 +9,26 @@ module Gempilot
   class Project
     class ProjectIntrospectionError < StandardError; end
 
+    # Loads version.rb the way Ruby would, so it may require other files or open its module in compact form,
+    # and reports the first named module in the file that defines VERSION there.
+    VERSION_SCRIPT = <<~'RUBY'.freeze
+      path = File.expand_path(ARGV.shift)
+      opened = []
+      trace = TracePoint.new(:class) { |tp| opened << tp.self if tp.path == path }
+      begin
+        trace.enable { load path }
+      rescue ScriptError, StandardError => e
+        puts "", "gempilot-version-error=#{e.class}: #{e.message.lines.first}"
+        exit 1
+      end
+      owner = opened.find do |mod|
+        mod.name.to_s.match?(/\A[A-Z]/) && mod.const_source_location(:VERSION, false)&.first == path
+      end
+      puts "", "gempilot-version-owner=#{owner&.name}", "gempilot-version-version=#{owner&.const_get(:VERSION)}"
+    RUBY
+    VERSION_REPORT_LINE = /^gempilot-version-(owner|version|error)=(.*)$/
+    private_constant :VERSION_SCRIPT, :VERSION_REPORT_LINE
+
     attr_reader :root
 
     def initialize(root = Dir.pwd, name: nil)
@@ -123,44 +143,23 @@ module Gempilot
 
     def fetch_version
       path = lib_project.join("version.rb").tap { verify_existence! it }
-      owner = version_owner(path)
-      @module_name = owner.name
-
-      Version.new(path:, value: owner.const_get(:VERSION, false))
-    end
-
-    # The module that version.rb opens and defines VERSION in.
-    def version_owner(path)
-      modules_opened_by(path).find { defines_version_in?(it, path) } ||
-        raise(ProjectIntrospectionError, "Expected #{path} to define a VERSION constant inside a module")
-    end
-
-    def defines_version_in?(mod, path)
-      mod.name && mod.const_source_location(:VERSION, false)&.first == path.to_s
-    end
-
-    # Loads the file the way Ruby would, so it may require other files or open a module in compact form, and
-    # returns the modules and classes it opens, in order.
-    def modules_opened_by(path)
-      opened = []
-      trace = TracePoint.new(:class) { opened << it.self if it.path == path.to_s }
-      begin
-        trace.enable { load_quietly(path) }
-      rescue ScriptError, StandardError => e
-        raise ProjectIntrospectionError, "Could not load #{path}: #{e.message}"
+      report = version_report(path)
+      unless report.key?(:owner)
+        raise ProjectIntrospectionError, "Could not load #{path}: #{report.fetch(:error, "it did not finish loading")}"
       end
-      opened
+      if report[:owner].empty?
+        raise ProjectIntrospectionError, "Expected #{path} to define a VERSION constant inside a module"
+      end
+
+      @module_name = report[:owner]
+      Version.new(path:, value: report[:version])
     end
 
-    # Loading version.rb a second time redefines VERSION; Ruby's warning about that is muted.
-    def load_quietly(path)
-      verbose = $VERBOSE
-      begin
-        $VERBOSE = nil
-        load path.to_s
-      ensure
-        $VERBOSE = verbose
-      end
+    # What a child Ruby found by loading version.rb. Loading it there keeps whatever the file does (requiring
+    # other files, defining constants, even calling exit) out of this process, and makes every read a fresh one.
+    def version_report(path)
+      output = Shell.capture(RbConfig.ruby, "-e", VERSION_SCRIPT, path.to_s).output
+      output.scan(VERSION_REPORT_LINE).to_h { |key, value| [key.to_sym, value] }
     end
 
     def verify_existence!(path)

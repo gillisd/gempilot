@@ -82,7 +82,9 @@ module Gempilot
     end
 
     def path_segments
-      require_path.split("/").first(shared_parts.size) + own_parts.map(&:underscore)
+      gem_segments = require_path.split("/")
+      gem_segments = gem_segments.first(shared_parts.size) unless shared_parts == gem_parts
+      gem_segments + own_parts.map(&:underscore)
     end
 
     def path_for(root, suffix)

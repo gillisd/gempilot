@@ -34,6 +34,11 @@ RSpec.describe Gempilot::Project do
     end
 
     describe "#version" do
+      it "does not define the gem's modules in this process" do
+        project.version
+        expect(Object.const_defined?(expected_module_name.split("::").first)).to be(false)
+      end
+
       it "reads the version value from version.rb" do
         expect(project.version.value).to eq("1.2.3")
       end
@@ -91,6 +96,20 @@ RSpec.describe Gempilot::Project do
 
     context "with a declared project name" do
       subject(:project) { described_class.new(Dir.pwd, name: "my_gem") }
+
+      it_behaves_like "a gem project"
+    end
+
+    context "with a root written relative to the working directory" do
+      subject(:project) { described_class.new("../#{File.basename(Dir.pwd)}") }
+
+      it_behaves_like "a gem project"
+    end
+
+    context "with a root reached through a symlink" do
+      subject(:project) { described_class.new(File.join(Dir.pwd, "link")) }
+
+      before { File.symlink(".", "link") }
 
       it_behaves_like "a gem project"
     end
@@ -242,6 +261,34 @@ RSpec.describe Gempilot::Project do
       it "takes the first one in the file", :aggregate_failures do
         expect(project.module_name).to eq("ProjectSpecFirst")
         expect(project.version_value).to eq("1.0.0")
+      end
+    end
+
+    context "when it only defines VERSION if it isn't defined yet" do
+      let(:version_source) { %(module ProjectSpecGuarded\n  VERSION = "1.2.3" unless defined?(VERSION)\nend\n) }
+
+      it "still re-reads the version after the file changes" do
+        project.version
+        File.write(version_file, version_source.sub("1.2.3", "1.2.4"))
+        project.refresh_version!
+        expect(project.version_value).to eq("1.2.4")
+      end
+    end
+
+    context "when it calls exit" do
+      let(:version_source) { %(module MyGem\n  VERSION = "1.2.3"\nend\nexit\n) }
+
+      it "raises ProjectIntrospectionError instead of ending this process" do
+        expect { project.version }.to raise_error(Gempilot::Project::ProjectIntrospectionError, /Could not load/)
+      end
+    end
+
+    context "when it defines VERSION in a module nested in an anonymous one" do
+      let(:version_source) { %(Module.new do\n  module self::Inner\n    VERSION = "1.2.3"\n  end\nend\n) }
+
+      it "raises ProjectIntrospectionError, because the gem's module can't be told" do
+        expect { project.module_name }
+          .to raise_error(Gempilot::Project::ProjectIntrospectionError, /inside a module/)
       end
     end
 

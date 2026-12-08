@@ -16,9 +16,10 @@ module Gempilot
         path = File.realpath(arguments.fetch(0))
         expected = loaders.flat_map { |loader| loader.all_expected_cpaths.to_a }
                           .find { |file, _constant| File.realpath(file) == path }&.last
-        puts "#{MARKER}\#{expected}"
+        puts "", "#{MARKER}\#{expected}"
       RUBY
-      private_constant :MARKER, :EXPECTED_CONSTANT_SCRIPT
+      EXPECTED_CONSTANT_LINE = /^#{MARKER}(.*)$/
+      private_constant :MARKER, :EXPECTED_CONSTANT_SCRIPT, :EXPECTED_CONSTANT_LINE
 
       def initialize(constant, project)
         @constant = constant
@@ -45,15 +46,26 @@ module Gempilot
         inflections = @constant.inflections(expected)
         return inflection_lines(inflections, "Add to your loader:") unless inflections.empty?
 
-        ["Your loader maps that directory to a different namespace; define #{expected} in that file instead."]
+        renamespaced_lines(expected.split("::"))
+      end
+
+      # The loader puts the file in another namespace (a collapsed directory, say), so no inflection of the
+      # path can match. The file's own name may still need one.
+      def renamespaced_lines(expected_parts)
+        wanted = [*expected_parts[...-1], @constant.name].join("::")
+        lines = ["Your loader maps that directory to a different namespace; define #{wanted} in that file instead."]
+        return lines if expected_parts.last == @constant.name
+
+        file = File.basename(@constant.lib_path, ".rb")
+        lines + inflection_lines({ file => @constant.name }, "And add to your loader:")
       end
 
       def unverified_lines
         inflections = @constant.inflections
         return [] if inflections.empty?
 
-        ["Could not load #{@project.name} to ask its loader how it reads #{@constant.lib_path}. " \
-         "Run `rake zeitwerk:validate` to see why.",
+        ["Could not ask #{@project.name}'s Zeitwerk loader how it reads #{@constant.lib_path}: " \
+         "the gem did not load, or has no loader. Run `rake zeitwerk:validate` to see why.",
          *inflection_lines(inflections, "Zeitwerk's default inflector needs these, unless your loader has them:")]
       end
 
@@ -62,16 +74,15 @@ module Gempilot
       end
 
       # The constant the gem's own loader expects in the file: empty when no loader manages the file, nil when
-      # the gem can't be loaded to ask.
+      # the loader can't be asked.
       def expected_constant
-        gem_loaders.capture(EXPECTED_CONSTANT_SCRIPT, @constant.lib_path)
-                   .output.lines(chomp: true)
-                   .filter_map { it.delete_prefix(MARKER) if it.start_with?(MARKER) }.last
+        gem_loaders.capture(EXPECTED_CONSTANT_SCRIPT, @constant.lib_path).output[EXPECTED_CONSTANT_LINE, 1]
       end
 
-      # A gem with a Gemfile is loaded inside its own bundle, the way its rake tasks load it.
+      # A gem with an installed bundle is loaded inside it, the way its rake tasks load it. Without a lockfile
+      # there is no bundle to load, and resolving one here would write a Gemfile.lock into the gem.
       def gem_loaders
-        GemLoaders.new(@project, bundled: @project.root.join("Gemfile").exist?, quiet: true)
+        GemLoaders.new(@project, bundled: @project.root.join("Gemfile.lock").exist?, quiet: true)
       end
     end
   end
