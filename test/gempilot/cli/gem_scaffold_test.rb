@@ -66,7 +66,8 @@ module Gempilot
 
         assert_includes test_helper, "minitest/autorun"
         assert_includes test_helper, "minitest/reporters"
-        assert_includes test_helper, 'require_relative "../lib/test_gem"'
+        assert_includes test_helper, 'require "test_gem"'
+        refute_includes test_helper, "require_relative"
       end
 
       def test_creates_test_file
@@ -94,13 +95,19 @@ module Gempilot
         assert_path_exists "test_gem/.ruby-version"
       end
 
+      def test_console_requires_the_entry_point
+        scaffold("test_gem")
+
+        assert_includes File.read("test_gem/bin/console"), 'require "test_gem"'
+      end
+
       def test_exe_flag_creates_executable
         scaffold("test_gem", "--exe")
 
         assert_predicate Pathname("test_gem/exe"), :directory?
         assert_path_exists "test_gem/exe/test_gem"
         assert_predicate Pathname("test_gem/exe/test_gem"), :executable?
-        assert_includes File.read("test_gem/exe/test_gem"), 'require_relative "../lib/test_gem"'
+        assert_includes File.read("test_gem/exe/test_gem"), 'require "test_gem"'
       end
 
       def test_inflects_module_name_correctly
@@ -142,7 +149,8 @@ module Gempilot
 
         helper = File.read("test_gem/spec/spec_helper.rb")
 
-        assert_includes helper, 'require_relative "../lib/test_gem"'
+        assert_includes helper, 'require "test_gem"'
+        refute_includes helper, "require_relative"
         assert_includes helper, "RSpec.configure"
         assert_includes helper, "disable_monkey_patching!"
       end
@@ -292,7 +300,8 @@ module Gempilot
         scaffold("gempilot-encryption")
         shim = File.read("gempilot-encryption/lib/gempilot-encryption.rb")
 
-        assert_includes shim, 'require_relative "gempilot/encryption"'
+        assert_includes shim, 'require "gempilot/encryption"'
+        refute_includes shim, "require_relative"
         refute_includes shim, "zeitwerk"
       end
 
@@ -313,7 +322,7 @@ module Gempilot
 
         helper = File.read("gempilot-encryption/test/test_helper.rb")
 
-        assert_includes helper, 'require_relative "../lib/gempilot/encryption"'
+        assert_includes helper, 'require "gempilot/encryption"'
       end
 
       def test_hyphenated_gem_rakefile_wires_zeitwerk_task
@@ -327,7 +336,7 @@ module Gempilot
         scaffold("gempilot-encryption")
         console = File.read("gempilot-encryption/bin/console")
 
-        assert_includes console, 'require_relative "../lib/gempilot/encryption"'
+        assert_includes console, 'require "gempilot/encryption"'
       end
 
       def test_hyphenated_gem_gemspec_has_correct_module
