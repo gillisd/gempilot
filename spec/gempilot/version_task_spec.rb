@@ -4,6 +4,7 @@ RSpec.describe Gempilot::VersionTask do
   include FileUtils
   include GitHelpers
   include GemLayout
+  include FileHelpers
 
   subject(:version_task) { described_class.new(root: Dir.pwd) }
 
@@ -37,7 +38,7 @@ RSpec.describe Gempilot::VersionTask do
   end
 
   def version_in_file
-    File.read("lib/my_gem/version.rb")[/VERSION = "([^"]+)"/, 1]
+    read("lib/my_gem/version.rb")[/VERSION = "([^"]+)"/, 1]
   end
 
   describe "version:bump" do

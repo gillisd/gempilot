@@ -2,6 +2,8 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
+  include FileHelpers
+
   subject(:command) { described_class.new(stdout: stdout) }
 
   let(:stdout) { StringIO.new }
@@ -13,7 +15,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
   end
 
   describe "generated .rubocop.yml" do
-    let(:rubocop_yml) { File.read("test_gem/.rubocop.yml") }
+    let(:rubocop_yml) { read("test_gem/.rubocop.yml") }
 
     before { command.main(create_args) }
 

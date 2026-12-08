@@ -3,6 +3,7 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::New do
   include FileUtils
+  include FileHelpers
 
   before do
     mkdir_p("lib/my_gem")
@@ -23,7 +24,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
 
         expect(output).to include("class:")
         expect(File).to exist("lib/my_gem/services/auth.rb")
-        expect(File.read("lib/my_gem/services/auth.rb")).to include("class Auth")
+        expect(read("lib/my_gem/services/auth.rb")).to include("class Auth")
       end
 
       it "does not double the namespace when the full constant is given" do
@@ -45,7 +46,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
         generate("2\nMiddleware\n")
 
         expect(File).to exist("lib/my_gem/middleware.rb")
-        expect(File.read("lib/my_gem/middleware.rb")).to include("module Middleware")
+        expect(read("lib/my_gem/middleware.rb")).to include("module Middleware")
       end
     end
 
@@ -57,7 +58,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
 
         expect(output).to include("command:")
         expect(File).to exist("lib/my_gem/cli/commands/deploy.rb")
-        expect(File.read("lib/my_gem/cli/commands/deploy.rb")).to include("class Deploy < Command")
+        expect(read("lib/my_gem/cli/commands/deploy.rb")).to include("class Deploy < Command")
       end
     end
 
