@@ -1,31 +1,38 @@
 require "spec_helper"
 
 RSpec.describe Gempilot::ZeitwerkTask do
+  include FileUtils
   include RakeSandbox
 
+  let(:root) { Dir.pwd }
   let(:gem_name) { "my_gem" }
+  let(:require_path) { gem_name }
   let(:module_name) { "MyGem" }
-  let(:loader_definition) { "Zeitwerk::Loader.for_gem.tap(&:setup)" }
-
-  def write_gem
-    FileUtils.mkdir_p("lib/#{gem_name}")
-    File.write("#{gem_name}.gemspec", %(Gem::Specification.new { |s| s.name = "#{gem_name}" }))
-    File.write("lib/#{gem_name}.rb", <<~RUBY)
+  let(:entry_source) do
+    <<~RUBY
       require "zeitwerk"
       module #{module_name}
-        LOADER = #{loader_definition}
-      end
-    RUBY
-    File.write("lib/#{gem_name}/version.rb", <<~RUBY)
-      module #{module_name}
-        VERSION = "1.0.0".freeze
+        LOADER = Zeitwerk::Loader.for_gem.tap(&:setup)
       end
     RUBY
   end
 
+  def write_gem
+    mkdir_p(root)
+    Dir.chdir(root) do
+      mkdir_p("lib/#{require_path}")
+      File.write("#{gem_name}.gemspec", %(Gem::Specification.new { |s| s.name = "#{gem_name}" }))
+      File.write("lib/#{require_path}.rb", entry_source)
+      File.write("lib/#{require_path}/version.rb", %(module #{module_name}\n  VERSION = "1.0.0".freeze\nend\n))
+    end
+  end
+
+  ## Matches a zeitwerk:all row: the constant, then the file it is expected in.
+  def row(cpath, path) = /^#{Regexp.escape(cpath)}\s+\S*#{Regexp.escape(path)}$/
+
   before do
     write_gem
-    described_class.new(root: Dir.pwd)
+    described_class.new(root:)
   end
 
   describe "task definitions" do
@@ -48,8 +55,10 @@ RSpec.describe Gempilot::ZeitwerkTask do
     context "when a file breaks the naming convention" do
       before { File.write("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n") }
 
-      it "fails" do
-        expect { task.invoke }.to raise_error(Gempilot::Shell::CommandFailed)
+      it "fails with Zeitwerk's error" do
+        expect { task.invoke }
+          .to raise_error(Gempilot::Shell::CommandFailed)
+          .and output(a_string_including("oops.rb to define constant MyGem::Oops")).to_stderr_from_any_process
       end
     end
   end
@@ -57,20 +66,24 @@ RSpec.describe Gempilot::ZeitwerkTask do
   describe "zeitwerk:all" do
     subject(:task) { Rake::Task["zeitwerk:all"] }
 
-    it "runs for a conventionally-named gem" do
-      expect { task.invoke }.not_to raise_error
+    it "lists each constant with its file" do
+      expect { task.invoke }
+        .to output(row("MyGem::VERSION", "/lib/my_gem/version.rb")).to_stdout_from_any_process
     end
   end
 
   context "when the gem's module is an acronym (HTMLUtils in html_utils.rb)" do
     let(:gem_name) { "html_utils" }
     let(:module_name) { "HTMLUtils" }
-    let(:loader_definition) do
-      <<~RUBY.chomp
-        Zeitwerk::Loader.for_gem.tap do |loader|
+    let(:entry_source) do
+      <<~RUBY
+        require "zeitwerk"
+        module HTMLUtils
+          LOADER = Zeitwerk::Loader.for_gem.tap do |loader|
             loader.inflector.inflect("html_utils" => "HTMLUtils")
             loader.setup
           end
+        end
       RUBY
     end
 
@@ -80,10 +93,6 @@ RSpec.describe Gempilot::ZeitwerkTask do
       it "passes when every file matches the gem's inflections" do
         File.write("lib/html_utils/parser.rb", "module HTMLUtils; class Parser; end; end\n")
 
-        expect { task.invoke }.not_to raise_error
-      end
-
-      it "reports success" do
         expect { task.invoke }
           .to output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
       end
@@ -91,7 +100,9 @@ RSpec.describe Gempilot::ZeitwerkTask do
       it "fails when a file defines its constant under the default inflection" do
         File.write("lib/html_utils/parser.rb", "module HtmlUtils; class Parser; end; end\n")
 
-        expect { task.invoke }.to raise_error(Gempilot::Shell::CommandFailed)
+        expect { task.invoke }
+          .to raise_error(Gempilot::Shell::CommandFailed)
+          .and output(a_string_including("parser.rb to define constant HTMLUtils::Parser")).to_stderr_from_any_process
       end
     end
 
@@ -100,7 +111,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
 
       it "lists constants under the acronym module" do
         expect { task.invoke }
-          .to output(/HTMLUtils::VERSION/).to_stdout_from_any_process
+          .to output(row("HTMLUtils::VERSION", "/lib/html_utils/version.rb")).to_stdout_from_any_process
       end
     end
   end
