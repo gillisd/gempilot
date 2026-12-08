@@ -16,4 +16,13 @@ module GemLayout
     Pathname("lib/#{require_path}").mkpath
     Pathname("lib/#{require_path}/version.rb").write("#{source}\n")
   end
+
+  ## Writes the files gempilot reads a gem from: its gemspec and its version file.
+  ##
+  ##   write_gem("html_utils", "HTMLUtils")
+  ##   # html_utils.gemspec, and lib/html_utils/version.rb defining HTMLUtils::VERSION
+  def write_gem(name, *modules)
+    Pathname("#{name}.gemspec").write("Gem::Specification.new { |s| s.name = #{name.dump} }")
+    write_version_file(name.tr("-", "/"), *modules)
+  end
 end

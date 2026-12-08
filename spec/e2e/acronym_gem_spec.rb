@@ -4,6 +4,7 @@ require "spec_helper"
 # what its name (html_utils) camelizes to. Needs network access.
 RSpec.describe "gempilot with an acronym module", :integration do
   include E2EHelpers
+  include FileHelpers
 
   def rake(*tasks)
     run("bundle", "exec", "rake", *tasks, chdir: "html_utils")
@@ -16,7 +17,7 @@ RSpec.describe "gempilot with an acronym module", :integration do
   before { create("html_utils", "--module", "HTMLUtils") }
 
   it "creates the gem under the given module" do
-    expect(File.read("html_utils/lib/html_utils/version.rb")).to include("module HTMLUtils\n")
+    expect(read("html_utils/lib/html_utils/version.rb")).to include("module HTMLUtils\n")
   end
 
   it "passes the new gem's own test suite and linter" do
@@ -33,13 +34,13 @@ RSpec.describe "gempilot with an acronym module", :integration do
 
   it "bumps the version" do
     run("gempilot", "bump", chdir: "html_utils")
-    expect(File.read("html_utils/lib/html_utils/version.rb")).to include('VERSION = "0.0.2"')
+    expect(read("html_utils/lib/html_utils/version.rb")).to include('VERSION = "0.0.2"')
   end
 
   describe "gempilot new" do
     it "generates a class under the given module" do
       new_class("Parser")
-      expect(File.read("html_utils/lib/html_utils/parser.rb")).to include("module HTMLUtils\n")
+      expect(read("html_utils/lib/html_utils/parser.rb")).to include("module HTMLUtils\n")
     end
 
     it "leaves the loader valid after generating a conventionally-named class" do

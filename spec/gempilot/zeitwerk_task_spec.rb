@@ -2,6 +2,7 @@ require "spec_helper"
 
 RSpec.describe Gempilot::ZeitwerkTask do
   include FileUtils
+  include GemLayout
   include RakeSandbox
 
   let(:root) { Dir.pwd }
@@ -17,13 +18,11 @@ RSpec.describe Gempilot::ZeitwerkTask do
     RUBY
   end
 
-  def write_gem
+  def write_gem_with_entry_file
     mkdir_p(root)
     Dir.chdir(root) do
-      mkdir_p("lib/#{require_path}")
-      File.write("#{gem_name}.gemspec", %(Gem::Specification.new { |s| s.name = "#{gem_name}" }))
-      File.write("lib/#{require_path}.rb", entry_source)
-      File.write("lib/#{require_path}/version.rb", %(module #{module_name}\n  VERSION = "1.0.0".freeze\nend\n))
+      write_gem(gem_name, *module_name.split("::"))
+      Pathname("lib/#{require_path}.rb").write(entry_source)
     end
   end
 
@@ -31,7 +30,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
   def row(cpath, path) = /^#{Regexp.escape(cpath)}\s+\S*#{Regexp.escape(path)}$/
 
   before do
-    write_gem
+    write_gem_with_entry_file
     described_class.new(root:)
   end
 

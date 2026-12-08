@@ -2,6 +2,8 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
+  include FileHelpers
+
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
   def create(name, *options)
@@ -17,24 +19,24 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { create("html_utils", "--module", "HTMLUtils") }
 
       it "names the entry file's module as given" do
-        expect(File.read("html_utils/lib/html_utils.rb")).to include("module HTMLUtils\n")
+        expect(read("html_utils/lib/html_utils.rb")).to include("module HTMLUtils\n")
       end
 
       it "names the version file's module as given" do
-        expect(File.read("html_utils/lib/html_utils/version.rb")).to include("module HTMLUtils\n")
+        expect(read("html_utils/lib/html_utils/version.rb")).to include("module HTMLUtils\n")
       end
 
       it "teaches the loader the inflection" do
-        expect(File.read("html_utils/lib/html_utils.rb"))
+        expect(read("html_utils/lib/html_utils.rb"))
           .to include('loader.inflector.inflect("html_utils" => "HTMLUtils")')
       end
 
       it "sets the loader up after inflecting" do
-        expect(File.read("html_utils/lib/html_utils.rb")).to include("    loader.setup\n  end\n")
+        expect(read("html_utils/lib/html_utils.rb")).to include("    loader.setup\n  end\n")
       end
 
       it "uses the module in the gemspec" do
-        expect(File.read("html_utils/html_utils.gemspec")).to include("spec.version = HTMLUtils::VERSION")
+        expect(read("html_utils/html_utils.gemspec")).to include("spec.version = HTMLUtils::VERSION")
       end
     end
 
@@ -42,7 +44,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { create("test_gem", "--module", "TestGem") }
 
       it "adds no inflection" do
-        expect(File.read("test_gem/lib/test_gem.rb")).to include("LOADER = Zeitwerk::Loader.for_gem.tap(&:setup)")
+        expect(read("test_gem/lib/test_gem.rb")).to include("LOADER = Zeitwerk::Loader.for_gem.tap(&:setup)")
       end
     end
 
@@ -50,11 +52,11 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { create("html_utils-parser", "--module", "HTMLUtils::Parser") }
 
       it "extends the base module as given" do
-        expect(File.read("html_utils-parser/lib/html_utils/parser.rb")).to include("for_gem_extension(HTMLUtils)")
+        expect(read("html_utils-parser/lib/html_utils/parser.rb")).to include("for_gem_extension(HTMLUtils)")
       end
 
       it "adds no inflection for the base gem's directory, which is the loader's root" do
-        expect(File.read("html_utils-parser/lib/html_utils/parser.rb"))
+        expect(read("html_utils-parser/lib/html_utils/parser.rb"))
           .to include("LOADER = Zeitwerk::Loader.for_gem_extension(HTMLUtils).tap(&:setup)")
       end
     end
@@ -63,7 +65,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { create("html_utils-xml", "--module", "HTMLUtils::XML") }
 
       it "inflects the extension's file name only" do
-        expect(File.read("html_utils-xml/lib/html_utils/xml.rb"))
+        expect(read("html_utils-xml/lib/html_utils/xml.rb"))
           .to include('loader.inflector.inflect("xml" => "XML")')
       end
     end

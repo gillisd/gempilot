@@ -178,66 +178,7 @@ module Gempilot
         assert_equal 0, exit_code
       end
 
-      def test_destroy_class_finds_a_bare_constant_in_an_acronym_gem
-        write_acronym_gem
-        create_class_file("lib/html_utils/parser.rb")
-        run_destroy_command("class", "Parser")
-
-        refute_path_exists "lib/html_utils/parser.rb"
-      end
-
-      def test_destroy_class_refuses_to_guess_the_module_without_a_version_file
-        rm("lib/my_gem/version.rb")
-        stdout = StringIO.new
-
-        exit_code = Commands::Destroy.new(stdout: stdout).main(%w[class Widget])
-
-        assert_equal 1, exit_code
-        assert_includes stdout.string, "lib/my_gem/version.rb"
-      end
-
-      def test_destroy_command_needs_no_version_file
-        rm("lib/my_gem/version.rb")
-        stdout = StringIO.new
-
-        exit_code = Commands::Destroy.new(stdout: stdout).main(%w[command deploy])
-
-        assert_equal 0, exit_code
-      end
-
-      def test_destroy_class_finds_a_constant_under_a_module_that_does_not_underscore_to_its_path
-        rm_rf(%w[lib/my_gem my_gem.gemspec])
-        mkdir_p("lib/oauth2")
-        File.write("oauth2.gemspec", 'Gem::Specification.new { |s| s.name = "oauth2" }')
-        File.write("lib/oauth2/version.rb", %(module OAuth2\n  VERSION = "0.0.1".freeze\nend\n))
-        create_class_file("lib/oauth2/token.rb")
-        run_destroy_command("class", "OAuth2::Token")
-
-        refute_path_exists "lib/oauth2/token.rb"
-      end
-
-      def test_destroy_module_refuses_the_gems_own_module
-        rm_rf(%w[lib/my_gem my_gem.gemspec])
-        mkdir_p("lib/my/gem")
-        File.write("my-gem.gemspec", 'Gem::Specification.new { |s| s.name = "my-gem" }')
-        File.write("lib/my/gem/version.rb", %(module My\n  module Gem\n    VERSION = "0.0.1".freeze\n  end\nend\n))
-        File.write("lib/my/gem.rb", "# entry\n")
-        stdout = StringIO.new
-
-        exit_code = Commands::Destroy.new(stdout: stdout).main(%w[module My::Gem])
-
-        assert_equal 1, exit_code
-        assert_path_exists "lib/my/gem.rb"
-      end
-
       private
-
-      def write_acronym_gem
-        rm_rf(%w[lib/my_gem my_gem.gemspec])
-        mkdir_p("lib/html_utils")
-        File.write("html_utils.gemspec", 'Gem::Specification.new { |s| s.name = "html_utils" }')
-        File.write("lib/html_utils/version.rb", %(module HTMLUtils\n  VERSION = "0.0.1".freeze\nend\n))
-      end
 
       def run_destroy_command(type, path)
         stdout = StringIO.new

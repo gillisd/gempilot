@@ -2,8 +2,6 @@ module Gempilot
   class CLI
     ## Shared context for commands that operate inside an existing gem.
     module GemContext
-      using String::Inflectable
-
       private
 
       def detect_gem_context
@@ -23,7 +21,7 @@ module Gempilot
       # without that file can't have classes, modules or commands generated in it.
       def gem_module
         @gem_module ||= begin
-          Project.new(Dir.pwd, name: @gem_name).module_name
+          project.module_name
         rescue Project::ProjectIntrospectionError => e
           puts colors.red("Can't tell what this gem's module is called. #{e.message}")
           exit 1
@@ -36,6 +34,10 @@ module Gempilot
         return :rspec if File.exist?(".rspec") || File.exist?(File.join("spec", "spec_helper.rb"))
 
         :minitest
+      end
+
+      def project
+        @project ||= Project.new(Dir.pwd, name: @gem_name)
       end
 
       def gem_constant(input)

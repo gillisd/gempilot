@@ -147,7 +147,7 @@ RSpec.describe Gempilot::VersionTask do
 
     it "bumps the version" do
       Rake::Task["version:bump"].invoke
-      expect(File.read("lib/html_utils/version.rb")).to include('VERSION = "1.0.1"')
+      expect(read("lib/html_utils/version.rb")).to include('VERSION = "1.0.1"')
     end
   end
 end

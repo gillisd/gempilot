@@ -40,14 +40,13 @@ module Gempilot
       framework == :rspec ? path_for("spec", "_spec.rb") : path_for("test", "_test.rb")
     end
 
-    ## File names that Zeitwerk reads as a different constant, mapped to the
-    ## constant they hold. +expected+ is the constant the gem's loader expects for the file; without it, the
-    ## comparison is against Zeitwerk's default inflector, with the gem module taken as already handled.
+    ## File names the gem's loader reads as a different constant, mapped to the
+    ## constant they hold. +expected+ is the constant the loader expects in the file.
     ##
     ##   constant = Gempilot::GemConstant.new(input: "API::HTMLParser", gem_module: "MyGem", require_path: "my_gem")
-    ##   constant.inflections                            # => {"api" => "API", "html_parser" => "HTMLParser"}
+    ##   constant.inflections("MyGem::Api::HtmlParser")  # => {"api" => "API", "html_parser" => "HTMLParser"}
     ##   constant.inflections("MyGem::API::HtmlParser")  # => {"html_parser" => "HTMLParser"}
-    def inflections(expected = default_constant)
+    def inflections(expected)
       expected_parts = expected.split("::")
       return {} unless expected_parts.size == parts.size
 
@@ -57,11 +56,6 @@ module Gempilot
     end
 
     private
-
-    def default_constant
-      inflector = Zeitwerk::Inflector.new
-      (shared_parts + own_parts.map { inflector.camelize(it.underscore, nil) }).join("::")
-    end
 
     def root_segment
       gem_parts.first

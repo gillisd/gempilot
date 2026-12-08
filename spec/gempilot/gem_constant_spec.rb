@@ -87,30 +87,21 @@ RSpec.describe Gempilot::GemConstant do
   end
 
   describe "#inflections" do
-    it "is empty when Zeitwerk's default inflector already produces every name" do
-      expect(constant("Services::TokenValidator").inflections).to eq({})
+    it "is empty when the loader expects the constant as it is" do
+      expect(constant("Services::TokenValidator").inflections("MyGem::Services::TokenValidator")).to eq({})
     end
 
-    it "maps each file name Zeitwerk would read differently to its constant" do
-      expect(constant("API::HTMLParser").inflections).to eq("api" => "API", "html_parser" => "HTMLParser")
+    it "maps each file name the loader reads differently to its constant" do
+      expect(constant("API::HTMLParser").inflections("MyGem::Api::HtmlParser"))
+        .to eq("api" => "API", "html_parser" => "HTMLParser")
     end
 
-    it "compares against the constant the gem's loader expects, when given one" do
+    it "leaves out the names the loader already reads as the constant" do
       expect(constant("API::HTMLParser").inflections("MyGem::API::HtmlParser")).to eq("html_parser" => "HTMLParser")
     end
 
     it "is empty when the expected constant has a different number of segments" do
       expect(constant("API::HTMLParser").inflections("MyGem::HtmlParser")).to eq({})
-    end
-
-    it "leaves out the part of the gem module an extension's sibling shares" do
-      c = constant("MY::Widget", gem_module: "MY::GEM", require_path: "my/gem")
-      expect(c.inflections).to eq({})
-    end
-
-    it "leaves out the gem module, which the gem's loader already handles" do
-      c = constant("HTMLUtils::Parser", gem_module: "HTMLUtils", require_path: "html_utils")
-      expect(c.inflections).to eq({})
     end
   end
 end

@@ -106,7 +106,7 @@ module Gempilot
         end
 
         def print_inflection_notice(constant)
-          lines = InflectionAdvice.new(constant, Project.new(Dir.pwd, name: @gem_name)).lines
+          lines = InflectionAdvice.new(constant, project).lines
           return if lines.empty?
 
           puts
@@ -115,30 +115,20 @@ module Gempilot
 
         def add_command(name)
           name = name.split("::").last
-          command_name = name.match?(/\A[A-Z]/) ? name : name.camelize
-          file_name = command_name.underscore
+          constant = gem_constant("CLI::Commands::#{name.match?(/\A[A-Z]/) ? name : name.camelize}")
 
-          print_adding_banner("command", command_name)
-          render_command(command_name, file_name)
-          add_command_test_file(command_name, file_name)
-          print_inflection_notice(gem_constant("CLI::Commands::#{command_name}"))
+          print_adding_banner("command", constant.name)
+          render_command(constant)
+          add_command_test_file(constant)
+          print_inflection_notice(constant)
         end
 
-        def render_command(command_name, file_name)
-          file_path = File.join("lib", @require_path, "cli", "commands", "#{file_name}.rb")
-          ensure_directory(File.dirname(file_path))
+        def render_command(constant)
+          ensure_directory(File.dirname(constant.lib_path))
 
-          @command_name = command_name
-          @command_file_name = file_name
-          erb "command.rb.erb", file_path
-        end
-
-        def command_test_path(file_name)
-          if @test_framework == :rspec
-            File.join("spec", @require_path, "cli", "commands", "#{file_name}_spec.rb")
-          else
-            File.join("test", @require_path, "cli", "commands", "#{file_name}_test.rb")
-          end
+          @command_name = constant.name
+          @command_file_name = Pathname(constant.lib_path).basename(".rb").to_s
+          erb "command.rb.erb", constant.lib_path
         end
 
         def rspec_command_content(command_name, test_path)
@@ -172,13 +162,13 @@ module Gempilot
           RUBY
         end
 
-        def add_command_test_file(command_name, file_name)
-          test_path = command_test_path(file_name)
+        def add_command_test_file(constant)
+          test_path = constant.test_path(@test_framework)
           ensure_directory(File.dirname(test_path))
           content = if @test_framework == :rspec
-                      rspec_command_content(command_name, test_path)
+                      rspec_command_content(constant.name, test_path)
                     else
-                      minitest_command_content(command_name, test_path)
+                      minitest_command_content(constant.name, test_path)
                     end
           create_file(test_path, content)
         end
