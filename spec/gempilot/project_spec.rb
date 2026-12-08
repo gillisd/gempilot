@@ -236,8 +236,12 @@ RSpec.describe Gempilot::Project, :tmpdir do
     context "when the gem's VERSION is an object that only prints like a version" do
       before { write_file("lib/my_gem/version.rb", %(module MyGem\n  VERSION = Gem::Version.new("1.2.3")\nend\n)) }
 
+      it "still knows the gem's module, which does not depend on the version" do
+        expect(project.module_name).to eq("MyGem")
+      end
+
       it "raises ProjectIntrospectionError naming its class" do
-        expect { project.version }.to introspection_error("MyGem::VERSION is a Gem::Version, not a String")
+        expect { project.version }.to introspection_error("MyGem::VERSION as a String, not Gem::Version")
       end
     end
 
@@ -245,7 +249,7 @@ RSpec.describe Gempilot::Project, :tmpdir do
       before { write_file("lib/my_gem/version.rb", "module MyGem\n  VERSION = [1, 2, 3].freeze\nend\n") }
 
       it "raises ProjectIntrospectionError naming the constant" do
-        expect { project.version }.to introspection_error("MyGem::VERSION is a Array, not a String")
+        expect { project.version }.to introspection_error("MyGem::VERSION as a String, not Array")
       end
     end
   end

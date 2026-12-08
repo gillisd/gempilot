@@ -9,6 +9,21 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
   let(:project) { Gempilot::Project.new(Dir.pwd) }
   let(:quiet) { false }
 
+  # The Bundler environment of a caller that runs in no bundle.
+  def outside_any_bundle = { "RUBYOPT" => "", "BUNDLER_SETUP" => nil, "BUNDLE_GEMFILE" => nil }
+
+  # Runs the block as a caller with BUNDLE_WITHOUT=extra and the given Bundler environment; nil unsets a variable.
+  def with_caller_environment(**variables)
+    variables = { "BUNDLE_WITHOUT" => "extra" }.merge(variables)
+    saved = variables.to_h { |name, _| [name, ENV.fetch(name, nil)] }
+    begin
+      variables.each { |name, value| ENV[name] = value }
+      yield
+    ensure
+      saved.each { |name, value| ENV[name] = value }
+    end
+  end
+
   before { write_gem("my_gem", "MyGem") }
 
   describe "#ask" do
@@ -99,24 +114,53 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
       end
     end
 
-    context "when the gem has a bundle the caller is not running in" do
-      before { write_loadable_bundle }
+    context "when the gem has a bundle and the caller runs in another project's" do
+      around do |example|
+        write_loadable_bundle
+        with_caller_environment { example.run }
+      end
+
+      it "leaves that bundle for the gem's own" do
+        expect(gem_loaders.ask('ENV["BUNDLE_GEMFILE"]')).to eq(Pathname("Gemfile").realpath.to_s)
+      end
+
+      it "leaves the other bundle's settings behind" do
+        expect(gem_loaders.ask('ENV["BUNDLE_WITHOUT"]')).to be_nil
+      end
+    end
+
+    context "when BUNDLE_GEMFILE names the gem's Gemfile but the caller has not loaded Bundler" do
+      around do |example|
+        write_loadable_bundle
+        gemfile = Pathname("Gemfile").expand_path.to_s
+        with_caller_environment(**outside_any_bundle, "BUNDLE_GEMFILE" => gemfile) { example.run }
+      end
+
+      it "enters the bundle itself" do
+        expect(gem_loaders.ask('$LOADED_FEATURES.any? { |feature| feature.end_with?("bundler/setup.rb") }')).to be(true)
+      end
+    end
+
+    context "when the gem has a bundle and the caller runs in no bundle" do
+      around do |example|
+        write_loadable_bundle
+        with_caller_environment(**outside_any_bundle) { example.run }
+      end
 
       it "enters the gem's bundle" do
         expect(gem_loaders.ask('ENV["BUNDLE_GEMFILE"]')).to eq(Pathname("Gemfile").realpath.to_s)
       end
+
+      it "keeps the caller's Bundler settings for the child" do
+        expect(gem_loaders.ask('ENV["BUNDLE_WITHOUT"]')).to eq("extra")
+      end
     end
 
-    context "when the caller already runs inside the gem's bundle" do
+    context "when the gem has a bundle and the caller already runs inside it" do
       around do |example|
         write_loadable_bundle
-        saved = ENV.to_h.slice("BUNDLE_GEMFILE", "BUNDLE_WITHOUT")
-        begin
-          ENV.update("BUNDLE_GEMFILE" => Pathname("Gemfile").realpath.to_s, "BUNDLE_WITHOUT" => "extra")
-          example.run
-        ensure
-          ENV.update("BUNDLE_GEMFILE" => saved["BUNDLE_GEMFILE"], "BUNDLE_WITHOUT" => saved["BUNDLE_WITHOUT"])
-        end
+        gemfile = Pathname("Gemfile").expand_path.to_s
+        with_caller_environment("BUNDLE_GEMFILE" => gemfile) { example.run }
       end
 
       it "keeps the caller's Bundler settings for the child" do

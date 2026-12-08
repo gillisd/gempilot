@@ -104,24 +104,30 @@ module Gempilot
 
     def options
       { chdir: @project.root.realpath, env: enter_bundle? ? { "BUNDLE_GEMFILE" => gemfile.realpath.to_s } : {},
-        unbundled: enter_bundle? }
+        unbundled: enter_bundle? && bundled? }
     end
 
     def setup
       [(SILENCE_STANDARD_ERROR if @quiet), (ENTER_BUNDLE if enter_bundle?)].compact
     end
 
-    # A gem with an installed bundle is loaded inside it. A process already running in that bundle, as a rake
-    # task is, hands its own environment to the child, so the user's Bundler settings (BUNDLE_WITHOUT, say)
-    # still apply. Without a lockfile there is no bundle to enter, and resolving one would write a Gemfile.lock.
+    # A gem with an installed bundle is loaded inside it. A caller already running in that bundle, as a rake
+    # task is, hands the child its whole environment. A caller in another bundle leaves that one first. Either
+    # way the user's own Bundler settings (BUNDLE_WITHOUT, say) reach the child. Without a lockfile there is no
+    # bundle to enter, and resolving one would write a Gemfile.lock.
     def enter_bundle?
       gemfile.exist? && @project.root.join("Gemfile.lock").exist? && !inside_bundle?
     end
 
     def inside_bundle?
       current = ENV.fetch("BUNDLE_GEMFILE", "")
-      ENV.fetch("RUBYOPT", "").include?("bundler/setup") && !current.empty? &&
-        Pathname(current).exist? && Pathname(current).realpath == gemfile.realpath
+      bundled? && !current.empty? && Pathname(current).exist? && Pathname(current).realpath == gemfile.realpath
+    end
+
+    # Whether this process runs in a bundle at all. Bundler marks one with BUNDLER_SETUP, and older versions
+    # only by requiring bundler/setup through RUBYOPT.
+    def bundled?
+      ENV.key?("BUNDLER_SETUP") || ENV.fetch("RUBYOPT", "").include?("bundler/setup")
     end
 
     def gemfile = @project.root.join("Gemfile")

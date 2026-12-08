@@ -73,7 +73,8 @@ commands, generates a CommandKit command class in `lib/<gem>/cli/commands/`.
 
 The gem's module comes from the gem's own Zeitwerk loader, so it is spelled the
 way the gem spells it (`HTMLUtils`, not `HtmlUtils`). `new` and `destroy` load
-the gem to ask, and stop with an error if it doesn't load.
+the gem to ask, and stop with an error if it doesn't load or sets up no
+Zeitwerk loader.
 
 If the gem's Zeitwerk loader would read the new file as a different constant,
 `new` prints the rule to add:

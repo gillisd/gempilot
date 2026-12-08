@@ -268,7 +268,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
         module MyGem
           loader = Zeitwerk::Loader.new
           loader.push_dir("\#{__dir__}/my_gem", namespace: MyGem)
-          loader.inflector.inflect("version" => "VERSION")
+          #{inflect("version" => "VERSION")}
           loader.setup
         end
       RUBY

@@ -61,7 +61,7 @@ RSpec.describe Gempilot::RBSTask do
     end
 
     context "when setup is already described" do
-      let(:rbs_task) do
+      subject(:rbs_task) do
         Rake::Task.define_task(:setup).add_description("Prepare everything")
         described_class.new(root: Dir.pwd)
       end
@@ -126,7 +126,7 @@ RSpec.describe Gempilot::RBSTask do
   end
 
   context "when the gem sits inside another project's git repository" do
-    let(:rbs_task) { described_class.new(root: Pathname("nested_gem").expand_path) }
+    subject(:rbs_task) { described_class.new(root: Pathname("nested_gem").expand_path) }
 
     before do
       Gempilot::Shell.run("git", "init", "--quiet", ".")

@@ -19,9 +19,7 @@ module Gempilot
       owner = Object.const_get(namespace)
       load version_file.to_s if version_file.exist? && !owner.const_defined?(:VERSION, false)
       version = owner.const_get(:VERSION, false) if owner.const_defined?(:VERSION, false)
-      raise "\#{namespace}::VERSION is a \#{version.class}, not a String" unless version.nil? || version.is_a?(String)
-
-      { "module" => namespace, "version" => version }
+      { "module" => namespace, "version" => (version if version.is_a?(String)), "version_class" => version.class.name }
     RUBY
     private_constant :MODULE_AND_VERSION
 
@@ -138,7 +136,10 @@ module Gempilot
     def fetch_version
       path = version_file.tap { verify_existence! it }
       value = loader_answer.fetch("version")
-      raise ProjectIntrospectionError, "Expected #{path} to define #{module_name}::VERSION" unless value
+      unless value
+        found = loader_answer.fetch("version_class")
+        raise ProjectIntrospectionError, "Expected #{path} to define #{module_name}::VERSION as a String, not #{found}"
+      end
 
       Version.new(path:, value:)
     end
