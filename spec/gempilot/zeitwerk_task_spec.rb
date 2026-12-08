@@ -49,7 +49,131 @@ RSpec.describe Gempilot::ZeitwerkTask do
     subject(:task) { Rake::Task["zeitwerk:validate"] }
 
     it "passes for a conventionally-named gem" do
-      expect { task.invoke }.not_to raise_error
+      expect { task.invoke }
+        .to output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
+    end
+
+    context "when a misnamed file sits in a directory the loader does not eager load" do
+      let(:entry_source) do
+        <<~RUBY
+          require "zeitwerk"
+          module MyGem
+            Zeitwerk::Loader.for_gem.tap { |loader| loader.do_not_eager_load("\#{__dir__}/my_gem/lazy") }.setup
+          end
+        RUBY
+      end
+
+      before do
+        mkdir_p("lib/my_gem/lazy")
+        File.write("lib/my_gem/lazy/oops.rb", "module MyGem; module Lazy; class Correct; end; end; end\n")
+      end
+
+      it "still validates it" do
+        expect { task.invoke }
+          .to raise_error(Gempilot::Shell::CommandFailed)
+          .and output(a_string_including("oops.rb to define constant MyGem::Lazy::Oops")).to_stderr_from_any_process
+      end
+    end
+
+    context "when the gem reads ARGV while loading" do
+      let(:entry_source) do
+        <<~RUBY
+          require "zeitwerk"
+          abort "ARGV is not empty: \#{ARGV.inspect}" unless ARGV.empty?
+          module MyGem
+            Zeitwerk::Loader.for_gem.setup
+          end
+        RUBY
+      end
+
+      it "sees no arguments" do
+        expect { task.invoke }
+          .to output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
+      end
+    end
+
+    context "when another loader's root directory no longer exists" do
+      let(:entry_source) do
+        <<~RUBY
+          require "zeitwerk"
+          require "tmpdir"
+          gone = Dir.mktmpdir
+          Zeitwerk::Loader.new.tap { |loader| loader.push_dir(gone) }.setup
+          Dir.rmdir(gone)
+          module MyGem
+            Zeitwerk::Loader.for_gem.setup
+          end
+        RUBY
+      end
+
+      it "passes" do
+        expect { task.invoke }
+          .to output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
+      end
+    end
+
+    context "when the gem replaced a loader it had unregistered" do
+      let(:entry_source) do
+        <<~RUBY
+          require "zeitwerk"
+          module MyGem
+            Zeitwerk::Loader.for_gem.tap(&:setup).tap(&:unload).unregister
+            Zeitwerk::Loader.for_gem.setup
+          end
+        RUBY
+      end
+
+      it "validates the registered loader only" do
+        expect { task.invoke }
+          .to output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
+      end
+    end
+
+    context "when a sibling directory's name starts with lib" do
+      let(:entry_source) do
+        <<~RUBY
+          require "zeitwerk"
+          module Extra; end
+          extra = Zeitwerk::Loader.new
+          extra.push_dir("\#{__dir__}/../lib_extra", namespace: Extra)
+          extra.setup
+          module MyGem
+            Zeitwerk::Loader.for_gem.setup
+          end
+        RUBY
+      end
+
+      before do
+        mkdir_p("lib_extra")
+        File.write("lib_extra/oops.rb", "module Extra; class Correct; end; end\n")
+      end
+
+      it "leaves that directory's loader alone" do
+        expect { task.invoke }
+          .to output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
+      end
+    end
+
+    context "when the gem's loader also has a root outside lib" do
+      let(:entry_source) do
+        <<~RUBY
+          require "zeitwerk"
+          module MyGem
+            Zeitwerk::Loader.for_gem.tap { |loader| loader.push_dir("\#{__dir__}/../extra") }.setup
+          end
+        RUBY
+      end
+
+      before do
+        mkdir_p("extra")
+        File.write("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n")
+      end
+
+      it "still validates the gem" do
+        expect { task.invoke }
+          .to raise_error(Gempilot::Shell::CommandFailed)
+          .and output(a_string_including("oops.rb to define constant MyGem::Oops")).to_stderr_from_any_process
+      end
     end
 
     context "when a file breaks the naming convention" do
@@ -69,6 +193,32 @@ RSpec.describe Gempilot::ZeitwerkTask do
     it "lists each constant with its file" do
       expect { task.invoke }
         .to output(row("MyGem::VERSION", "/lib/my_gem/version.rb")).to_stdout_from_any_process
+    end
+
+    it "sorts the rows by constant" do
+      %w[Zeta Alpha Mid].each { File.write("lib/my_gem/#{it.downcase}.rb", "module MyGem; class #{it}; end; end\n") }
+
+      sorted = satisfy("be sorted by constant") { |out| out.scan(/MyGem::\w+/).then { it == it.sort } }
+
+      expect { task.invoke }.to output(sorted).to_stdout_from_any_process
+    end
+
+    context "when the gem replaced a loader it had unregistered" do
+      let(:entry_source) do
+        <<~RUBY
+          require "zeitwerk"
+          module MyGem
+            Zeitwerk::Loader.for_gem.tap(&:setup).tap(&:unload).unregister
+            Zeitwerk::Loader.for_gem.setup
+          end
+        RUBY
+      end
+
+      it "lists each constant once" do
+        once = satisfy("list VERSION once") { |out| out.scan("MyGem::VERSION").one? }
+
+        expect { task.invoke }.to output(once).to_stdout_from_any_process
+      end
     end
   end
 

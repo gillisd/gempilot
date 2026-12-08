@@ -21,6 +21,10 @@ RSpec.describe Gempilot::CLI::GemScaffold do
         expect(main_rb).to include("LOADER = Zeitwerk::Loader.for_gem.tap(&:setup)")
       end
 
+      it "requires a Zeitwerk new enough for the zeitwerk rake tasks" do
+        expect(File.read("test_gem/test_gem.gemspec")).to include('spec.add_dependency "zeitwerk", ">= 2.6.14"')
+      end
+
       it "does not call setup on the LOADER constant" do
         main_rb = File.read("test_gem/lib/test_gem.rb")
         expect(main_rb).not_to include("LOADER.setup")
