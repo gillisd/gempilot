@@ -1,5 +1,7 @@
 # require_relative Review Fixes Implementation Plan
 
+> **Updated (2026-12-08, PR #31):** `New#command_test_path` no longer exists; a command's paths come from `GemContext#command_constant` (`GemConstant#lib_path` / `#test_path`).
+>
 > **Superseded in part (2026-12-08):** generated files now load the entry point with `require_relative` as well. Zeitwerk 2.8.3 takes the loader root from the caller path, and on Ruby 4.0 both `require` and `require_relative` report the real path, so the README caveat does not apply.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

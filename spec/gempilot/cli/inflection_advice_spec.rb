@@ -41,7 +41,7 @@ RSpec.describe Gempilot::CLI::InflectionAdvice, :tmpdir do
     end
 
     context "when the loader already has the inflection" do
-      let(:loader_configuration) { 'loader.inflector.inflect("html_parser" => "HTMLParser")' }
+      let(:loader_configuration) { inflect("html_parser" => "HTMLParser") }
 
       it "is empty" do
         expect(advice.lines).to be_empty
@@ -50,7 +50,7 @@ RSpec.describe Gempilot::CLI::InflectionAdvice, :tmpdir do
 
     context "when the loader has one of two inflections the constant needs" do
       let(:input) { "API::HTMLParser" }
-      let(:loader_configuration) { 'loader.inflector.inflect("api" => "API")' }
+      let(:loader_configuration) { inflect("api" => "API") }
 
       it "names only the missing one" do
         expect(advice.lines.last(2))
@@ -98,6 +98,16 @@ RSpec.describe Gempilot::CLI::InflectionAdvice, :tmpdir do
       let(:loader_configuration) { %(loader.collapse("\#{__dir__}/my_gem/api")) }
 
       it "offers the file's inflection and none for the collapsed directory" do
+        expect(advice.lines.last(2))
+          .to eq(["Add to your loader:", '  loader.inflector.inflect("html_thing" => "HTMLThing")'])
+      end
+    end
+
+    context "when the loader collapses a directory below an ordinary one" do
+      let(:input) { "Models::Concerns::HTMLThing" }
+      let(:loader_configuration) { %(loader.collapse("\#{__dir__}/my_gem/*/concerns")) }
+
+      it "pairs each remaining file name with its own constant" do
         expect(advice.lines.last(2))
           .to eq(["Add to your loader:", '  loader.inflector.inflect("html_thing" => "HTMLThing")'])
       end

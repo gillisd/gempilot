@@ -52,7 +52,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
     it "says why" do
       command.main(%w[class Widget])
 
-      expect(stdout.string).to include("my_gem did not load, or has no Zeitwerk loader")
+      expect(stdout.string).to include("my_gem did not load, or set up no Zeitwerk loader")
     end
 
     it "refuses to generate a command" do
@@ -64,6 +64,12 @@ RSpec.describe Gempilot::CLI::Commands::New do
 
       expect(Pathname("lib/my_gem/cli")).not_to exist
     end
+
+    it "refuses before asking what to generate" do
+      command.main([])
+
+      expect(stdout.string).not_to include("What kind of component")
+    end
   end
 
   describe "input that can't be generated" do
@@ -73,10 +79,10 @@ RSpec.describe Gempilot::CLI::Commands::New do
       expect(command.main(%w[class My::Gem])).to eq(1)
     end
 
-    it "says the module is the gem's own" do
+    it "says the constant is the gem's own namespace" do
       command.main(%w[class My::Gem])
 
-      expect(stdout.string).to include("My::Gem is the gem's own module")
+      expect(stdout.string).to include("My::Gem is the gem's own namespace")
     end
 
     it "refuses a name Ruby does not accept as a constant" do
@@ -89,6 +95,10 @@ RSpec.describe Gempilot::CLI::Commands::New do
 
     it "refuses a command whose name can't be a constant" do
       expect(command.main(%w[command 2fa])).to eq(1)
+    end
+
+    it "refuses a command name made only of separators" do
+      expect(command.main(%w[command -])).to eq(1)
     end
 
     it "refuses an empty command name, naming what was typed" do
@@ -127,6 +137,12 @@ RSpec.describe Gempilot::CLI::Commands::New do
       command.main(%w[command a-b])
 
       expect(read("lib/my_gem/cli/commands/a_b.rb")).to include("class AB < Command")
+    end
+
+    it "describes that command by its dashed name" do
+      command.main(%w[command a-b])
+
+      expect(read("lib/my_gem/cli/commands/a_b.rb")).to include("the a-b command")
     end
 
     it "names the generated test after the same file name" do

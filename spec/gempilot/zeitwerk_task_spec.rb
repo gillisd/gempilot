@@ -22,6 +22,8 @@ RSpec.describe Gempilot::ZeitwerkTask do
   # Matches a zeitwerk:all row: the constant, then the file it is expected in.
   def row(cpath, path) = /^#{Regexp.escape(cpath)}\s+\S*#{Regexp.escape(path)}$/
 
+  def unregister_a_first_loader = "Zeitwerk::Loader.for_gem.tap(&:setup).tap(&:unload).unregister"
+
   def all_files_loaded = output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
 
   def fail_expecting(constant)
@@ -93,7 +95,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
     end
 
     context "when the gem replaced a loader it had unregistered" do
-      let(:entry_options) { { before: "Zeitwerk::Loader.for_gem.tap(&:setup).tap(&:unload).unregister" } }
+      let(:entry_options) { { before: unregister_a_first_loader } }
 
       it "validates the registered loader only" do
         expect { task.invoke }.to all_files_loaded
@@ -187,7 +189,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
     end
 
     context "when the gem replaced a loader it had unregistered" do
-      let(:entry_options) { { before: "Zeitwerk::Loader.for_gem.tap(&:setup).tap(&:unload).unregister" } }
+      let(:entry_options) { { before: unregister_a_first_loader } }
 
       it "lists each constant once" do
         once = satisfy("list VERSION once") { |out| out.scan("MyGem::VERSION").one? }
@@ -232,7 +234,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
     let(:entry_options) { { before: %(require_relative "../dep/other") } }
 
     before do
-      write_file("dep/other.rb", %(module Other\n  Zeitwerk::Loader.for_gem.setup\nend\n))
+      write_file("dep/other.rb", zeitwerk_entry("Other"))
       write_file("dep/other/thing.rb", "module Other; class Thing; end; end\n")
     end
 

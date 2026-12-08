@@ -18,7 +18,10 @@ module Gempilot
 
       owner = Object.const_get(namespace)
       load version_file.to_s if version_file.exist? && !owner.const_defined?(:VERSION, false)
-      { "module" => namespace, "version" => (owner.const_get(:VERSION, false) if owner.const_defined?(:VERSION, false)) }
+      version = owner.const_get(:VERSION, false) if owner.const_defined?(:VERSION, false)
+      raise "\#{namespace}::VERSION is a \#{version.class}, not a String" unless version.nil? || version.is_a?(String)
+
+      { "module" => namespace, "version" => version }
     RUBY
     private_constant :MODULE_AND_VERSION
 
@@ -72,9 +75,7 @@ module Gempilot
       with_version_file do |f|
         source = f.read
 
-        unless source.match?(Regexp.escape(old_version.value))
-          abort "Expected to find #{old_version.value} in #{f.path} but did not"
-        end
+        abort "Expected to find #{old_version.value} in #{f.path} but did not" unless source.include?(old_version.value)
 
         f.rewind
         f.write source.gsub(old_version.value, new_version.value)
@@ -137,9 +138,7 @@ module Gempilot
     def fetch_version
       path = version_file.tap { verify_existence! it }
       value = loader_answer.fetch("version")
-      unless value.is_a?(String)
-        raise ProjectIntrospectionError, "Expected #{path} to define #{module_name}::VERSION as a String"
-      end
+      raise ProjectIntrospectionError, "Expected #{path} to define #{module_name}::VERSION" unless value
 
       Version.new(path:, value:)
     end
@@ -157,9 +156,7 @@ module Gempilot
       begin
         GemLoaders.new(self).ask(MODULE_AND_VERSION, lib_project.realpath.to_s, version_file.expand_path.to_s)
       rescue GemLoaders::Error => e
-        raise ProjectIntrospectionError,
-              "Could not ask #{name}'s Zeitwerk loader for its module and version: #{e.message}. " \
-              "gempilot needs the gem to load and to set up a Zeitwerk loader"
+        raise ProjectIntrospectionError, "Could not read #{name}'s module and version from its loader: #{e.message}"
       end
     end
 

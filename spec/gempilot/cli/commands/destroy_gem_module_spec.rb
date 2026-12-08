@@ -5,7 +5,9 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
   include GemLayout
   include ScaffoldHelpers
 
-  subject(:command) { described_class.new(stdout: StringIO.new) }
+  subject(:command) { described_class.new(stdout:) }
+
+  let(:stdout) { StringIO.new }
 
   context "when the gem's module does not underscore to its require path (OAuth2 in oauth2)" do
     before do
@@ -40,6 +42,12 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
       command.main(%w[class Widget])
 
       expect(Pathname("lib/my_gem/widget.rb")).to exist
+    end
+
+    it "refuses before asking what to destroy" do
+      command.main([])
+
+      expect(stdout.string).not_to include("What kind of component")
     end
   end
 

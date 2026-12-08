@@ -58,7 +58,7 @@ module Gempilot
       parts.drop(shared_parts.size)
     end
 
-    ## Whether the constant is one Ruby accepts as a constant path.
+    ## Whether the constant is a constant path Ruby accepts and gempilot can name a file after.
     ##
     ##   Gempilot::GemConstant.new(input: "foo_bar", gem_module: "MyGem", require_path: "my_gem").valid?
     ##   # => false
@@ -107,7 +107,7 @@ module Gempilot
     end
 
     def path_for(root, suffix)
-      "#{File.join(root, *path_segments)}#{suffix}"
+      "#{Pathname(root).join(*path_segments)}#{suffix}"
     end
 
     def gem_parts

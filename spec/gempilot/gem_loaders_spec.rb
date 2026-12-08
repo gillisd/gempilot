@@ -42,11 +42,18 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
       expect(answer).to eq(1)
     end
 
+    it "runs the child in the gem's directory" do
+      answer = gem_loaders.then { |loaders| Dir.chdir("lib") { loaders.ask("Dir.pwd") } }
+
+      expect(answer).to eq(Pathname.pwd.realpath.to_s)
+    end
+
     context "when the question exits" do
       let(:quiet) { true }
 
-      it "raises Error" do
-        expect { gem_loaders.ask("exit") }.to raise_error(described_class::Error)
+      it "raises Error saying so, since the gem did load" do
+        expect { gem_loaders.ask("exit") }
+          .to raise_error(described_class::Error, "the question ended the process without an answer")
       end
     end
 
@@ -70,7 +77,7 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
 
       it "raises Error naming the gem" do
         expect { gem_loaders.ask("loaders.size") }
-          .to raise_error(described_class::Error, "my_gem did not load, or has no Zeitwerk loader")
+          .to raise_error(described_class::Error, "my_gem did not load, or set up no Zeitwerk loader")
       end
     end
 
@@ -89,6 +96,31 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
 
       it "raises Error, because it loads the gem inside its own bundle" do
         expect { gem_loaders.ask("loaders.size") }.to raise_error(described_class::Error)
+      end
+    end
+
+    context "when the gem has a bundle the caller is not running in" do
+      before { write_loadable_bundle }
+
+      it "enters the gem's bundle" do
+        expect(gem_loaders.ask('ENV["BUNDLE_GEMFILE"]')).to eq(Pathname("Gemfile").realpath.to_s)
+      end
+    end
+
+    context "when the caller already runs inside the gem's bundle" do
+      around do |example|
+        write_loadable_bundle
+        saved = ENV.to_h.slice("BUNDLE_GEMFILE", "BUNDLE_WITHOUT")
+        begin
+          ENV.update("BUNDLE_GEMFILE" => Pathname("Gemfile").realpath.to_s, "BUNDLE_WITHOUT" => "extra")
+          example.run
+        ensure
+          ENV.update("BUNDLE_GEMFILE" => saved["BUNDLE_GEMFILE"], "BUNDLE_WITHOUT" => saved["BUNDLE_WITHOUT"])
+        end
+      end
+
+      it "keeps the caller's Bundler settings for the child" do
+        expect(gem_loaders.ask('ENV["BUNDLE_WITHOUT"]')).to eq("extra")
       end
     end
 

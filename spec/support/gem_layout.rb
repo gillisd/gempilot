@@ -18,6 +18,10 @@ module GemLayout
 
   BROKEN_ENTRY = %(raise "broken entry file"\n).freeze
 
+  ## Writes a second gem's entry file and directory under +lib+.
+  ##
+  ##   write_rival_gem
+  ##   # lib/other.rb and lib/other/
   def write_rival_gem
     write_file("lib/other.rb", "module Other; end\n")
     Pathname("lib/other").mkpath
@@ -73,12 +77,32 @@ module GemLayout
   ## +modules+. +configuration+ is Ruby run on +loader+ before it is set up; +before+ runs before the modules open.
   ##
   ##   zeitwerk_entry("MyGem", configuration: inflect("api" => "API"))
-  ##   # => "require \"zeitwerk\"\nmodule MyGem\n  Zeitwerk::Loader.for_gem.tap do |loader|\n..."
+  ##   # => "require \"zeitwerk\"\n\nmodule MyGem\n  Zeitwerk::Loader.for_gem.tap do |loader|\n..."
   def zeitwerk_entry(*modules, configuration: "", before: "")
     extended = modules[...-1].join("::")
     constructor = modules.one? ? "Zeitwerk::Loader.for_gem" : "Zeitwerk::Loader.for_gem_extension(#{extended})"
     loader = "#{constructor}.tap do |loader|\n  #{configuration}\n  loader.setup\nend"
     %(require "zeitwerk"\n#{before}\n#{nest(modules, loader)})
+  end
+
+  ## Gives the gem in the current directory a bundle that loads: zeitwerk, at the version installed here.
+  ##
+  ##   write_loadable_bundle
+  ##   # Gemfile and Gemfile.lock naming zeitwerk
+  def write_loadable_bundle
+    write_file("Gemfile", %(source "https://rubygems.org"\ngem "zeitwerk"\n))
+    write_file("Gemfile.lock", <<~LOCK)
+      GEM
+        remote: https://rubygems.org/
+        specs:
+          zeitwerk (#{Zeitwerk::VERSION})
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        zeitwerk
+    LOCK
   end
 
   ## Gives the gem in the current directory a bundle that can't be loaded.

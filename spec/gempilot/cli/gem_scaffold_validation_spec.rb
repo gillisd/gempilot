@@ -11,11 +11,11 @@ RSpec.describe Gempilot::CLI::GemScaffold do
   describe "gem name validation" do
     context "when name contains spaces" do
       it "exits with an error" do
-        expect(command.main(["A foo"])).to eq(1)
+        expect(scaffold("A foo")).to eq(1)
       end
 
       it "prints a helpful message" do
-        command.main(["A foo"])
+        scaffold("A foo")
 
         expect(stdout.string).to include("Invalid gem name")
       end
@@ -23,13 +23,13 @@ RSpec.describe Gempilot::CLI::GemScaffold do
 
     context "when name starts with uppercase" do
       it "exits with an error" do
-        expect(command.main(["MyGem"])).to eq(1)
+        expect(scaffold("MyGem")).to eq(1)
       end
     end
 
     context "when name starts with a digit" do
       it "exits with an error" do
-        expect(command.main(["3gems"])).to eq(1)
+        expect(scaffold("3gems")).to eq(1)
       end
     end
 

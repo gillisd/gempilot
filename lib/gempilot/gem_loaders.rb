@@ -18,6 +18,10 @@ module Gempilot
     # Keeps standard output for the answer alone; whatever the gem prints while loading goes to standard error.
     RESERVE_STANDARD_OUTPUT = "answers = $stdout.dup\n$stdout.reopen($stderr)\n".freeze
 
+    # Says the gem loaded and has a loader, so a question that ends the process isn't mistaken for a gem that didn't.
+    LOADED = "loaded".freeze
+    REPORT_LOADED = "answers.puts #{LOADED.dump}\n".freeze
+
     LOAD_GEM = <<~'RUBY'.freeze
       require "json"
       require "pathname"
@@ -41,7 +45,8 @@ module Gempilot
       end
       answers.puts answer
     RUBY
-    private_constant :SILENCE_STANDARD_ERROR, :ENTER_BUNDLE, :RESERVE_STANDARD_OUTPUT, :LOAD_GEM, :ANSWER
+    private_constant :SILENCE_STANDARD_ERROR, :ENTER_BUNDLE, :RESERVE_STANDARD_OUTPUT, :LOADED, :REPORT_LOADED,
+                     :LOAD_GEM, :ANSWER
 
     ## +quiet+ discards what the child writes to standard error.
     ##
@@ -68,21 +73,16 @@ module Gempilot
     ##   Gempilot::GemLoaders.new(project).ask("loaders.first.cpath_expected_at(arguments.fetch(0))", "lib/html_utils")
     ##   # => "HTMLUtils"
     def ask(question, *arguments)
-      output = with_script(RESERVE_STANDARD_OUTPUT, LOAD_GEM, format(ANSWER, question:)) do |path|
-        Shell.capture(*command(path, arguments), **options).output
-      end
-      value_of(parse(output))
+      script = [RESERVE_STANDARD_OUTPUT, LOAD_GEM, REPORT_LOADED, format(ANSWER, question:)]
+      output = with_script(*script) { |path| Shell.capture(*command(path, arguments), **options).output }
+      lines = output.lines(chomp: true)
+      raise Error, "#{@project.name} did not load, or set up no Zeitwerk loader" unless lines.first == LOADED
+      raise Error, "the question ended the process without an answer" unless lines.size == 2
+
+      value_of(JSON.parse(lines.last))
     end
 
     private
-
-    def parse(output)
-      begin
-        JSON.parse(output)
-      rescue JSON::ParserError
-        raise Error, "#{@project.name} did not load, or has no Zeitwerk loader"
-      end
-    end
 
     def value_of(answer)
       answer.fetch("value") { raise Error, answer.fetch("error") }
@@ -97,24 +97,31 @@ module Gempilot
       end
     end
 
-    def setup
-      [(SILENCE_STANDARD_ERROR if @quiet), (ENTER_BUNDLE if bundled?)].compact
-    end
-
-    # A bundled child starts from PATH's ruby in the gem's directory, so a version manager picks the gem's Ruby.
+    # Arguments are absolute, because the child runs in the gem's directory.
     def command(script_path, arguments)
-      [bundled? ? "ruby" : RbConfig.ruby, "-I", lib.to_s, script_path, lib.to_s, @project.require_path, *arguments]
+      [RbConfig.ruby, "-I", lib.to_s, script_path, lib.to_s, @project.require_path, *arguments]
     end
 
     def options
-      { chdir: @project.root.realpath, env: bundled? ? { "BUNDLE_GEMFILE" => gemfile.realpath.to_s } : {},
-        unbundled: bundled? }
+      { chdir: @project.root.realpath, env: enter_bundle? ? { "BUNDLE_GEMFILE" => gemfile.realpath.to_s } : {},
+        unbundled: enter_bundle? }
     end
 
-    # The gem is loaded inside its own bundle when it has an installed one. Without a lockfile there is no
-    # bundle to load, and resolving one here would write a Gemfile.lock into the gem.
-    def bundled?
-      gemfile.exist? && @project.root.join("Gemfile.lock").exist?
+    def setup
+      [(SILENCE_STANDARD_ERROR if @quiet), (ENTER_BUNDLE if enter_bundle?)].compact
+    end
+
+    # A gem with an installed bundle is loaded inside it. A process already running in that bundle, as a rake
+    # task is, hands its own environment to the child, so the user's Bundler settings (BUNDLE_WITHOUT, say)
+    # still apply. Without a lockfile there is no bundle to enter, and resolving one would write a Gemfile.lock.
+    def enter_bundle?
+      gemfile.exist? && @project.root.join("Gemfile.lock").exist? && !inside_bundle?
+    end
+
+    def inside_bundle?
+      current = ENV.fetch("BUNDLE_GEMFILE", "")
+      ENV.fetch("RUBYOPT", "").include?("bundler/setup") && !current.empty? &&
+        Pathname(current).exist? && Pathname(current).realpath == gemfile.realpath
     end
 
     def gemfile = @project.root.join("Gemfile")

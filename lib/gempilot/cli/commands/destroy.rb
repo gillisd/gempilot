@@ -24,9 +24,9 @@ module Gempilot
                         desc: "Fully-qualified constant (e.g., MyGem::Services::Auth) or command name"
 
         def run(type = nil, path = nil)
-          type ||= prompt_for_type
           detect_gem_context
           gem_module
+          type ||= prompt_for_type
           path ||= prompt_for_path(type)
           dispatch_destroy(type, path)
         end

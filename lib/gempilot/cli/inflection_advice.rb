@@ -10,17 +10,16 @@ module Gempilot
     ##   #     "  loader.inflector.inflect(\"html_parser\" => \"HTMLParser\")"]
     class InflectionAdvice
       # What the loader that manages the file expects it to define, and each of the constant's own file names
-      # that the loader's inflector camelizes to something else. A collapsed directory adds nothing to the
-      # constant, so it is passed over. Nil when no loader manages the file.
+      # that the loader's inflector camelizes to something else. Each name is paired with its file first; a
+      # collapsed directory adds nothing to the constant, so its pair is dropped. Nil when no loader manages the file.
       EXPECTED_AND_INFLECTIONS = <<~RUBY.freeze
         file = Pathname(arguments.fetch(0))
         names = arguments.drop(1)
         loader = loaders.find { |candidate| candidate.cpath_expected_at(file) }
         loader && {
           "expected" => loader.cpath_expected_at(file),
-          "inflections" => file.ascend.first(names.size)
-                               .reject { |path| loader.cpath_expected_at(path) == loader.cpath_expected_at(path.parent) }
-                               .zip(names.reverse)
+          "inflections" => file.ascend.first(names.size).zip(names.reverse)
+                               .reject { |path, _| loader.cpath_expected_at(path) == loader.cpath_expected_at(path.parent) }
                                .map { |path, name| [path.basename(".rb").to_s, path.to_s, name] }
                                .reject { |basename, path, name| loader.inflector.camelize(basename, path) == name }
                                .to_h { |basename, _path, name| [basename, name] }

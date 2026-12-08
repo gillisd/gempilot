@@ -98,6 +98,11 @@ gempilot destroy command deploy
 
 Bump the version in `lib/<gem>/version.rb`.
 
+The current version is read from the loaded gem: gempilot asks the gem's Zeitwerk
+loader for its module and reads that module's `VERSION`. `bump` and the
+`version:*` rake tasks therefore need the gem to load and to set up a Zeitwerk
+loader, as every gem made by `gempilot create` does.
+
 ```bash
 gempilot bump          # patch (default)
 gempilot bump minor

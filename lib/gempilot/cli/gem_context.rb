@@ -47,7 +47,7 @@ module Gempilot
       def gem_constant(input)
         constant = GemConstant.new(input: input, gem_module: gem_module, require_path: @require_path)
         refuse("#{input} is not a constant name gempilot can name a file after.") unless constant.valid?
-        refuse("#{input} is the gem's own module; its file is the gem's entry point.") if constant.own_parts.empty?
+        refuse("#{input} is the gem's own namespace; name something inside it.") if constant.own_parts.empty?
 
         constant
       end

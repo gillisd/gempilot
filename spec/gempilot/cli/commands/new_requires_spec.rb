@@ -2,7 +2,6 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::New do
-  include FileUtils
   include FileHelpers
   include GemLayout
 

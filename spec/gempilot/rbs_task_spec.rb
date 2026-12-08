@@ -7,13 +7,17 @@ RSpec.describe Gempilot::RBSTask do
   include FileHelpers
   include GemLayout
 
-  let(:rbs_task) { described_class.new(root: Dir.pwd) }
+  subject(:rbs_task) { described_class.new(root: Dir.pwd) }
 
   around { |example| Bundler.with_unbundled_env { example.run } }
 
   def write_bundle
     write_file("Gemfile", %(source "https://rubygems.org"\ngem "rbs"\n))
     Gempilot::Shell.run("bundle", "lock", "--local")
+  end
+
+  def write_collection_config
+    write_file("rbs_collection.yaml", "path: .gem_rbs_collection\n")
   end
 
   def write_sig(source)
@@ -115,7 +119,7 @@ RSpec.describe Gempilot::RBSTask do
     end
 
     it "leaves an existing rbs_collection.yaml alone" do
-      write_file("rbs_collection.yaml", "path: .gem_rbs_collection\n")
+      write_collection_config
       invoke("rbs:collection:init")
       expect(read("rbs_collection.yaml")).to eq("path: .gem_rbs_collection\n")
     end
@@ -126,7 +130,7 @@ RSpec.describe Gempilot::RBSTask do
 
     before do
       Gempilot::Shell.run("git", "init", "--quiet", ".")
-      write_file("rbs_collection.yaml", "path: .gem_rbs_collection\n")
+      write_collection_config
       mkdir("nested_gem")
       Dir.chdir("nested_gem") { write_bundle }
     end
@@ -164,7 +168,7 @@ RSpec.describe Gempilot::RBSTask do
   describe "rbs:default_gems" do
     let(:collected_names) { YAML.load_file("rbs_collection.yaml").fetch("gems").map { it.fetch("name") } }
 
-    before { write_file("rbs_collection.yaml", "path: .gem_rbs_collection\n") }
+    before { write_collection_config }
 
     it "adds a default gem the bundle uses" do
       invoke("rbs:default_gems")

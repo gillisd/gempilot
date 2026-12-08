@@ -200,7 +200,7 @@ RSpec.describe Gempilot::Project, :tmpdir do
       before { write_entry_file("my_gem", loaderless_entry("MyGem")) }
 
       it "raises ProjectIntrospectionError saying so" do
-        expect { project.module_name }.to introspection_error("my_gem did not load, or has no Zeitwerk loader")
+        expect { project.module_name }.to introspection_error("my_gem did not load, or set up no Zeitwerk loader")
       end
     end
 
@@ -233,11 +233,19 @@ RSpec.describe Gempilot::Project, :tmpdir do
       end
     end
 
+    context "when the gem's VERSION is an object that only prints like a version" do
+      before { write_file("lib/my_gem/version.rb", %(module MyGem\n  VERSION = Gem::Version.new("1.2.3")\nend\n)) }
+
+      it "raises ProjectIntrospectionError naming its class" do
+        expect { project.version }.to introspection_error("MyGem::VERSION is a Gem::Version, not a String")
+      end
+    end
+
     context "when the gem's VERSION is not a String" do
       before { write_file("lib/my_gem/version.rb", "module MyGem\n  VERSION = [1, 2, 3].freeze\nend\n") }
 
       it "raises ProjectIntrospectionError naming the constant" do
-        expect { project.version }.to introspection_error("to define MyGem::VERSION as a String")
+        expect { project.version }.to introspection_error("MyGem::VERSION is a Array, not a String")
       end
     end
   end

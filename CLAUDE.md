@@ -10,7 +10,7 @@ A CLI tool for creating and managing Ruby gems, built on CommandKit.
 - `gempilot create` — Scaffold a new gem (templates in `data/templates/gem/`); `--module HTMLUtils` names the module when it isn't the camelized gem name and writes the loader's inflection
 - `gempilot new` — Generate a class, module, or command in an existing gem (templates in `data/templates/new/`); prints the inflection rule to add when the gem's loader reads the new file as a different constant
 - `gempilot destroy` — Remove a class, module, or command from an existing gem. `new` and `destroy` ask the gem's own Zeitwerk loader for its module, so the gem must load
-- `gempilot bump` — Bump version in `version.rb` (patch default, or minor/major/tiny/dev)
+- `gempilot bump` — Bump version in `version.rb` (patch default, or minor/major/tiny/dev). Reads the current version through `Project`, so the gem must load and set up a Zeitwerk loader
 - `gempilot release` — Thin proxy to `rake release`
 - `gempilot console` — Thin proxy to `bin/console`
 
@@ -23,8 +23,8 @@ A CLI tool for creating and managing Ruby gems, built on CommandKit.
 - `GemScaffold` (`lib/gempilot/cli/gem_scaffold.rb`) renders a new gem's files and runs no commands; `Commands::Create` subclasses it to run `bin/setup` and commit
 - `Project` (`lib/gempilot/project.rb`) reads an existing gem's name from its `lib` directory, and its module and version from the gem's own Zeitwerk loader (`cpath_expected_at` for the gem's directory, then that module's `VERSION`, loading `version.rb` directly when the loader doesn't read it as `VERSION`)
 - Never work out an existing gem's module, a loader constant or a needed inflection from a path or a regex (`HTMLUtils` lives in `html_utils.rb`): ask the gem's loader and its inflector through `GemLoaders`, or `Project#module_name`. Only `gempilot create` camelizes, as the default when `--module` isn't given. Ask Ruby whether a string is a constant path (`ConstantPath.valid?`)
-- `GemLoaders` (`lib/gempilot/gem_loaders.rb`) runs Ruby in a child process with the gem required and its Zeitwerk loaders in `loaders` (every registered loader rooted at or below the gem's `lib`), inside the gem's bundle when it has a lockfile. `run` streams a script (`ZeitwerkTask`); `ask` returns an expression's value as JSON on the child's reserved standard output (`Project`, `CLI::InflectionAdvice`). Never look a loader up by constant name (`MyGem::LOADER`)
-- GemContext module (`lib/gempilot/cli/gem_context.rb`) shared by new, destroy, release, console
+- `GemLoaders` (`lib/gempilot/gem_loaders.rb`) runs Ruby in a child process with the gem required and its Zeitwerk loaders in `loaders` (every registered loader rooted at or below the gem's `lib`). The child enters the gem's bundle when it has a lockfile, unless the caller already runs in that bundle, whose environment it then inherits. `run` streams a script (`ZeitwerkTask`); `ask` returns an expression's value as JSON on the child's reserved standard output (`Project`, `CLI::InflectionAdvice`). Never look a loader up by constant name (`MyGem::LOADER`)
+- GemContext module (`lib/gempilot/cli/gem_context.rb`) shared by new, destroy, bump, release, console
 - `GemConstant` value object (`lib/gempilot/gem_constant.rb`) owns constant→namespace/path resolution for `new`/`destroy`; constants are rooted at the gem module by construction
 - `Gempilot::RBSTask` (`lib/gempilot/rbs_task.rb`, a `Rake::TaskLib`) wraps `rbs collection`: `rbs:setup`, `rbs:clobber`, `rbs:validate`, `rbs:default_gems` (adds the bundle's default gems to `rbs_collection.yaml` via `Gempilot::Rubygems::Env`), `rbs:collection:init/install/update` (requires `rbs` in the consuming gem's bundle)
 - `SegmentedVersion` value object (`lib/gempilot/segmented_version.rb`) owns version parsing and bump arithmetic; every bump moves to the smallest version of the requested shape greater than the current version (RubyGems ordering)
