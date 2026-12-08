@@ -1,8 +1,6 @@
 require "spec_helper"
 require "stringio"
 
-RSpec::Matchers.define_negated_matcher :exclude, :include
-
 RSpec.describe Gempilot::CLI::GemScaffold do
   include FileHelpers
 
@@ -18,35 +16,47 @@ RSpec.describe Gempilot::CLI::GemScaffold do
     context "with a single-word gem" do
       before { scaffold("test_gem", "--exe") }
 
-      it "requires the entry point from test_helper" do
-        expect(read("test_gem/test/test_helper.rb"))
-          .to include('require "test_gem"').and(exclude("require_relative"))
+      it "requires the entry point relatively from test_helper" do
+        expect(read("test_gem/test/test_helper.rb")).to include('require_relative "../lib/test_gem"')
       end
 
-      it "requires the entry point from bin/console" do
-        expect(read("test_gem/bin/console")).to include('require "test_gem"')
+      it "requires the entry point relatively from bin/console" do
+        expect(read("test_gem/bin/console")).to include('require_relative "../lib/test_gem"')
       end
 
-      it "requires the entry point from the executable" do
-        expect(read("test_gem/exe/test_gem")).to include('require "test_gem"')
+      it "requires the entry point relatively from the executable" do
+        expect(read("test_gem/exe/test_gem")).to include('require_relative "../lib/test_gem"')
       end
     end
 
     context "with an rspec gem" do
       before { scaffold("test_gem", "--test", "rspec") }
 
-      it "requires the entry point from spec_helper" do
-        expect(read("test_gem/spec/spec_helper.rb"))
-          .to include('require "test_gem"').and(exclude("require_relative"))
+      it "requires the entry point relatively from spec_helper" do
+        expect(read("test_gem/spec/spec_helper.rb")).to include('require_relative "../lib/test_gem"')
       end
     end
 
     context "with a hyphenated gem" do
-      before { scaffold("gempilot-encryption") }
+      before { scaffold("gempilot-encryption", "--exe") }
 
-      it "requires the real entry point from the shim" do
+      it "requires the real entry point relatively from the shim" do
         expect(read("gempilot-encryption/lib/gempilot-encryption.rb"))
-          .to include('require "gempilot/encryption"').and(exclude("require_relative"))
+          .to include('require_relative "gempilot/encryption"')
+      end
+
+      it "requires the real entry point relatively from test_helper" do
+        expect(read("gempilot-encryption/test/test_helper.rb"))
+          .to include('require_relative "../lib/gempilot/encryption"')
+      end
+
+      it "requires the real entry point relatively from bin/console" do
+        expect(read("gempilot-encryption/bin/console")).to include('require_relative "../lib/gempilot/encryption"')
+      end
+
+      it "requires the real entry point relatively from the executable" do
+        expect(read("gempilot-encryption/exe/gempilot-encryption"))
+          .to include('require_relative "../lib/gempilot/encryption"')
       end
     end
   end

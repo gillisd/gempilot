@@ -66,7 +66,6 @@ module Gempilot
 
         assert_includes test_helper, "minitest/autorun"
         assert_includes test_helper, "minitest/reporters"
-        assert_includes test_helper, 'require "test_gem"'
       end
 
       def test_creates_test_file
@@ -140,7 +139,6 @@ module Gempilot
 
         helper = File.read("test_gem/spec/spec_helper.rb")
 
-        assert_includes helper, 'require "test_gem"'
         assert_includes helper, "RSpec.configure"
         assert_includes helper, "disable_monkey_patching!"
       end
@@ -290,7 +288,6 @@ module Gempilot
         scaffold("gempilot-encryption")
         shim = File.read("gempilot-encryption/lib/gempilot-encryption.rb")
 
-        assert_includes shim, 'require "gempilot/encryption"'
         refute_includes shim, "zeitwerk"
       end
 
@@ -308,10 +305,6 @@ module Gempilot
         gemspec = File.read("gempilot-encryption/gempilot-encryption.gemspec")
 
         assert_includes gemspec, 'require_relative "lib/gempilot/encryption/version"'
-
-        helper = File.read("gempilot-encryption/test/test_helper.rb")
-
-        assert_includes helper, 'require "gempilot/encryption"'
       end
 
       def test_hyphenated_gem_rakefile_wires_zeitwerk_task
@@ -319,13 +312,6 @@ module Gempilot
         rakefile = File.read("gempilot-encryption/Rakefile")
 
         assert_includes rakefile, "Gempilot::ZeitwerkTask.new"
-      end
-
-      def test_hyphenated_gem_console_uses_slash_require
-        scaffold("gempilot-encryption")
-        console = File.read("gempilot-encryption/bin/console")
-
-        assert_includes console, 'require "gempilot/encryption"'
       end
 
       def test_hyphenated_gem_gemspec_has_correct_module

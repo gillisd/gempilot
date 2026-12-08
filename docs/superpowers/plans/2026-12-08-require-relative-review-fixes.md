@@ -1,5 +1,7 @@
 # require_relative Review Fixes Implementation Plan
 
+> **Superseded in part (2026-12-08):** generated files now load the entry point with `require_relative` as well. Zeitwerk 2.8.3 takes the loader root from the caller path, and on Ruby 4.0 both `require` and `require_relative` report the real path, so the README caveat does not apply.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Fix every issue the PR #30 review found: make generated files load the gem's entry point with `require` again (Zeitwerk requires it), keep `require_relative` for everything else the gem generates, and add tests that actually run the generated files.
