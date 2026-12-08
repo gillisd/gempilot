@@ -21,7 +21,7 @@ A CLI tool for creating and managing Ruby gems, built on CommandKit.
 - Generator module (`lib/gempilot/cli/generator.rb`) provides template rendering via ERB
 - `Gempilot::Shell` (`lib/gempilot/shell.rb`) is the only way gempilot runs external commands: `Shell.run` (raises `Shell::CommandFailed`), `Shell.capture` (returns output and status), `Shell.exec`. All three go through `Shell.gateway`; `Shell::Gateway` is the only code that spawns processes
 - `GemScaffold` (`lib/gempilot/cli/gem_scaffold.rb`) renders a new gem's files and runs no commands; `Commands::Create` subclasses it to run `bin/setup` and commit
-- `Project` (`lib/gempilot/project.rb`) reads an existing gem's name, module and version from its `lib` directory. The module is read from the gem's own `version.rb`, loaded under a throwaway module
+- `Project` (`lib/gempilot/project.rb`) reads an existing gem's name, module and version from its `lib` directory. The module is read from the gem's own `version.rb`, which it loads while recording which module defines `VERSION`
 - Never camelize a path to get an existing gem's module (`HTMLUtils` lives in `html_utils.rb`): ask `Project#module_name`. `gempilot new`/`destroy` refuse to run on a gem without a `version.rb` instead of guessing. Only `gempilot create` camelizes, as the default when `--module` isn't given
 - `GemLoaders` (`lib/gempilot/gem_loaders.rb`) runs a script in a child Ruby with the gem required and its Zeitwerk loaders in `loaders` (every registered loader rooted at or below the gem's `lib`). `ZeitwerkTask` and `CLI::InflectionAdvice` both go through it; never look a loader up by constant name (`MyGem::LOADER`)
 - GemContext module (`lib/gempilot/cli/gem_context.rb`) shared by new, destroy, release, console

@@ -121,12 +121,12 @@ module Gempilot
         exit 1
       end
 
-      # The file names Zeitwerk's default inflector would read as a different constant than the module asks for.
+      # The entry file's name, when Zeitwerk's default inflector would read it as a different constant than the
+      # module asks for. The directories above it are the loader's root, so their names are never inflected.
       def derive_inflections
-        inflector = Zeitwerk::Inflector.new
-        @require_path.split("/").zip(@module_parts)
-                     .reject { |file, name| inflector.camelize(file, nil) == name }
-                     .to_h
+        file = @require_path.split("/").last
+        name = @module_parts.last
+        Zeitwerk::Inflector.new.camelize(file, nil) == name ? {} : { file => name }
       end
 
       # The lines that define LOADER from +constructor+, teaching it the gem's inflections first when it has any.

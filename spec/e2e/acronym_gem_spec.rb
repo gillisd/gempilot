@@ -47,8 +47,13 @@ RSpec.describe "gempilot with an acronym module", :integration do
       expect(rake("zeitwerk:validate")).to be_success
     end
 
-    it "says nothing about inflections for a conventionally-named class" do
-      expect(new_class("Parser").output).not_to include("inflector")
+    it "gives no advice for a conventionally-named class" do
+      expect(new_class("Parser").output).not_to include("Zeitwerk")
+    end
+
+    it "names the inflection a generated command's namespace needs" do
+      output = run("gempilot", "new", "command", "deploy", chdir: "html_utils").output
+      expect(output).to include('loader.inflector.inflect("cli" => "CLI")')
     end
 
     it "names the inflection an acronym class needs, as the gem's loader sees it", :aggregate_failures do

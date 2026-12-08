@@ -123,29 +123,44 @@ module Gempilot
 
     def fetch_version
       path = lib_project.join("version.rb").tap { verify_existence! it }
-      @module_name, value = version_constant_in(path)
+      owner = version_owner(path)
+      @module_name = owner.name
 
-      Version.new(path:, value:)
+      Version.new(path:, value: owner.const_get(:VERSION, false))
     end
 
-    # Loads the file under a throwaway module, so reading the version never defines or reopens the gem's real module.
-    def version_constant_in(path)
-      sandbox = Module.new
-      load path.to_s, sandbox
-
-      find_version(sandbox, []) ||
-        raise(ProjectIntrospectionError, "Expected #{path} to define a VERSION constant")
+    # The module that version.rb opens and defines VERSION in.
+    def version_owner(path)
+      modules_opened_by(path).find { defines_version_in?(it, path) } ||
+        raise(ProjectIntrospectionError, "Expected #{path} to define a VERSION constant inside a module")
     end
 
-    def find_version(mod, names)
-      return [names.join("::"), mod.const_get(:VERSION, false)] if mod.const_defined?(:VERSION, false)
+    def defines_version_in?(mod, path)
+      mod.name && mod.const_source_location(:VERSION, false)&.first == path.to_s
+    end
 
-      mod.constants(false).each do |name|
-        child = mod.const_get(name, false)
-        found = find_version(child, names + [name]) if child.is_a?(Module)
-        return found if found
+    # Loads the file the way Ruby would, so it may require other files or open a module in compact form, and
+    # returns the modules and classes it opens, in order.
+    def modules_opened_by(path)
+      opened = []
+      trace = TracePoint.new(:class) { opened << it.self if it.path == path.to_s }
+      begin
+        trace.enable { load_quietly(path) }
+      rescue ScriptError, StandardError => e
+        raise ProjectIntrospectionError, "Could not load #{path}: #{e.message}"
       end
-      nil
+      opened
+    end
+
+    # Loading version.rb a second time redefines VERSION; Ruby's warning about that is muted.
+    def load_quietly(path)
+      verbose = $VERBOSE
+      begin
+        $VERBOSE = nil
+        load path.to_s
+      ensure
+        $VERBOSE = verbose
+      end
     end
 
     def verify_existence!(path)

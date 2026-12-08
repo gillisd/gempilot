@@ -60,16 +60,7 @@ module Gempilot
 
     def default_constant
       inflector = Zeitwerk::Inflector.new
-      handled = rooted_in_gem_module? ? gem_parts : []
-      (handled + own_parts.map { inflector.camelize(it.underscore, nil) }).join("::")
-    end
-
-    def rooted_in_gem_module?
-      parts.first(gem_parts.size) == gem_parts
-    end
-
-    def own_parts
-      rooted_in_gem_module? ? parts.drop(gem_parts.size) : parts
+      (shared_parts + own_parts.map { inflector.camelize(it.underscore, nil) }).join("::")
     end
 
     def root_segment
@@ -80,18 +71,26 @@ module Gempilot
       qualified.split("::")
     end
 
-    def path_segments
-      return parts.map(&:underscore) unless rooted_in_gem_module?
-
-      require_path.split("/") + own_parts.map(&:underscore)
+    # The leading segments the constant shares with the gem module. Their directories are the gem's own, so they
+    # come from the require path; underscoring them again could name a different directory (RSpec is not r_spec).
+    def shared_parts
+      parts.zip(gem_parts).take_while { |part, gem_part| part == gem_part }.map(&:first)
     end
 
-    def gem_parts
-      gem_module.split("::")
+    def own_parts
+      parts.drop(shared_parts.size)
+    end
+
+    def path_segments
+      require_path.split("/").first(shared_parts.size) + own_parts.map(&:underscore)
     end
 
     def path_for(root, suffix)
       "#{File.join(root, *path_segments)}#{suffix}"
+    end
+
+    def gem_parts
+      gem_module.split("::")
     end
   end
 end

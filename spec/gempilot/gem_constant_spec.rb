@@ -38,6 +38,11 @@ RSpec.describe Gempilot::GemConstant do
       expect(constant("Services::Auth").lib_path).to eq("lib/my_gem/services/auth.rb")
     end
 
+    it "uses the require path for the part of the gem module an extension's sibling shares" do
+      c = constant("RSpec::Widget", gem_module: "RSpec::Foo", require_path: "rspec/foo")
+      expect(c.lib_path).to eq("lib/rspec/widget.rb")
+    end
+
     it "uses the require path for the gem module, however it is inflected" do
       c = constant("OAuth2::Token", gem_module: "OAuth2", require_path: "oauth2")
       expect(c.lib_path).to eq("lib/oauth2/token.rb")
@@ -91,6 +96,11 @@ RSpec.describe Gempilot::GemConstant do
 
     it "is empty when the expected constant has a different number of segments" do
       expect(constant("API::HTMLParser").inflections("MyGem::HtmlParser")).to eq({})
+    end
+
+    it "leaves out the part of the gem module an extension's sibling shares" do
+      c = constant("MY::Widget", gem_module: "MY::GEM", require_path: "my/gem")
+      expect(c.inflections).to eq({})
     end
 
     it "leaves out the gem module, which the gem's loader already handles" do

@@ -53,9 +53,18 @@ RSpec.describe Gempilot::CLI::GemScaffold do
         expect(File.read("html_utils-parser/lib/html_utils/parser.rb")).to include("for_gem_extension(HTMLUtils)")
       end
 
-      it "inflects only the segment that needs it" do
+      it "adds no inflection for the base gem's directory, which is the loader's root" do
         expect(File.read("html_utils-parser/lib/html_utils/parser.rb"))
-          .to include('loader.inflector.inflect("html_utils" => "HTMLUtils")')
+          .to include("LOADER = Zeitwerk::Loader.for_gem_extension(HTMLUtils).tap(&:setup)")
+      end
+    end
+
+    context "when an extension's own module is an acronym" do
+      before { create("html_utils-xml", "--module", "HTMLUtils::XML") }
+
+      it "inflects the extension's file name only" do
+        expect(File.read("html_utils-xml/lib/html_utils/xml.rb"))
+          .to include('loader.inflector.inflect("xml" => "XML")')
       end
     end
 

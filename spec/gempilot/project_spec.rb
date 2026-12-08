@@ -34,11 +34,6 @@ RSpec.describe Gempilot::Project do
     end
 
     describe "#version" do
-      it "does not define the gem's modules in the real namespace" do
-        project.version
-        expect(Object.const_defined?(expected_module_name.split("::").first)).to be(false)
-      end
-
       it "reads the version value from version.rb" do
         expect(project.version.value).to eq("1.2.3")
       end
@@ -199,6 +194,90 @@ RSpec.describe Gempilot::Project do
       it "raises ProjectIntrospectionError naming the constant" do
         expect { project.version }
           .to raise_error(Gempilot::Project::ProjectIntrospectionError, /VERSION constant/)
+      end
+    end
+  end
+
+  describe "a gem whose version.rb is not a plain nested module" do
+    let(:version_file) { "lib/my_gem/version.rb" }
+    let(:version_source) { raise NotImplementedError }
+
+    around do |example|
+      in_tempdir do
+        Pathname("lib/my_gem").mkpath
+        File.write "lib/my_gem.rb", "module MyGem; end\n"
+        File.write version_file, version_source
+        example.run
+      end
+    end
+
+    context "when it opens the module in compact form under a base it requires" do
+      let(:version_source) { %(require_relative "base"\nmodule ProjectSpecBase::Compact\n  VERSION = "1.2.3"\nend\n) }
+
+      before { File.write("lib/my_gem/base.rb", "module ProjectSpecBase; end\n") }
+
+      it "reads the module as written", :aggregate_failures do
+        expect(project.module_name).to eq("ProjectSpecBase::Compact")
+        expect(project.version_value).to eq("1.2.3")
+      end
+    end
+
+    context "when it builds the version from constants in a file it requires" do
+      let(:version_source) do
+        %(require_relative "parts"\nmodule ProjectSpecParts\n  VERSION = [MAJOR, 2, 3].join(".").freeze\nend\n)
+      end
+
+      before { File.write("lib/my_gem/parts.rb", %(module ProjectSpecParts\n  MAJOR = "7"\nend\n)) }
+
+      it "reads the computed version" do
+        expect(project.version_value).to eq("7.2.3")
+      end
+    end
+
+    context "when two modules in it define VERSION" do
+      let(:version_source) do
+        %(module ProjectSpecFirst\n  VERSION = "1.0.0"\nend\nmodule ProjectSpecSecond\n  VERSION = "2.0.0"\nend\n)
+      end
+
+      it "takes the first one in the file", :aggregate_failures do
+        expect(project.module_name).to eq("ProjectSpecFirst")
+        expect(project.version_value).to eq("1.0.0")
+      end
+    end
+
+    context "when it frozen-string-literals its contents" do
+      let(:version_source) { %(# frozen_string_literal: true\n\nmodule ProjectSpecFrozen\n  VERSION = "1.2.3"\nend\n) }
+
+      it "reads the version" do
+        expect(project.version_value).to eq("1.2.3")
+      end
+    end
+
+    context "when VERSION is assigned from outside the module body" do
+      let(:version_source) { %(ProjectSpecHolder = Module.new\nProjectSpecHolder::VERSION = "1.2.3"\n) }
+
+      it "raises ProjectIntrospectionError, because the gem's module can't be told" do
+        expect { project.module_name }
+          .to raise_error(Gempilot::Project::ProjectIntrospectionError, /inside a module/)
+      end
+    end
+
+    context "when it has a syntax error" do
+      let(:version_source) { "module MyGem\n  VERSION = \n" }
+
+      it "raises ProjectIntrospectionError naming the file" do
+        message = a_string_including("Could not load", version_file)
+
+        expect { project.version }.to raise_error(Gempilot::Project::ProjectIntrospectionError, message)
+      end
+    end
+
+    context "when it refers to a constant that does not exist" do
+      let(:version_source) { %(module ProjectSpecMissingBase::Thing\n  VERSION = "1.2.3"\nend\n) }
+
+      it "raises ProjectIntrospectionError with the reason" do
+        expect { project.version }
+          .to raise_error(Gempilot::Project::ProjectIntrospectionError, /ProjectSpecMissingBase/)
       end
     end
   end

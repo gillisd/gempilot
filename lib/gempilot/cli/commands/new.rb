@@ -29,6 +29,7 @@ module Gempilot
         def run(type = nil, path = nil)
           type ||= prompt_for_type
           detect_gem_context
+          gem_module
           path ||= prompt_for_path(type)
           dispatch_add(type, path)
         end
@@ -113,18 +114,23 @@ module Gempilot
         end
 
         def add_command(name)
-          name = name.split("::").last if name.include?("::")
-          file_name = name.underscore
-          command_name = name.camelize
-          file_path = File.join("lib", @require_path, "cli", "commands", "#{file_name}.rb")
+          name = name.split("::").last
+          command_name = name.match?(/\A[A-Z]/) ? name : name.camelize
+          file_name = command_name.underscore
 
           print_adding_banner("command", command_name)
+          render_command(command_name, file_name)
+          add_command_test_file(command_name, file_name)
+          print_inflection_notice(gem_constant("CLI::Commands::#{command_name}"))
+        end
+
+        def render_command(command_name, file_name)
+          file_path = File.join("lib", @require_path, "cli", "commands", "#{file_name}.rb")
           ensure_directory(File.dirname(file_path))
 
           @command_name = command_name
           @command_file_name = file_name
           erb "command.rb.erb", file_path
-          add_command_test_file(command_name, file_name)
         end
 
         def command_test_path(file_name)

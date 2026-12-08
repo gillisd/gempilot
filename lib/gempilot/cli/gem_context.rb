@@ -39,7 +39,11 @@ module Gempilot
       end
 
       def gem_constant(input)
-        GemConstant.new(input: input, gem_module: gem_module, require_path: @require_path)
+        constant = GemConstant.new(input: input, gem_module: gem_module, require_path: @require_path)
+        return constant unless constant.qualified == gem_module
+
+        puts colors.red("#{gem_module} is the gem's own module; its file is the gem's entry point.")
+        exit 1
       end
     end
   end
