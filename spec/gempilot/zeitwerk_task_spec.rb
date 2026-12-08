@@ -283,4 +283,57 @@ RSpec.describe Gempilot::ZeitwerkTask do
       end
     end
   end
+
+  context "when the gem has two loaders under lib" do
+    let(:entry_source) do
+      <<~RUBY
+        require "zeitwerk"
+        module MyGem
+          Zeitwerk::Loader.for_gem.tap { |loader| loader.ignore("\#{__dir__}/plugins") }.setup
+          module Plugins; end
+          plugins = Zeitwerk::Loader.new
+          plugins.push_dir("\#{__dir__}/plugins", namespace: Plugins)
+          plugins.setup
+        end
+      RUBY
+    end
+
+    before do
+      mkdir_p("lib/plugins")
+      File.write("lib/plugins/greeter.rb", "module MyGem; module Plugins; class Greeter; end; end; end\n")
+    end
+
+    describe "zeitwerk:validate" do
+      subject(:task) { Rake::Task["zeitwerk:validate"] }
+
+      it "validates the plugin loader's files" do
+        File.write("lib/plugins/oops.rb", "module MyGem; module Plugins; class Correct; end; end; end\n")
+
+        expect { task.invoke }
+          .to raise_error(Gempilot::Shell::CommandFailed)
+          .and output(a_string_including("oops.rb to define constant MyGem::Plugins::Oops")).to_stderr_from_any_process
+      end
+
+      it "validates the gem loader's files" do
+        File.write("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n")
+
+        expect { task.invoke }
+          .to raise_error(Gempilot::Shell::CommandFailed)
+          .and output(a_string_including("oops.rb to define constant MyGem::Oops")).to_stderr_from_any_process
+      end
+    end
+
+    describe "zeitwerk:all" do
+      subject(:task) { Rake::Task["zeitwerk:all"] }
+
+      it "lists the plugin loader's constants" do
+        expect { task.invoke }
+          .to output(row("MyGem::Plugins::Greeter", "/lib/plugins/greeter.rb")).to_stdout_from_any_process
+      end
+
+      it "lists the gem loader's constants" do
+        expect { task.invoke }.to output(row("MyGem::VERSION", "/lib/my_gem/version.rb")).to_stdout_from_any_process
+      end
+    end
+  end
 end
