@@ -1,18 +1,24 @@
 require "rake/clean"
 require "rake/tasklib"
-require "yaml"
 require_relative "../gempilot"
 
 module Gempilot
   ## Defines rake tasks that install and validate a gem's RBS collection. +rake setup+
-  ## also lists the standard libraries the gem requires in +rbs_collection.yaml+.
+  ## also keeps +rbs_collection.yaml+ listing exactly the standard libraries the gem's
+  ## +lib/+ and +exe/+ code requires; to keep any other entry, give it a key besides +name+.
   ##
   ##   # Rakefile
   ##   require "gempilot/rbs_task"
   ##   Gempilot::RBSTask.new
   ##
-  ##   $ rake rbs:validate
-  ##   # It's done! 27 gems' RBSs now installed.
+  ##   # lib/my_gem.rb
+  ##   require "json"
+  ##
+  ##   $ rake setup
+  ##   created: /path/to/my_gem/rbs_collection.yaml
+  ##   Added json to rbs_collection.yaml
+  ##   ...
+  ##   It's done! 16 gems' RBSs now installed.
   class RBSTask < Rake::TaskLib
     attr_reader :root
 
@@ -46,29 +52,21 @@ module Gempilot
     end
 
     def define_setup_task
-      desc "Install the rbs collection rbs_collection.lock.yaml pins"
+      desc "Sync rbs_collection.yaml with the stdlib the gem requires, then install the collection"
       task setup: ["rbs:stdlib", "rbs:collection:install"]
     end
 
     def define_stdlib_task
       yaml = collection_yaml
       desc "Sync rbs_collection.yaml with the stdlib the gem's code requires"
-      task(stdlib: ["rbs:collection:init"]) do
-        stdlib = RBSStdlib.new.names
-        sync_collection_gems(yaml, stdlib, StdlibRequires.new(root, stdlib:).names)
-      end
+      task(stdlib: ["rbs:collection:init"]) { sync_stdlib(yaml) }
     end
 
-    def sync_collection_gems(yaml, stdlib, names)
-      collection = YAML.load_file(yaml) || {}
-      kept = (collection["gems"] || []).reject { stale_stdlib?(it, stdlib, names) }
-      missing = names - kept.map { it["name"] }
-      collection["gems"] = kept + missing.map { { "name" => it } }
-      yaml.write(YAML.dump(collection))
-    end
-
-    def stale_stdlib?(entry, stdlib, names)
-      entry.keys == ["name"] && stdlib.include?(entry["name"]) && !names.include?(entry["name"])
+    def sync_stdlib(yaml)
+      stdlib = RBSStdlib.new.names
+      added, removed = RBSCollection.new(yaml).sync_stdlib(StdlibRequires.new(root, stdlib:).names, stdlib:)
+      added.each { puts "Added #{it} to #{yaml.basename}" }
+      removed.each { puts "Removed #{it} from #{yaml.basename}: no file in lib/ or exe/ requires it" }
     end
 
     def define_clobber_task

@@ -1,0 +1,28 @@
+module Gempilot
+  class RBSCollection
+    class Invalid < StandardError
+    end
+
+    NOT_A_MAP: String
+    GEMS_NOT_A_LIST: String
+    ENTRY_NOT_A_MAP: String
+
+    attr_reader file: Pathname
+
+    def initialize: (Pathname | String file) -> void
+
+    def sync_stdlib: (Array[String] required, stdlib: Array[String]) -> [Array[String], Array[String]]
+
+    private
+
+    def write: (Hash[String, untyped] settings, Array[Hash[String, untyped]] gems) -> void
+
+    def load: () -> Hash[String, untyped]
+
+    def entries: (Hash[String, untyped] settings) -> Array[Hash[String, untyped]]
+
+    def stale?: (Hash[String, untyped] entry, Array[String] required, Array[String] stdlib) -> bool
+
+    def invalid: (String problem, untyped value) -> bot
+  end
+end

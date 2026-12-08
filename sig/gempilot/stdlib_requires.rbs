@@ -1,5 +1,8 @@
 module Gempilot
   class StdlibRequires
+    class ParseError < StandardError
+    end
+
     @root: Pathname
     @stdlib: Array[String]
 
@@ -9,11 +12,17 @@ module Gempilot
 
     private
 
-    def library_name: (String path) -> String
+    def library_name: (String path) -> String?
+
+    def hyphenated_prefixes: (String path) -> Array[String]
 
     def sources: () -> Array[Pathname]
 
+    def ruby_script?: (Pathname file) -> bool
+
     def required_paths: () -> Array[String]
+
+    def parse: (Pathname file) -> Prism::ProgramNode
 
     def requires_in: (Prism::Node node) -> Array[String]
 

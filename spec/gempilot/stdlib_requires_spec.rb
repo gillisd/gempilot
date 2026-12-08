@@ -39,6 +39,26 @@ RSpec.describe Gempilot::StdlibRequires do
       expect(names_for(%(require "digest/sha2"\n))).to eq(["digest"])
     end
 
+    it "names net/smtp, a bundled gem, as net-smtp" do
+      expect(names_for(%(require "net/smtp"\n))).to eq(["net-smtp"])
+    end
+
+    it "names random/formatter as random-formatter" do
+      expect(names_for(%(require "random/formatter"\n))).to eq(["random-formatter"])
+    end
+
+    it "names bigdecimal/math as the library rbs splits out, bigdecimal-math" do
+      expect(names_for(%(require "bigdecimal/math"\n))).to eq(["bigdecimal-math"])
+    end
+
+    it "names bigdecimal/util as bigdecimal" do
+      expect(names_for(%(require "bigdecimal/util"\n))).to eq(["bigdecimal"])
+    end
+
+    it "names cgi/escape as cgi-escape" do
+      expect(names_for(%(require "cgi/escape"\n))).to eq(["cgi-escape"])
+    end
+
     it "lists stdlib that is not a default gem" do
       expect(names_for(%(require "socket"\n))).to eq(["socket"])
     end
@@ -76,6 +96,29 @@ RSpec.describe Gempilot::StdlibRequires do
       expect(names_for(source)).to eq(%w[io-console json socket])
     end
 
+    it "lists a library only a nested file requires" do
+      write_source("lib/my_gem/parser.rb", %(require "socket"\n))
+      expect(names_for(%(require "json"\n))).to eq(%w[json socket])
+    end
+
+    it "uses the stdlib list it is given" do
+      requires = described_class.new(root, stdlib: ["json"])
+      write_source("lib/my_gem.rb", %(require "json"\nrequire "socket"\n))
+      expect(requires.names).to eq(["json"])
+    end
+
+    it "skips a directory whose name ends in .rb" do
+      (root / "lib/my_gem/types.rb").mkpath
+      expect(names_for(%(require "json"\n))).to eq(["json"])
+    end
+
+    it "raises for a file Ruby cannot parse, naming the file" do
+      write_source("lib/my_gem/broken.rb", %(MSG = "it's broken\nrequire "json"\n))
+      message = a_string_starting_with("lib/my_gem/broken.rb:")
+                .and(a_string_ending_with(": unexpected local variable or method, expecting end-of-input"))
+      expect { stdlib_requires.names }.to raise_error(Gempilot::StdlibRequires::ParseError, message)
+    end
+
     it "lists each library once" do
       write_source("lib/my_gem/parser.rb", %(require "json"\n))
       expect(names_for(%(require "json"\n))).to eq(["json"])
@@ -86,9 +129,20 @@ RSpec.describe Gempilot::StdlibRequires do
       expect(stdlib_requires.names).to eq(["optparse"])
     end
 
-    it "lists nothing for a shell script executable" do
-      write_source("exe/my_gem", %(#!/bin/sh\necho hi\n))
+    it "skips a shell script executable" do
+      write_source("exe/my_gem", %(#!/bin/sh\nif [ -z "$X" ]; then echo hi; fi\n))
       expect(stdlib_requires.names).to be_empty
+    end
+
+    it "skips a binary executable" do
+      write_source("exe/my_gem", [0x7F, *"ELF".bytes, 2, 1, 1, 0].pack("C*"))
+      expect(stdlib_requires.names).to be_empty
+    end
+
+    it "skips a directory inside exe/" do
+      write_source("exe/my_gem", %(#!/usr/bin/env ruby\nrequire "optparse"\n))
+      (root / "exe/support").mkpath
+      expect(stdlib_requires.names).to eq(["optparse"])
     end
 
     it "leaves out code outside lib/ and exe/" do
