@@ -4,20 +4,9 @@ RSpec.describe Gempilot::VersionTask do
   include FileUtils
   include GitHelpers
   include GemLayout
+  include RakeSandbox
 
   subject(:version_task) { described_class.new(root: Dir.pwd) }
-
-  around do |example|
-    old_app = Rake.application
-    begin
-      Rake.application = Rake::Application.new
-      Dir.mktmpdir("version_task_spec") do |tmpdir|
-        Dir.chdir(tmpdir) { example.run }
-      end
-    ensure
-      Rake.application = old_app
-    end
-  end
 
   before do
     git("init", "--quiet", ".")

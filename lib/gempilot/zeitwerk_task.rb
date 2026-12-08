@@ -37,22 +37,31 @@ module Gempilot
       task(:all) { Shell.run(RbConfig.ruby, "-Ilib", "-e", all_script) }
     end
 
-    def loader
-      "#{project.module_name}::LOADER"
+    def entry_file
+      project.lib.join("#{project.require_path}.rb")
+    end
+
+    def find_loader_script
+      <<~RUBY
+        require '#{project.require_path}'
+        loader = ObjectSpace.each_object(Zeitwerk::Loader)
+                            .find { |candidate| candidate.all_expected_cpaths.key?('#{entry_file}') }
+        abort 'Zeitwerk: no loader manages #{entry_file}' unless loader
+      RUBY
     end
 
     def validate_script
       <<~RUBY
-        require '#{project.require_path}'
-        #{loader}.eager_load(force: true)
+        #{find_loader_script}
+        loader.eager_load(force: true)
         puts 'Zeitwerk: All files loaded successfully.'
       RUBY
     end
 
     def all_script
       <<~RUBY
-        require '#{project.require_path}'
-        rows = #{loader}.all_expected_cpaths.sort_by(&:last)
+        #{find_loader_script}
+        rows = loader.all_expected_cpaths.sort_by(&:last)
         width = rows.map { |_path, cpath| cpath.length }.max || 0
         rows.each { |path, cpath| puts format("%-\#{width}s  %s", cpath, path) }
       RUBY

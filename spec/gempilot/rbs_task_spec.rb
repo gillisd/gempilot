@@ -3,20 +3,11 @@ require "spec_helper"
 # Runs the real rbs CLI inside a minimal gem whose only dependency is rbs.
 RSpec.describe Gempilot::RBSTask do
   include FileUtils
+  include RakeSandbox
 
   let(:rbs_task) { described_class.new(root: Dir.pwd) }
 
-  around do |example|
-    old_app = Rake.application
-    begin
-      Rake.application = Rake::Application.new
-      Dir.mktmpdir("rbs_task_spec") do |tmpdir|
-        Dir.chdir(tmpdir) { Bundler.with_unbundled_env { example.run } }
-      end
-    ensure
-      Rake.application = old_app
-    end
-  end
+  around { |example| Bundler.with_unbundled_env { example.run } }
 
   def write_gem
     File.write("Gemfile", %(source "https://rubygems.org"\ngem "rbs"\n))
