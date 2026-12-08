@@ -3,6 +3,7 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::New do
   include FileUtils
+  include FileHelpers
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
@@ -22,27 +23,27 @@ RSpec.describe Gempilot::CLI::Commands::New do
       it "requires test_helper relatively from a class test" do
         command.main(["class", "MyGem::Authentication"])
 
-        expect(File.read("test/my_gem/authentication_test.rb")).to include('require_relative "../test_helper"')
+        expect(read("test/my_gem/authentication_test.rb")).to include('require_relative "../test_helper"')
       end
 
       it "requires test_helper relatively from a nested class test" do
         command.main(["class", "MyGem::Services::Authentication"])
 
-        expect(File.read("test/my_gem/services/authentication_test.rb"))
+        expect(read("test/my_gem/services/authentication_test.rb"))
           .to include('require_relative "../../test_helper"')
       end
 
       it "requires test_helper relatively from a command test" do
         command.main(["command", "deploy"])
 
-        expect(File.read("test/my_gem/cli/commands/deploy_test.rb"))
+        expect(read("test/my_gem/cli/commands/deploy_test.rb"))
           .to include('require_relative "../../../test_helper"')
       end
 
       it "leaves the CLI to Zeitwerk in a command test" do
         command.main(["command", "deploy"])
 
-        expect(File.read("test/my_gem/cli/commands/deploy_test.rb")).not_to include("my_gem/cli\"")
+        expect(read("test/my_gem/cli/commands/deploy_test.rb")).not_to include("my_gem/cli\"")
       end
     end
 
@@ -55,13 +56,13 @@ RSpec.describe Gempilot::CLI::Commands::New do
       it "requires spec_helper relatively from a class spec" do
         command.main(["class", "MyGem::Authentication"])
 
-        expect(File.read("spec/my_gem/authentication_spec.rb")).to include('require_relative "../spec_helper"')
+        expect(read("spec/my_gem/authentication_spec.rb")).to include('require_relative "../spec_helper"')
       end
 
       it "requires spec_helper relatively from a command spec" do
         command.main(["command", "deploy"])
 
-        expect(File.read("spec/my_gem/cli/commands/deploy_spec.rb"))
+        expect(read("spec/my_gem/cli/commands/deploy_spec.rb"))
           .to include('require_relative "../../../spec_helper"')
       end
     end
@@ -72,20 +73,20 @@ RSpec.describe Gempilot::CLI::Commands::New do
       it "requires test_helper relatively from a class test" do
         command.main(["class", "My::Gem::Services::Auth"])
 
-        expect(File.read("test/my/gem/services/auth_test.rb")).to include('require_relative "../../../test_helper"')
+        expect(read("test/my/gem/services/auth_test.rb")).to include('require_relative "../../../test_helper"')
       end
 
       it "requires test_helper relatively from a command test" do
         command.main(["command", "deploy"])
 
-        expect(File.read("test/my/gem/cli/commands/deploy_test.rb"))
+        expect(read("test/my/gem/cli/commands/deploy_test.rb"))
           .to include('require_relative "../../../../test_helper"')
       end
 
       it "leaves the CLI to Zeitwerk in a command test" do
         command.main(["command", "deploy"])
 
-        expect(File.read("test/my/gem/cli/commands/deploy_test.rb")).not_to include("my/gem/cli\"")
+        expect(read("test/my/gem/cli/commands/deploy_test.rb")).not_to include("my/gem/cli\"")
       end
     end
 
@@ -98,7 +99,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
       it "requires spec_helper relatively from a class spec" do
         command.main(["class", "My::Gem::Services::Auth"])
 
-        expect(File.read("spec/my/gem/services/auth_spec.rb")).to include('require_relative "../../../spec_helper"')
+        expect(read("spec/my/gem/services/auth_spec.rb")).to include('require_relative "../../../spec_helper"')
       end
     end
   end

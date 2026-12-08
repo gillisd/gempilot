@@ -4,6 +4,8 @@ require "stringio"
 RSpec::Matchers.define_negated_matcher :exclude, :include
 
 RSpec.describe Gempilot::CLI::GemScaffold do
+  include FileHelpers
+
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
   def scaffold(name, *options)
@@ -17,16 +19,16 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { scaffold("test_gem", "--exe") }
 
       it "requires the entry point from test_helper" do
-        expect(File.read("test_gem/test/test_helper.rb"))
+        expect(read("test_gem/test/test_helper.rb"))
           .to include('require "test_gem"').and(exclude("require_relative"))
       end
 
       it "requires the entry point from bin/console" do
-        expect(File.read("test_gem/bin/console")).to include('require "test_gem"')
+        expect(read("test_gem/bin/console")).to include('require "test_gem"')
       end
 
       it "requires the entry point from the executable" do
-        expect(File.read("test_gem/exe/test_gem")).to include('require "test_gem"')
+        expect(read("test_gem/exe/test_gem")).to include('require "test_gem"')
       end
     end
 
@@ -34,7 +36,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { scaffold("test_gem", "--test", "rspec") }
 
       it "requires the entry point from spec_helper" do
-        expect(File.read("test_gem/spec/spec_helper.rb"))
+        expect(read("test_gem/spec/spec_helper.rb"))
           .to include('require "test_gem"').and(exclude("require_relative"))
       end
     end
@@ -43,7 +45,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { scaffold("gempilot-encryption") }
 
       it "requires the real entry point from the shim" do
-        expect(File.read("gempilot-encryption/lib/gempilot-encryption.rb"))
+        expect(read("gempilot-encryption/lib/gempilot-encryption.rb"))
           .to include('require "gempilot/encryption"').and(exclude("require_relative"))
       end
     end
@@ -54,11 +56,11 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { scaffold("test_gem") }
 
       it "requires test_helper relatively from the gem test" do
-        expect(File.read("test_gem/test/test_gem_test.rb")).to include('require_relative "test_helper"')
+        expect(read("test_gem/test/test_gem_test.rb")).to include('require_relative "test_helper"')
       end
 
       it "requires test_helper relatively from the zeitwerk test" do
-        expect(File.read("test_gem/test/zeitwerk_test.rb")).to include('require_relative "test_helper"')
+        expect(read("test_gem/test/zeitwerk_test.rb")).to include('require_relative "test_helper"')
       end
     end
 
@@ -66,11 +68,11 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { scaffold("test_gem", "--test", "rspec") }
 
       it "requires spec_helper relatively from the gem spec" do
-        expect(File.read("test_gem/spec/test_gem_spec.rb")).to include('require_relative "spec_helper"')
+        expect(read("test_gem/spec/test_gem_spec.rb")).to include('require_relative "spec_helper"')
       end
 
       it "requires spec_helper relatively from the zeitwerk spec" do
-        expect(File.read("test_gem/spec/zeitwerk_spec.rb")).to include('require_relative "spec_helper"')
+        expect(read("test_gem/spec/zeitwerk_spec.rb")).to include('require_relative "spec_helper"')
       end
     end
 
@@ -82,7 +84,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       end
 
       it "requires spec_helper relatively from the nested gem spec" do
-        expect(File.read("gempilot-encryption/spec/gempilot/encryption_spec.rb"))
+        expect(read("gempilot-encryption/spec/gempilot/encryption_spec.rb"))
           .to include('require_relative "../spec_helper"')
       end
     end
