@@ -2,6 +2,8 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
+  include FileHelpers
+
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
   let(:create_args) do
@@ -11,7 +13,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
   end
 
   describe "generated minitest test_helper" do
-    let(:test_helper) { File.read("test_gem/test/test_helper.rb") }
+    let(:test_helper) { read("test_gem/test/test_helper.rb") }
     let(:guarded_reporters) do
       <<~RUBY.chomp
         unless ENV["RM_INFO"]

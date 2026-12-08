@@ -4,9 +4,10 @@ require "spec_helper"
 # Needs network access.
 RSpec.describe "gempilot bump", :integration do
   include E2EHelpers
+  include FileHelpers
 
   def version
-    File.read("test_gem/lib/test_gem/version.rb")[/VERSION = "([^"]+)"/, 1]
+    read("test_gem/lib/test_gem/version.rb")[/VERSION = "([^"]+)"/, 1]
   end
 
   before { create("test_gem") }

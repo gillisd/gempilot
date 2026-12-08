@@ -3,6 +3,7 @@ require "spec_helper"
 RSpec.describe Gempilot::Project do
   include FileUtils
   include GemLayout
+  include FileHelpers
 
   subject(:project) { described_class.new(Dir.pwd) }
 
@@ -51,7 +52,7 @@ RSpec.describe Gempilot::Project do
     describe "#refresh_version!" do
       it "re-reads the version from disk after a file change" do
         project.version
-        File.write(version_file, File.read(version_file).sub("1.2.3", "1.2.4"))
+        File.write(version_file, read(version_file).sub("1.2.3", "1.2.4"))
         project.refresh_version!
         expect(project.version.value).to eq("1.2.4")
       end
@@ -68,7 +69,7 @@ RSpec.describe Gempilot::Project do
         old_version = project.version
         new_version = project.increment_version
         project.write_version!(old_version, new_version)
-        expect(File.read(version_file)).to include("1.2.4")
+        expect(read(version_file)).to include("1.2.4")
       end
     end
   end

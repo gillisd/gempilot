@@ -2,6 +2,8 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
+  include FileHelpers
+
   let(:command) { described_class.new(stdout: StringIO.new) }
 
   def create(name)
@@ -15,7 +17,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
   before { create("test_gem") }
 
   describe "generated Rakefile rbs wiring" do
-    let(:rakefile) { File.read("test_gem/Rakefile") }
+    let(:rakefile) { read("test_gem/Rakefile") }
 
     it "requires the gempilot rbs task library" do
       expect(rakefile).to include('require "gempilot/rbs_task"')
@@ -32,13 +34,13 @@ RSpec.describe Gempilot::CLI::GemScaffold do
 
   describe "generated CI workflow" do
     it "validates rbs" do
-      expect(File.read("test_gem/.github/workflows/ci.yml")).to include("bundle exec rake rbs:validate")
+      expect(read("test_gem/.github/workflows/ci.yml")).to include("bundle exec rake rbs:validate")
     end
   end
 
   describe "generated Gemfile" do
     it "bundles rbs" do
-      expect(File.read("test_gem/Gemfile")).to match(/^gem "rbs"$/)
+      expect(read("test_gem/Gemfile")).to match(/^gem "rbs"$/)
     end
   end
 

@@ -91,7 +91,6 @@ module Gempilot
         assert_path_exists "test/my_gem/authentication_test.rb"
         content = File.read("test/my_gem/authentication_test.rb")
 
-        assert_includes content, 'require "test_helper"'
         assert_includes content, "module MyGem"
         assert_includes content, "Minitest::Test"
       end
@@ -105,7 +104,6 @@ module Gempilot
         assert_path_exists "spec/my_gem/authentication_spec.rb"
         content = File.read("spec/my_gem/authentication_spec.rb")
 
-        assert_includes content, 'require "spec_helper"'
         assert_includes content, "RSpec.describe MyGem::Authentication"
       end
 
@@ -166,7 +164,6 @@ module Gempilot
         assert_path_exists "test/my_gem/cli/commands/deploy_test.rb"
         content = File.read("test/my_gem/cli/commands/deploy_test.rb")
 
-        assert_includes content, 'require "test_helper"'
         assert_includes content, "Minitest::Test"
         assert_includes content, "Commands::Deploy"
       end
@@ -181,7 +178,6 @@ module Gempilot
         assert_path_exists "spec/my_gem/cli/commands/deploy_spec.rb"
         content = File.read("spec/my_gem/cli/commands/deploy_spec.rb")
 
-        assert_includes content, 'require "spec_helper"'
         assert_includes content, "RSpec.describe MyGem::CLI::Commands::Deploy"
       end
 

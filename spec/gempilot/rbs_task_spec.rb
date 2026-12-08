@@ -4,6 +4,7 @@ require "spec_helper"
 RSpec.describe Gempilot::RBSTask do
   include FileUtils
   include RakeSandbox
+  include FileHelpers
 
   let(:rbs_task) { described_class.new(root: Dir.pwd) }
 
@@ -116,7 +117,7 @@ RSpec.describe Gempilot::RBSTask do
     it "leaves an existing rbs_collection.yaml alone" do
       File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n")
       invoke("rbs:collection:init")
-      expect(File.read("rbs_collection.yaml")).to eq("path: .gem_rbs_collection\n")
+      expect(read("rbs_collection.yaml")).to eq("path: .gem_rbs_collection\n")
     end
   end
 

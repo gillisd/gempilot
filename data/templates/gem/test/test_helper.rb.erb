@@ -7,4 +7,4 @@ unless ENV["RM_INFO"]
   Minitest::Reporters.use! [Minitest::Reporters::DefaultReporter.new(color: true)]
 end
 
-require "<%= @require_path %>"
+require_relative "../lib/<%= @require_path %>"
