@@ -16,16 +16,17 @@ module Gempilot
 
         @gem_name = File.basename(gemspec, ".gemspec")
         @require_path = @gem_name.tr("-", "/")
-        @gem_module = detect_gem_module
         @test_framework = detect_test_framework
       end
 
-      # The module as the gem's version.rb spells it; a gem without one gets the camelized require path.
-      def detect_gem_module
-        begin
+      # The gem's module as its version.rb spells it. Nothing else says how the module is written, so a gem
+      # without that file can't have classes, modules or commands generated in it.
+      def gem_module
+        @gem_module ||= begin
           Project.new(Dir.pwd, name: @gem_name).module_name
-        rescue Project::ProjectIntrospectionError
-          @require_path.camelize
+        rescue Project::ProjectIntrospectionError => e
+          puts colors.red("Can't tell what this gem's module is called. #{e.message}")
+          exit 1
         end
       end
 
@@ -38,7 +39,7 @@ module Gempilot
       end
 
       def gem_constant(input)
-        GemConstant.new(input: input, gem_module: @gem_module, require_path: @require_path)
+        GemConstant.new(input: input, gem_module: gem_module, require_path: @require_path)
       end
     end
   end

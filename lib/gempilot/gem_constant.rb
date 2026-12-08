@@ -40,18 +40,29 @@ module Gempilot
       framework == :rspec ? path_for("spec", "_spec.rb") : path_for("test", "_test.rb")
     end
 
-    ## File names Zeitwerk's default inflector reads as a different constant,
-    ## mapped to the constant they hold. The gem module's own segments are left out.
+    ## File names that Zeitwerk reads as a different constant, mapped to the
+    ## constant they hold. +expected+ is the constant the gem's loader expects for the file; without it, the
+    ## comparison is against Zeitwerk's default inflector, with the gem module taken as already handled.
     ##
-    ##   Gempilot::GemConstant.new(input: "API::HTMLParser", gem_module: "MyGem", require_path: "my_gem").inflections
-    ##   # => {"api" => "API", "html_parser" => "HTMLParser"}
-    def inflections
-      inflector = Zeitwerk::Inflector.new
-      own_parts.to_h { [it.underscore, it] }
-               .reject { |file, name| inflector.camelize(file, nil) == name }
+    ##   constant = Gempilot::GemConstant.new(input: "API::HTMLParser", gem_module: "MyGem", require_path: "my_gem")
+    ##   constant.inflections                            # => {"api" => "API", "html_parser" => "HTMLParser"}
+    ##   constant.inflections("MyGem::API::HtmlParser")  # => {"html_parser" => "HTMLParser"}
+    def inflections(expected = default_constant)
+      expected_parts = expected.split("::")
+      return {} unless expected_parts.size == parts.size
+
+      path_segments.zip(parts, expected_parts)
+                   .reject { |_file, name, expected_name| name == expected_name }
+                   .to_h { |file, name, _expected_name| [file, name] }
     end
 
     private
+
+    def default_constant
+      inflector = Zeitwerk::Inflector.new
+      handled = rooted_in_gem_module? ? gem_parts : []
+      (handled + own_parts.map { inflector.camelize(it.underscore, nil) }).join("::")
+    end
 
     def rooted_in_gem_module?
       parts.first(gem_parts.size) == gem_parts

@@ -12,6 +12,7 @@ module Gempilot
         @original_dir = Dir.pwd
         Dir.chdir(@tmpdir)
         mkdir_p("lib/my_gem")
+        File.write("lib/my_gem/version.rb", %(module MyGem\n  VERSION = "0.0.1".freeze\nend\n))
         mkdir_p("test")
         File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
       end
@@ -183,6 +184,25 @@ module Gempilot
         run_destroy_command("class", "Parser")
 
         refute_path_exists "lib/html_utils/parser.rb"
+      end
+
+      def test_destroy_class_refuses_to_guess_the_module_without_a_version_file
+        rm("lib/my_gem/version.rb")
+        stdout = StringIO.new
+
+        exit_code = Commands::Destroy.new(stdout: stdout).main(%w[class Widget])
+
+        assert_equal 1, exit_code
+        assert_includes stdout.string, "lib/my_gem/version.rb"
+      end
+
+      def test_destroy_command_needs_no_version_file
+        rm("lib/my_gem/version.rb")
+        stdout = StringIO.new
+
+        exit_code = Commands::Destroy.new(stdout: stdout).main(%w[command deploy])
+
+        assert_equal 0, exit_code
       end
 
       private

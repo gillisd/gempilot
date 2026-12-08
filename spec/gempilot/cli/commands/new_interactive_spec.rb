@@ -3,11 +3,13 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::New do
   include FileUtils
+  include GemLayout
 
   before do
     mkdir_p("lib/my_gem")
     mkdir_p("test")
     File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
+    write_version_file("my_gem", "MyGem")
   end
 
   def generate(keystrokes)
@@ -76,7 +78,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
         rm_f("my_gem.gemspec")
         rm_rf("lib/my_gem")
         File.write("my-gem.gemspec", 'Gem::Specification.new { |s| s.name = "my-gem" }')
-        mkdir_p("lib/my/gem")
+        write_version_file("my/gem", "My", "Gem")
       end
 
       it "namespaces a bare name under the full module" do

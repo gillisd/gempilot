@@ -13,6 +13,7 @@ module Gempilot
 
         Dir.chdir(@tmpdir)
         mkdir_p("lib/my_gem")
+        File.write("lib/my_gem/version.rb", %(module MyGem\n  VERSION = "0.0.1".freeze\nend\n))
         mkdir_p("test")
         File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
       end
@@ -234,32 +235,79 @@ module Gempilot
         assert_includes File.read("lib/html_utils/cli/commands/deploy.rb"), "module HTMLUtils\n"
       end
 
-      def test_new_class_names_the_inflection_an_acronym_constant_needs
+      # --- Inflection notice, asking the gem's own loader ---
+
+      def test_new_class_names_the_inflection_the_loader_lacks
+        write_loader
         output = run_new_command("class", "MyGem::HTMLParser")
 
+        assert_includes output, "expects lib/my_gem/html_parser.rb to define MyGem::HtmlParser"
         assert_includes output, 'loader.inflector.inflect("html_parser" => "HTMLParser")'
       end
 
-      def test_new_module_names_the_inflection_an_acronym_namespace_needs
+      def test_new_class_says_nothing_when_the_loader_already_inflects_the_name
+        write_loader('loader.inflector.inflect("html_parser" => "HTMLParser")')
+        output = run_new_command("class", "MyGem::HTMLParser")
+
+        refute_includes output, "inflector"
+      end
+
+      def test_new_module_names_the_inflection_a_namespace_lacks
+        write_loader('loader.inflector.inflect("client" => "Client")')
         output = run_new_command("module", "MyGem::API::Client")
 
         assert_includes output, 'loader.inflector.inflect("api" => "API")'
       end
 
-      def test_new_class_mentions_no_inflection_for_a_conventional_constant
+      def test_new_class_says_nothing_for_a_conventional_constant
+        write_loader
         output = run_new_command("class", "MyGem::Services::TokenValidator")
 
         refute_includes output, "inflector"
       end
 
-      def test_new_class_mentions_no_inflection_for_the_gem_module_itself
+      def test_new_class_says_nothing_about_the_gem_module_itself
         write_acronym_gem
-        output = run_new_command("class", "HTMLUtils::Parser")
+        File.write("lib/html_utils.rb", <<~RUBY)
+          require "zeitwerk"
+          module HTMLUtils
+            Zeitwerk::Loader.for_gem.tap { |loader| loader.inflector.inflect("html_utils" => "HTMLUtils") }.setup
+          end
+        RUBY
+        output = run_new_command("class", "Parser")
 
         refute_includes output, "inflector"
       end
 
+      # --- Inflection notice, when the gem can't be loaded to ask ---
+
+      def test_new_class_falls_back_to_the_default_inflector_when_the_gem_cannot_be_loaded
+        output = run_new_command("class", "MyGem::HTMLParser")
+
+        assert_includes output, "Could not load my_gem to ask its loader"
+        assert_includes output, 'loader.inflector.inflect("html_parser" => "HTMLParser")'
+      end
+
+      def test_new_class_says_nothing_for_a_conventional_constant_when_the_gem_cannot_be_loaded
+        output = run_new_command("class", "MyGem::Services::TokenValidator")
+
+        refute_includes output, "inflector"
+        refute_includes output, "Could not load"
+      end
+
       private
+
+      def write_loader(configuration = nil)
+        File.write("lib/my_gem.rb", <<~RUBY)
+          require "zeitwerk"
+          module MyGem
+            Zeitwerk::Loader.for_gem.tap do |loader|
+              #{configuration}
+              loader.setup
+            end
+          end
+        RUBY
+      end
 
       def write_acronym_gem
         rm_rf(%w[lib/my_gem my_gem.gemspec])

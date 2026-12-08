@@ -1,0 +1,60 @@
+require "spec_helper"
+
+# Runs the installed gempilot against a gem whose module (HTMLUtils) is not
+# what its name (html_utils) camelizes to. Needs network access.
+RSpec.describe "gempilot with an acronym module", :integration do
+  include E2EHelpers
+
+  def rake(*tasks)
+    run("bundle", "exec", "rake", *tasks, chdir: "html_utils")
+  end
+
+  def new_class(constant)
+    run("gempilot", "new", "class", constant, chdir: "html_utils")
+  end
+
+  before { create("html_utils", "--module", "HTMLUtils") }
+
+  it "creates the gem under the given module" do
+    expect(File.read("html_utils/lib/html_utils/version.rb")).to include("module HTMLUtils\n")
+  end
+
+  it "passes the new gem's own test suite and linter" do
+    expect(rake).to be_success
+  end
+
+  it "validates the loader" do
+    expect(rake("zeitwerk:validate").output).to include("All files loaded successfully")
+  end
+
+  it "lists constants under the given module" do
+    expect(rake("zeitwerk:all").output).to include("HTMLUtils::VERSION")
+  end
+
+  it "bumps the version" do
+    run("gempilot", "bump", chdir: "html_utils")
+    expect(File.read("html_utils/lib/html_utils/version.rb")).to include('VERSION = "0.0.2"')
+  end
+
+  describe "gempilot new" do
+    it "generates a class under the given module" do
+      new_class("Parser")
+      expect(File.read("html_utils/lib/html_utils/parser.rb")).to include("module HTMLUtils\n")
+    end
+
+    it "leaves the loader valid after generating a conventionally-named class" do
+      new_class("Parser")
+      expect(rake("zeitwerk:validate")).to be_success
+    end
+
+    it "says nothing about inflections for a conventionally-named class" do
+      expect(new_class("Parser").output).not_to include("inflector")
+    end
+
+    it "names the inflection an acronym class needs, as the gem's loader sees it", :aggregate_failures do
+      output = new_class("XMLParser").output
+      expect(output).to include("to define HTMLUtils::XmlParser, not HTMLUtils::XMLParser")
+      expect(output).to include('loader.inflector.inflect("xml_parser" => "XMLParser")')
+    end
+  end
+end

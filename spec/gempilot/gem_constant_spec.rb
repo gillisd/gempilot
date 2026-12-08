@@ -85,6 +85,14 @@ RSpec.describe Gempilot::GemConstant do
       expect(constant("API::HTMLParser").inflections).to eq("api" => "API", "html_parser" => "HTMLParser")
     end
 
+    it "compares against the constant the gem's loader expects, when given one" do
+      expect(constant("API::HTMLParser").inflections("MyGem::API::HtmlParser")).to eq("html_parser" => "HTMLParser")
+    end
+
+    it "is empty when the expected constant has a different number of segments" do
+      expect(constant("API::HTMLParser").inflections("MyGem::HtmlParser")).to eq({})
+    end
+
     it "leaves out the gem module, which the gem's loader already handles" do
       c = constant("HTMLUtils::Parser", gem_module: "HTMLUtils", require_path: "html_utils")
       expect(c.inflections).to eq({})

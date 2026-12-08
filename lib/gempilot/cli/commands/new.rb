@@ -105,13 +105,11 @@ module Gempilot
         end
 
         def print_inflection_notice(constant)
-          inflections = constant.inflections
-          return if inflections.empty?
+          lines = InflectionAdvice.new(constant, Project.new(Dir.pwd, name: @gem_name)).lines
+          return if lines.empty?
 
           puts
-          puts colors.yellow("Zeitwerk reads these file names differently.")
-          puts colors.yellow("Unless your loader already inflects them, add:")
-          inflections.each { |file, name| puts %(  loader.inflector.inflect("#{file}" => "#{name}")) }
+          lines.each { puts colors.yellow(it) }
         end
 
         def add_command(name)
@@ -141,7 +139,7 @@ module Gempilot
           <<~RUBY
             require "spec_helper"
 
-            RSpec.describe #{@gem_module}::CLI::Commands::#{command_name} do
+            RSpec.describe #{gem_module}::CLI::Commands::#{command_name} do
               it "is defined" do
                 expect(described_class).not_to be_nil
               end
@@ -155,7 +153,7 @@ module Gempilot
             require "#{@require_path}/cli"
             require "stringio"
 
-            module #{@gem_module}
+            module #{gem_module}
               class CLI
                 class #{command_name}Test < Minitest::Test
                   def test_placeholder
