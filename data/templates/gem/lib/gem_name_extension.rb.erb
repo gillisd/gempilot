@@ -9,7 +9,9 @@ require "zeitwerk"
 <% end -%>
 <%= "  " * i %>module <%= part %>
 <% end -%>
-<%= "  " * @module_parts.size %>LOADER = Zeitwerk::Loader.for_gem_extension(<%= @base_module %>).tap(&:setup)
+<% loader_lines("Zeitwerk::Loader.for_gem_extension(#{@base_module})").each do |line| -%>
+<%= "  " * @module_parts.size %><%= line %>
+<% end -%>
 
 <%= "  " * @module_parts.size %>##
 <%= "  " * @module_parts.size %># Base error class for <%= @gem_name %>.

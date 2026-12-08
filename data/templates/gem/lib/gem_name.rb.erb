@@ -6,7 +6,9 @@ require "zeitwerk"
 ##
 # Top-level namespace for the <%= @gem_name %> gem.
 module <%= @module_name %>
-  LOADER = Zeitwerk::Loader.for_gem.tap(&:setup)
+<% loader_lines("Zeitwerk::Loader.for_gem").each do |line| -%>
+  <%= line %>
+<% end -%>
 
   ##
   # Base error class for <%= @gem_name %>.

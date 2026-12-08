@@ -48,6 +48,9 @@ module Gempilot
       option :branch, value: { type: String },
                       desc: "Git branch name"
 
+      option :module, value: { type: String, usage: "NAME" },
+                      desc: "Module name, when it isn't the camelized gem name (e.g. HTMLUtils)"
+
       argument :gem_name, required: false,
                           desc: "Name of the gem"
 
@@ -97,12 +100,41 @@ module Gempilot
         exit 1
       end
 
+      MODULE_NAME_PATTERN = /\A[A-Z]\w*(::[A-Z]\w*)*\z/
+      private_constant :MODULE_NAME_PATTERN
+
       def derive_naming
         @require_path = @gem_name.tr("-", "/")
-        @module_name = @require_path.camelize
+        @module_name = options[:module] || @require_path.camelize
         @module_parts = @module_name.split("::")
+        validate_module_name
         @base_module = @module_parts.first
         @hyphenated = @gem_name.include?("-")
+        @inflections = derive_inflections
+      end
+
+      def validate_module_name
+        return if @module_name.match?(MODULE_NAME_PATTERN) && @module_parts.size == @require_path.split("/").size
+
+        puts colors.red("Invalid module name '#{@module_name}' for gem '#{@gem_name}'.")
+        puts colors.red("Give one constant per segment of the gem name (e.g., #{@require_path.camelize}).")
+        exit 1
+      end
+
+      # The file names Zeitwerk's default inflector would read as a different constant than the module asks for.
+      def derive_inflections
+        inflector = Zeitwerk::Inflector.new
+        @require_path.split("/").zip(@module_parts)
+                     .reject { |file, name| inflector.camelize(file, nil) == name }
+                     .to_h
+      end
+
+      # The lines that define LOADER from +constructor+, teaching it the gem's inflections first when it has any.
+      def loader_lines(constructor)
+        return ["LOADER = #{constructor}.tap(&:setup)"] if @inflections.empty?
+
+        pairs = @inflections.map { |file, name| %("#{file}" => "#{name}") }.join(", ")
+        ["LOADER = #{constructor}.tap do |loader|", "  loader.inflector.inflect(#{pairs})", "  loader.setup", "end"]
       end
 
       def collect_author_info
