@@ -102,6 +102,14 @@ module Gempilot
         assert_includes File.read("test_gem/spec/zeitwerk_spec.rb"), 'require_relative "spec_helper"'
       end
 
+      def test_hyphenated_rspec_gem_spec_mirrors_require_path
+        scaffold("gempilot-encryption", "--test", "rspec")
+
+        refute_path_exists "gempilot-encryption/spec/gempilot_encryption_spec.rb"
+        assert_includes File.read("gempilot-encryption/spec/gempilot/encryption_spec.rb"),
+                        'require_relative "../spec_helper"'
+      end
+
       def test_zeitwerk_test_requires_test_helper_relatively
         scaffold("test_gem")
 

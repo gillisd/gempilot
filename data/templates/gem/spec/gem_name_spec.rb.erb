@@ -1,4 +1,4 @@
-require_relative "spec_helper"
+require_relative "<%= "../" * @require_path.count("/") %>spec_helper"
 
 RSpec.describe <%= @module_name %> do
   it "has a version number" do
