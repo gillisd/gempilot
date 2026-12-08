@@ -1,19 +1,12 @@
 require "spec_helper"
 
-RSpec.describe Gempilot::Project do
+# Loads each fixture gem in a child Ruby and asks its Zeitwerk loader.
+RSpec.describe Gempilot::Project, :tmpdir do
   include FileUtils
   include GemLayout
   include FileHelpers
 
   subject(:project) { described_class.new(Dir.pwd) }
-
-  def in_tempdir
-    Dir.mktmpdir("project_spec") do |tmpdir|
-      chdir tmpdir do
-        yield tmpdir
-      end
-    end
-  end
 
   shared_examples "a gem project" do
     describe "#name" do
@@ -29,18 +22,18 @@ RSpec.describe Gempilot::Project do
     end
 
     describe "#module_name" do
-      it "reads the constant path that encloses VERSION" do
+      it "is the constant the gem's loader expects for the gem's directory" do
         expect(project.module_name).to eq(expected_module_name)
+      end
+
+      it "does not define the gem's modules in this process" do
+        project.module_name
+        expect(Object.const_defined?(expected_module_name.split("::").first)).to be(false)
       end
     end
 
     describe "#version" do
-      it "does not define the gem's modules in this process" do
-        project.version
-        expect(Object.const_defined?(expected_module_name.split("::").first)).to be(false)
-      end
-
-      it "reads the version value from version.rb" do
+      it "reads the version value the loaded gem reports" do
         expect(project.version.value).to eq("1.2.3")
       end
 
@@ -50,9 +43,9 @@ RSpec.describe Gempilot::Project do
     end
 
     describe "#refresh_version!" do
-      it "re-reads the version from disk after a file change" do
+      it "re-reads the version after a file change" do
         project.version
-        File.write(version_file, read(version_file).sub("1.2.3", "1.2.4"))
+        Pathname(version_file).write(read(version_file).sub("1.2.3", "1.2.4"))
         project.refresh_version!
         expect(project.version.value).to eq("1.2.4")
       end
@@ -80,18 +73,7 @@ RSpec.describe Gempilot::Project do
     let(:expected_module_name) { "MyGem" }
     let(:version_file) { "lib/my_gem/version.rb" }
 
-    around do |example|
-      in_tempdir do
-        Pathname("lib/my_gem").mkpath
-        File.write "lib/my_gem.rb", "module MyGem; end\n"
-        File.write version_file, <<~RUBY
-          module MyGem
-            VERSION = "1.2.3".freeze
-          end
-        RUBY
-        example.run
-      end
-    end
+    before { write_gem("my_gem", "MyGem", version: "1.2.3") }
 
     it_behaves_like "a gem project"
 
@@ -102,15 +84,15 @@ RSpec.describe Gempilot::Project do
     end
 
     context "with a root written relative to the working directory" do
-      subject(:project) { described_class.new("../#{File.basename(Dir.pwd)}") }
+      subject(:project) { described_class.new(Pathname("..").join(Pathname.pwd.basename)) }
 
       it_behaves_like "a gem project"
     end
 
     context "with a root reached through a symlink" do
-      subject(:project) { described_class.new(File.join(Dir.pwd, "link")) }
+      subject(:project) { described_class.new(Pathname.pwd.join("link")) }
 
-      before { File.symlink(".", "link") }
+      before { Pathname("link").make_symlink(".") }
 
       it_behaves_like "a gem project"
     end
@@ -128,7 +110,7 @@ RSpec.describe Gempilot::Project do
       before do
         rm_rf("lib/my_gem")
         rm("lib/my_gem.rb")
-        File.write("lib/standalone.rb", "# no matching dir\n")
+        write_file("lib/standalone.rb", "# no matching dir\n")
       end
 
       it "raises ProjectIntrospectionError" do
@@ -162,25 +144,7 @@ RSpec.describe Gempilot::Project do
     let(:expected_module_name) { "MyGem::Extension" }
     let(:version_file) { "lib/my_gem/extension/version.rb" }
 
-    around do |example|
-      in_tempdir do
-        Pathname("lib/my_gem/extension").mkpath
-        File.write "lib/my_gem/extension.rb", <<~RUBY
-          module MyGem
-            module Extension
-            end
-          end
-        RUBY
-        File.write version_file, <<~RUBY
-          module MyGem
-            module Extension
-              VERSION = "1.2.3".freeze
-            end
-          end
-        RUBY
-        example.run
-      end
-    end
+    before { write_gem("my_gem-extension", "MyGem", "Extension", version: "1.2.3") }
 
     it_behaves_like "a gem project"
 
@@ -191,141 +155,58 @@ RSpec.describe Gempilot::Project do
     end
   end
 
-  describe "a gem whose module is an acronym" do
+  describe "a gem whose loader inflects its module (HTMLUtils in html_utils)" do
     let(:expected_name) { "html_utils" }
     let(:expected_require_path) { "html_utils" }
     let(:expected_module_name) { "HTMLUtils" }
     let(:version_file) { "lib/html_utils/version.rb" }
+    let(:inflection) { 'loader.inflector.inflect("html_utils" => "HTMLUtils")' }
 
-    around do |example|
-      in_tempdir do
-        Pathname("lib/html_utils").mkpath
-        File.write "lib/html_utils.rb", "module HTMLUtils; end\n"
-        File.write version_file, %(module HTMLUtils\n  VERSION = "1.2.3".freeze\nend\n)
-        example.run
-      end
+    before do
+      write_gem("html_utils", "HTMLUtils", version: "1.2.3")
+      write_entry_file("html_utils", zeitwerk_entry("HTMLUtils", configuration: inflection))
     end
 
     it_behaves_like "a gem project"
-
-    context "when version.rb defines no VERSION constant" do
-      before { File.write(version_file, "module HTMLUtils\nend\n") }
-
-      it "raises ProjectIntrospectionError naming the constant" do
-        expect { project.version }
-          .to raise_error(Gempilot::Project::ProjectIntrospectionError, /VERSION constant/)
-      end
-    end
   end
 
-  describe "a gem whose version.rb is not a plain nested module" do
-    let(:version_file) { "lib/my_gem/version.rb" }
-    let(:version_source) { raise NotImplementedError }
+  describe "a gem whose loader can't be asked" do
+    before { write_gem("my_gem", "MyGem") }
 
-    around do |example|
-      in_tempdir do
-        Pathname("lib/my_gem").mkpath
-        File.write "lib/my_gem.rb", "module MyGem; end\n"
-        File.write version_file, version_source
-        example.run
+    def introspection_error(message)
+      raise_error(Gempilot::Project::ProjectIntrospectionError, a_string_including(message))
+    end
+
+    context "when the gem has no Zeitwerk loader" do
+      before { write_entry_file("my_gem", "module MyGem; end\n") }
+
+      it "raises ProjectIntrospectionError saying so" do
+        expect { project.module_name }.to introspection_error("my_gem did not load, or has no Zeitwerk loader")
       end
     end
 
-    context "when it opens the module in compact form under a base it requires" do
-      let(:version_source) { %(require_relative "base"\nmodule ProjectSpecBase::Compact\n  VERSION = "1.2.3"\nend\n) }
+    context "when the gem fails to load" do
+      before { write_entry_file("my_gem", %(raise "broken entry file"\n)) }
 
-      before { File.write("lib/my_gem/base.rb", "module ProjectSpecBase; end\n") }
-
-      it "reads the module as written", :aggregate_failures do
-        expect(project.module_name).to eq("ProjectSpecBase::Compact")
-        expect(project.version_value).to eq("1.2.3")
+      it "raises ProjectIntrospectionError" do
+        expect { project.version }
+          .to introspection_error("my_gem did not load").and output(/broken entry file/).to_stderr_from_any_process
       end
     end
 
-    context "when it builds the version from constants in a file it requires" do
-      let(:version_source) do
-        %(require_relative "parts"\nmodule ProjectSpecParts\n  VERSION = [MAJOR, 2, 3].join(".").freeze\nend\n)
-      end
+    context "when the gem's module defines no VERSION" do
+      before { write_file("lib/my_gem/version.rb", "module MyGem\n  module Version; end\nend\n") }
 
-      before { File.write("lib/my_gem/parts.rb", %(module ProjectSpecParts\n  MAJOR = "7"\nend\n)) }
-
-      it "reads the computed version" do
-        expect(project.version_value).to eq("7.2.3")
+      it "raises ProjectIntrospectionError with Zeitwerk's reason" do
+        expect { project.version }.to introspection_error("version.rb to define constant MyGem::VERSION")
       end
     end
 
-    context "when two modules in it define VERSION" do
-      let(:version_source) do
-        %(module ProjectSpecFirst\n  VERSION = "1.0.0"\nend\nmodule ProjectSpecSecond\n  VERSION = "2.0.0"\nend\n)
-      end
-
-      it "takes the first one in the file", :aggregate_failures do
-        expect(project.module_name).to eq("ProjectSpecFirst")
-        expect(project.version_value).to eq("1.0.0")
-      end
-    end
-
-    context "when it only defines VERSION if it isn't defined yet" do
-      let(:version_source) { %(module ProjectSpecGuarded\n  VERSION = "1.2.3" unless defined?(VERSION)\nend\n) }
-
-      it "still re-reads the version after the file changes" do
-        project.version
-        File.write(version_file, version_source.sub("1.2.3", "1.2.4"))
-        project.refresh_version!
-        expect(project.version_value).to eq("1.2.4")
-      end
-    end
-
-    context "when it calls exit" do
-      let(:version_source) { %(module MyGem\n  VERSION = "1.2.3"\nend\nexit\n) }
-
-      it "raises ProjectIntrospectionError instead of ending this process" do
-        expect { project.version }.to raise_error(Gempilot::Project::ProjectIntrospectionError, /Could not load/)
-      end
-    end
-
-    context "when it defines VERSION in a module nested in an anonymous one" do
-      let(:version_source) { %(Module.new do\n  module self::Inner\n    VERSION = "1.2.3"\n  end\nend\n) }
-
-      it "raises ProjectIntrospectionError, because the gem's module can't be told" do
-        expect { project.module_name }
-          .to raise_error(Gempilot::Project::ProjectIntrospectionError, /inside a module/)
-      end
-    end
-
-    context "when it frozen-string-literals its contents" do
-      let(:version_source) { %(# frozen_string_literal: true\n\nmodule ProjectSpecFrozen\n  VERSION = "1.2.3"\nend\n) }
-
-      it "reads the version" do
-        expect(project.version_value).to eq("1.2.3")
-      end
-    end
-
-    context "when VERSION is assigned from outside the module body" do
-      let(:version_source) { %(ProjectSpecHolder = Module.new\nProjectSpecHolder::VERSION = "1.2.3"\n) }
-
-      it "raises ProjectIntrospectionError, because the gem's module can't be told" do
-        expect { project.module_name }
-          .to raise_error(Gempilot::Project::ProjectIntrospectionError, /inside a module/)
-      end
-    end
-
-    context "when it has a syntax error" do
-      let(:version_source) { "module MyGem\n  VERSION = \n" }
+    context "when the gem has no version file" do
+      before { rm("lib/my_gem/version.rb") }
 
       it "raises ProjectIntrospectionError naming the file" do
-        message = a_string_including("Could not load", version_file)
-
-        expect { project.version }.to raise_error(Gempilot::Project::ProjectIntrospectionError, message)
-      end
-    end
-
-    context "when it refers to a constant that does not exist" do
-      let(:version_source) { %(module ProjectSpecMissingBase::Thing\n  VERSION = "1.2.3"\nend\n) }
-
-      it "raises ProjectIntrospectionError with the reason" do
-        expect { project.version }
-          .to raise_error(Gempilot::Project::ProjectIntrospectionError, /ProjectSpecMissingBase/)
+        expect { project.version }.to introspection_error("lib/my_gem/version.rb")
       end
     end
   end

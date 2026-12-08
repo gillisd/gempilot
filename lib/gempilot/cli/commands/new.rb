@@ -3,8 +3,6 @@ module Gempilot
     module Commands
       ## Generates a new class, module, or command inside an existing gem.
       class New < Command
-        using String::Inflectable
-
         include Generator
         include GemContext
 
@@ -114,8 +112,7 @@ module Gempilot
         end
 
         def add_command(name)
-          name = name.split("::").last
-          constant = gem_constant("CLI::Commands::#{name.match?(/\A[A-Z]/) ? name : name.camelize}")
+          constant = command_constant(name)
 
           print_adding_banner("command", constant.name)
           render_command(constant)
@@ -126,8 +123,8 @@ module Gempilot
         def render_command(constant)
           ensure_directory(File.dirname(constant.lib_path))
 
-          @command_name = constant.name
-          @command_file_name = Pathname(constant.lib_path).basename(".rb").to_s
+          @command_class = constant.name
+          @command_name = CommandKit::Inflector.dasherize(CommandKit::Inflector.underscore(constant.name))
           erb "command.rb.erb", constant.lib_path
         end
 

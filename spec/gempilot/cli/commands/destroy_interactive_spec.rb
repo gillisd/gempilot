@@ -6,10 +6,8 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
   include GemLayout
 
   before do
-    mkdir_p("lib/my_gem")
+    write_gem("my_gem", "MyGem")
     mkdir_p("test")
-    File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
-    write_version_file("my_gem", "MyGem")
   end
 
   def destroy(keystrokes)
@@ -74,8 +72,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
       before do
         rm_f("my_gem.gemspec")
         rm_rf("lib/my_gem")
-        File.write("my-gem.gemspec", 'Gem::Specification.new { |s| s.name = "my-gem" }')
-        write_version_file("my/gem", "My", "Gem")
+        write_gem("my-gem", "My", "Gem")
         File.write("lib/my/widget.rb", "# class")
       end
 

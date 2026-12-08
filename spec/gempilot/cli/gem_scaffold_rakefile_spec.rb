@@ -3,16 +3,11 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
   include FileHelpers
+  include ScaffoldHelpers
 
   let(:command) { described_class.new(stdout: StringIO.new) }
 
-  def create(name)
-    command.main([
-                   "--author", "Test Author", "--email", "test@example.com",
-                   "--summary", "A test gem", "--ruby-version", "3.4.8",
-                   "--test", "minitest", "--no-exe", "--no-git", name
-                 ])
-  end
+  def create(name, *options) = command.main(scaffold_arguments(name, *options))
 
   describe "generated Rakefile zeitwerk wiring" do
     let(:rakefile) { read("test_gem/Rakefile") }

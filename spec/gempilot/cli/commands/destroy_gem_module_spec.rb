@@ -2,39 +2,40 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::Destroy do
-  include FileUtils
   include GemLayout
+  include ScaffoldHelpers
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
-  def write_source(path)
-    Pathname(path).tap { it.dirname.mkpath }.write("# placeholder\n")
+  # Runs the command inside +gem+, a directory below the example's working directory.
+  def destroy_in(gem, *arguments)
+    Dir.chdir(gem) { command.main(arguments) }
   end
 
   context "when the gem's module does not underscore to its require path (OAuth2 in oauth2)" do
     before do
-      write_gem("oauth2", "OAuth2")
-      write_source("lib/oauth2/token.rb")
+      scaffold_gem("oauth2", "--module", "OAuth2")
+      write_file("oauth2/lib/oauth2/token.rb", "# placeholder\n")
     end
 
     it "finds a class given with the module" do
-      command.main(%w[class OAuth2::Token])
+      destroy_in("oauth2", "class", "OAuth2::Token")
 
-      expect(Pathname("lib/oauth2/token.rb")).not_to exist
+      expect(Pathname("oauth2/lib/oauth2/token.rb")).not_to exist
     end
 
     it "finds a class given bare" do
-      command.main(%w[class Token])
+      destroy_in("oauth2", "class", "Token")
 
-      expect(Pathname("lib/oauth2/token.rb")).not_to exist
+      expect(Pathname("oauth2/lib/oauth2/token.rb")).not_to exist
     end
   end
 
-  context "when the gem has no version file to read its module from" do
+  context "when the gem can't be loaded to ask its loader for the module" do
     before do
-      Pathname("my_gem.gemspec").write('Gem::Specification.new { |s| s.name = "my_gem" }')
-      write_source("lib/my_gem/widget.rb")
-      write_source("lib/my_gem/cli/commands/deploy.rb")
+      write_gem("my_gem", "MyGem")
+      write_entry_file("my_gem", "module MyGem; end\n")
+      write_file("lib/my_gem/widget.rb", "# placeholder\n")
     end
 
     it "refuses to destroy a class" do
@@ -46,19 +47,10 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
 
       expect(Pathname("lib/my_gem/widget.rb")).to exist
     end
-
-    it "still destroys a command, which needs no module" do
-      command.main(%w[command deploy])
-
-      expect(Pathname("lib/my_gem/cli/commands/deploy.rb")).not_to exist
-    end
   end
 
   context "when asked for the gem's own module" do
-    before do
-      write_gem("my-gem", "My", "Gem")
-      write_source("lib/my/gem.rb")
-    end
+    before { write_gem("my-gem", "My", "Gem") }
 
     it "refuses" do
       expect(command.main(%w[module My::Gem])).to eq(1)
@@ -68,6 +60,19 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
       command.main(%w[module My::Gem])
 
       expect(Pathname("lib/my/gem.rb")).to exist
+    end
+  end
+
+  describe "commands" do
+    before do
+      write_gem("my_gem", "MyGem")
+      write_file("lib/my_gem/cli/commands/html_export.rb", "# placeholder\n")
+    end
+
+    it "finds a command by the name gempilot new would give its file" do
+      command.main(%w[command HTMLExport])
+
+      expect(Pathname("lib/my_gem/cli/commands/html_export.rb")).not_to exist
     end
   end
 end

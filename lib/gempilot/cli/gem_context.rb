@@ -17,15 +17,19 @@ module Gempilot
         @test_framework = detect_test_framework
       end
 
-      # The gem's module as its version.rb spells it. Nothing else says how the module is written, so a gem
-      # without that file can't have classes, modules or commands generated in it.
+      # The gem's module as its own Zeitwerk loader names it. Nothing else says how the module is written, so
+      # a gem that can't be loaded can't have classes, modules or commands generated in it.
       def gem_module
         @gem_module ||= begin
           project.module_name
         rescue Project::ProjectIntrospectionError => e
-          puts colors.red("Can't tell what this gem's module is called. #{e.message}")
-          exit 1
+          refuse(e.message)
         end
+      end
+
+      def refuse(message)
+        puts colors.red(message)
+        exit 1
       end
 
       # Detect rspec by its canonical config files rather than the mere
@@ -42,10 +46,20 @@ module Gempilot
 
       def gem_constant(input)
         constant = GemConstant.new(input: input, gem_module: gem_module, require_path: @require_path)
-        return constant unless constant.qualified == gem_module
+        refuse("#{input} is not a constant name.") unless constant.valid?
+        refuse("#{input} is the gem's own module; its file is the gem's entry point.") if constant.own_parts.empty?
 
-        puts colors.red("#{gem_module} is the gem's own module; its file is the gem's entry point.")
-        exit 1
+        constant
+      end
+
+      # A command's constant, named the way CommandKit's auto-loader will look it up from its file name.
+      def command_constant(name)
+        file_name = begin
+          CommandKit::Inflector.underscore(CommandKit::Inflector.demodularize(name))
+        rescue ArgumentError
+          refuse("#{name} is not a command name.")
+        end
+        gem_constant("#{gem_module}::CLI::Commands::#{CommandKit::Inflector.camelize(file_name)}")
       end
     end
   end

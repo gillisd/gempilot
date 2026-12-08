@@ -1,73 +1,84 @@
 require "spec_helper"
 
 # Loads a real gem in a real child Ruby.
-RSpec.describe Gempilot::GemLoaders do
-  include FileUtils
+RSpec.describe Gempilot::GemLoaders, :tmpdir do
   include GemLayout
 
-  subject(:gem_loaders) { described_class.new(project) }
+  subject(:gem_loaders) { described_class.new(project, quiet:) }
 
-  let(:project) { Gempilot::Project.new("my_gem") }
-  let(:entry_source) { %(require "zeitwerk"\nmodule MyGem\n  Zeitwerk::Loader.for_gem.setup\nend\n) }
+  let(:project) { Gempilot::Project.new(Dir.pwd) }
+  let(:quiet) { false }
 
-  around do |example|
-    Dir.mktmpdir("gem_loaders_spec") { |dir| Dir.chdir(dir) { example.run } }
-  end
+  before { write_gem("my_gem", "MyGem") }
 
-  before do
-    mkdir_p("my_gem")
-    Dir.chdir("my_gem") do
-      write_version_file("my_gem", "MyGem")
-      File.write("lib/my_gem.rb", entry_source)
-    end
-  end
-
-  describe "#capture" do
-    it "gives the script the gem's loaders" do
-      expect(gem_loaders.capture("puts loaders.flat_map(&:dirs)").output).to eq("#{File.realpath("my_gem/lib")}\n")
+  describe "#ask" do
+    it "answers with what the question evaluates to, given the gem's loaders" do
+      expect(gem_loaders.ask("loaders.flat_map(&:dirs)")).to eq([Pathname("lib").realpath.to_s])
     end
 
-    it "gives the script its extra arguments" do
-      expect(gem_loaders.capture("puts arguments.inspect", "one", "two").output).to eq(%(["one", "two"]\n))
+    it "gives the question its extra arguments" do
+      expect(gem_loaders.ask("arguments", "one", "two")).to eq(%w[one two])
+    end
+
+    it "ignores what the gem prints while loading, terminated or not" do
+      write_entry_file("my_gem", zeitwerk_entry("MyGem", configuration: 'print "loading..."'))
+
+      expect(gem_loaders.ask("loaders.size")).to eq(1)
+    end
+
+    it "runs from wherever the caller is, not only the gem's directory" do
+      answer = gem_loaders.then { |loaders| Dir.chdir("lib") { loaders.ask("loaders.size") } }
+
+      expect(answer).to eq(1)
+    end
+
+    context "when the question raises" do
+      it "raises Error with the reason" do
+        expect { gem_loaders.ask('raise ArgumentError, "bad question"') }
+          .to raise_error(described_class::Error, "ArgumentError: bad question")
+      end
     end
 
     context "when the gem has no Zeitwerk loader" do
-      let(:entry_source) { "module MyGem; end\n" }
+      let(:quiet) { true }
 
-      it "fails" do
-        expect(described_class.new(project, quiet: true).capture("puts loaders.size")).not_to be_success
+      before { write_entry_file("my_gem", "module MyGem; end\n") }
+
+      it "raises Error naming the gem" do
+        expect { gem_loaders.ask("loaders.size") }
+          .to raise_error(described_class::Error, "my_gem did not load, or has no Zeitwerk loader")
       end
     end
 
     context "when quiet" do
-      subject(:gem_loaders) { described_class.new(project, quiet: true) }
+      let(:quiet) { true }
 
-      it "discards what the script writes to standard error" do
-        expect { gem_loaders.capture("warn 'noise'") }.not_to output.to_stderr_from_any_process
+      it "discards what the child writes to standard error" do
+        expect { gem_loaders.ask("warn 'noise'") }.not_to output.to_stderr_from_any_process
       end
     end
 
-    context "when bundled, with a bundle that can't be loaded" do
-      subject(:gem_loaders) { described_class.new(project, bundled: true, quiet: true) }
+    context "when the gem has a lockfile whose bundle can't be loaded" do
+      let(:quiet) { true }
 
-      before do
-        File.write("my_gem/Gemfile", %(source "https://rubygems.org"\ngem "gempilot_no_such_gem"\n))
-        File.write("my_gem/Gemfile.lock", <<~LOCK)
-          GEM
-            remote: https://rubygems.org/
-            specs:
-              gempilot_no_such_gem (1.0.0)
+      before { write_unloadable_bundle }
 
-          PLATFORMS
-            ruby
+      it "raises Error, because it loads the gem inside its own bundle" do
+        expect { gem_loaders.ask("loaders.size") }.to raise_error(described_class::Error)
+      end
+    end
 
-          DEPENDENCIES
-            gempilot_no_such_gem
-        LOCK
+    context "when the gem has a Gemfile but no lockfile" do
+      before { write_file("Gemfile", %(source "https://rubygems.org"\n)) }
+
+      it "answers without resolving a bundle" do
+        expect(gem_loaders.ask("loaders.size")).to eq(1)
       end
 
-      it "fails, because it loads the gem's own bundle wherever it is run from" do
-        expect(gem_loaders.capture("puts loaders.size")).not_to be_success
+      it "writes no lockfile into the gem" do
+        gem_loaders.ask("loaders.size")
+
+        expect(Pathname("Gemfile.lock")).not_to exist
       end
     end
   end
@@ -77,8 +88,12 @@ RSpec.describe Gempilot::GemLoaders do
       expect { gem_loaders.run("puts loaders.size") }.to output("1\n").to_stdout_from_any_process
     end
 
-    it "raises when the script fails" do
-      expect { described_class.new(project, quiet: true).run("abort") }.to raise_error(Gempilot::Shell::CommandFailed)
+    context "when the script fails" do
+      let(:quiet) { true }
+
+      it "raises Shell::CommandFailed" do
+        expect { gem_loaders.run("abort") }.to raise_error(Gempilot::Shell::CommandFailed)
+      end
     end
   end
 end

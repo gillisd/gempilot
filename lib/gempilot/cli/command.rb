@@ -1,5 +1,6 @@
 require "command_kit/command"
 require "command_kit/colors"
+require "command_kit/inflector"
 require "command_kit/interactive"
 require "command_kit/bug_report"
 

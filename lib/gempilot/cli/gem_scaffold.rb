@@ -100,9 +100,6 @@ module Gempilot
         exit 1
       end
 
-      MODULE_NAME_PATTERN = /\A[A-Z]\w*(::[A-Z]\w*)*\z/
-      private_constant :MODULE_NAME_PATTERN
-
       def derive_naming
         @require_path = @gem_name.tr("-", "/")
         @module_name = options[:module] || @require_path.camelize
@@ -110,31 +107,16 @@ module Gempilot
         validate_module_name
         @base_module = @module_parts.first
         @hyphenated = @gem_name.include?("-")
-        @inflections = derive_inflections
+        @entry_file = Pathname(@require_path).basename.to_s
+        @inflect_entry_file = Zeitwerk::Inflector.new.camelize(@entry_file, nil) != @module_parts.last
       end
 
       def validate_module_name
-        return if @module_name.match?(MODULE_NAME_PATTERN) && @module_parts.size == @require_path.split("/").size
+        return if ConstantPath.valid?(@module_name) && @module_parts.size == Pathname(@require_path).each_filename.count
 
         puts colors.red("Invalid module name '#{@module_name}' for gem '#{@gem_name}'.")
         puts colors.red("Give one constant per segment of the gem name (e.g., #{@require_path.camelize}).")
         exit 1
-      end
-
-      # The entry file's name, when Zeitwerk's default inflector would read it as a different constant than the
-      # module asks for. The directories above it are the loader's root, so their names are never inflected.
-      def derive_inflections
-        file = @require_path.split("/").last
-        name = @module_parts.last
-        Zeitwerk::Inflector.new.camelize(file, nil) == name ? {} : { file => name }
-      end
-
-      # The lines that define LOADER from +constructor+, teaching it the gem's inflections first when it has any.
-      def loader_lines(constructor)
-        return ["LOADER = #{constructor}.tap(&:setup)"] if @inflections.empty?
-
-        pairs = @inflections.map { |file, name| %("#{file}" => "#{name}") }.join(", ")
-        ["LOADER = #{constructor}.tap do |loader|", "  loader.inflector.inflect(#{pairs})", "  loader.setup", "end"]
       end
 
       def collect_author_info

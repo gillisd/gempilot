@@ -5,33 +5,27 @@ RSpec.describe Gempilot::ZeitwerkTask do
   include GemLayout
   include RakeSandbox
 
+  subject(:zeitwerk_task) { described_class.new(root:) }
+
   let(:root) { Dir.pwd }
   let(:gem_name) { "my_gem" }
-  let(:require_path) { gem_name }
   let(:module_name) { "MyGem" }
-  let(:entry_source) do
-    <<~RUBY
-      require "zeitwerk"
-      module #{module_name}
-        LOADER = Zeitwerk::Loader.for_gem.tap(&:setup)
-      end
-    RUBY
-  end
+  let(:entry_source) { zeitwerk_entry(*module_name.split("::")) }
 
-  def write_gem_with_entry_file
+  def write_gem_with_entry_source
     mkdir_p(root)
     Dir.chdir(root) do
-      write_gem(gem_name, *module_name.split("::"))
-      Pathname("lib/#{require_path}.rb").write(entry_source)
+      write_gem(gem_name, *module_name.split("::"), version: "1.0.0")
+      write_entry_file(gem_name.tr("-", "/"), entry_source)
     end
   end
 
-  ## Matches a zeitwerk:all row: the constant, then the file it is expected in.
+  # Matches a zeitwerk:all row: the constant, then the file it is expected in.
   def row(cpath, path) = /^#{Regexp.escape(cpath)}\s+\S*#{Regexp.escape(path)}$/
 
   before do
-    write_gem_with_entry_file
-    described_class.new(root:)
+    write_gem_with_entry_source
+    zeitwerk_task
   end
 
   describe "task definitions" do
@@ -63,8 +57,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
       end
 
       before do
-        mkdir_p("lib/my_gem/lazy")
-        File.write("lib/my_gem/lazy/oops.rb", "module MyGem; module Lazy; class Correct; end; end; end\n")
+        write_file("lib/my_gem/lazy/oops.rb", "module MyGem; module Lazy; class Correct; end; end; end\n")
       end
 
       it "still validates it" do
@@ -143,8 +136,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
       end
 
       before do
-        mkdir_p("lib_extra")
-        File.write("lib_extra/oops.rb", "module Extra; class Correct; end; end\n")
+        write_file("lib_extra/oops.rb", "module Extra; class Correct; end; end\n")
       end
 
       it "leaves that directory's loader alone" do
@@ -165,7 +157,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
 
       before do
         mkdir_p("extra")
-        File.write("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n")
+        write_file("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n")
       end
 
       it "still validates the gem" do
@@ -176,7 +168,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
     end
 
     context "when a file breaks the naming convention" do
-      before { File.write("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n") }
+      before { write_file("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n") }
 
       it "fails with Zeitwerk's error" do
         expect { task.invoke }
@@ -195,7 +187,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
     end
 
     it "sorts the rows by constant" do
-      %w[Zeta Alpha Mid].each { File.write("lib/my_gem/#{it.downcase}.rb", "module MyGem; class #{it}; end; end\n") }
+      %w[Zeta Alpha Mid].each { write_file("lib/my_gem/#{it.downcase}.rb", "module MyGem; class #{it}; end; end\n") }
 
       sorted = satisfy("be sorted by constant") { |out| out.scan(/MyGem::\w+/).then { it == it.sort } }
 
@@ -240,14 +232,14 @@ RSpec.describe Gempilot::ZeitwerkTask do
       subject(:task) { Rake::Task["zeitwerk:validate"] }
 
       it "passes when every file matches the gem's inflections" do
-        File.write("lib/html_utils/parser.rb", "module HTMLUtils; class Parser; end; end\n")
+        write_file("lib/html_utils/parser.rb", "module HTMLUtils; class Parser; end; end\n")
 
         expect { task.invoke }
           .to output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
       end
 
       it "fails when a file defines its constant under the default inflection" do
-        File.write("lib/html_utils/parser.rb", "module HtmlUtils; class Parser; end; end\n")
+        write_file("lib/html_utils/parser.rb", "module HtmlUtils; class Parser; end; end\n")
 
         expect { task.invoke }
           .to raise_error(Gempilot::Shell::CommandFailed)
@@ -277,16 +269,15 @@ RSpec.describe Gempilot::ZeitwerkTask do
     end
 
     before do
-      mkdir_p("dep/other")
-      File.write("dep/other.rb", %(module Other\n  Zeitwerk::Loader.for_gem.setup\nend\n))
-      File.write("dep/other/thing.rb", "module Other; class Thing; end; end\n")
+      write_file("dep/other.rb", %(module Other\n  Zeitwerk::Loader.for_gem.setup\nend\n))
+      write_file("dep/other/thing.rb", "module Other; class Thing; end; end\n")
     end
 
     describe "zeitwerk:validate" do
       subject(:task) { Rake::Task["zeitwerk:validate"] }
 
       it "validates the gem's own files" do
-        File.write("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n")
+        write_file("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n")
 
         expect { task.invoke }
           .to raise_error(Gempilot::Shell::CommandFailed)
@@ -340,7 +331,6 @@ RSpec.describe Gempilot::ZeitwerkTask do
 
   context "when the gem is an extension (foo-bar in lib/foo/bar.rb)" do
     let(:gem_name) { "foo-bar" }
-    let(:require_path) { "foo/bar" }
     let(:module_name) { "Foo::Bar" }
     let(:entry_source) do
       <<~RUBY
@@ -357,7 +347,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
       subject(:task) { Rake::Task["zeitwerk:validate"] }
 
       it "fails when a file breaks the naming convention" do
-        File.write("lib/foo/bar/oops.rb", "module Foo; module Bar; class Correct; end; end; end\n")
+        write_file("lib/foo/bar/oops.rb", "module Foo; module Bar; class Correct; end; end; end\n")
 
         expect { task.invoke }
           .to raise_error(Gempilot::Shell::CommandFailed)
@@ -389,8 +379,8 @@ RSpec.describe Gempilot::ZeitwerkTask do
 
     context "when root goes through a symlink" do
       let(:root) do
-        File.symlink(".", "link")
-        File.join(Dir.pwd, "link")
+        Pathname("link").make_symlink(".")
+        Pathname.pwd.join("link")
       end
 
       it "passes" do
@@ -407,7 +397,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
       let(:entry_source) { "module MyGem; end\n" }
 
       it "fails, naming the lib directory it searched" do
-        message = "Zeitwerk: no loader has a root directory under #{File.realpath("lib")}\n"
+        message = "Zeitwerk: no loader has a root directory under #{Pathname("lib").realpath}\n"
 
         expect { task.invoke }
           .to raise_error(Gempilot::Shell::CommandFailed)
@@ -448,15 +438,14 @@ RSpec.describe Gempilot::ZeitwerkTask do
     end
 
     before do
-      mkdir_p("lib/plugins")
-      File.write("lib/plugins/greeter.rb", "module MyGem; module Plugins; class Greeter; end; end; end\n")
+      write_file("lib/plugins/greeter.rb", "module MyGem; module Plugins; class Greeter; end; end; end\n")
     end
 
     describe "zeitwerk:validate" do
       subject(:task) { Rake::Task["zeitwerk:validate"] }
 
       it "validates the plugin loader's files" do
-        File.write("lib/plugins/oops.rb", "module MyGem; module Plugins; class Correct; end; end; end\n")
+        write_file("lib/plugins/oops.rb", "module MyGem; module Plugins; class Correct; end; end; end\n")
 
         expect { task.invoke }
           .to raise_error(Gempilot::Shell::CommandFailed)
@@ -464,7 +453,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
       end
 
       it "validates the gem loader's files" do
-        File.write("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n")
+        write_file("lib/my_gem/oops.rb", "module MyGem; class Correct; end; end\n")
 
         expect { task.invoke }
           .to raise_error(Gempilot::Shell::CommandFailed)

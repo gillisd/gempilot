@@ -40,19 +40,20 @@ module Gempilot
       framework == :rspec ? path_for("spec", "_spec.rb") : path_for("test", "_test.rb")
     end
 
-    ## File names the gem's loader reads as a different constant, mapped to the
-    ## constant they hold. +expected+ is the constant the loader expects in the file.
+    ## The segments below the part the constant shares with the gem module.
     ##
-    ##   constant = Gempilot::GemConstant.new(input: "API::HTMLParser", gem_module: "MyGem", require_path: "my_gem")
-    ##   constant.inflections("MyGem::Api::HtmlParser")  # => {"api" => "API", "html_parser" => "HTMLParser"}
-    ##   constant.inflections("MyGem::API::HtmlParser")  # => {"html_parser" => "HTMLParser"}
-    def inflections(expected)
-      expected_parts = expected.split("::")
-      return {} unless expected_parts.size == parts.size
+    ##   Gempilot::GemConstant.new(input: "Services::Auth", gem_module: "MyGem", require_path: "my_gem").own_parts
+    ##   # => ["Services", "Auth"]
+    def own_parts
+      parts.drop(shared_parts.size)
+    end
 
-      path_segments.zip(parts, expected_parts)
-                   .reject { |_file, name, expected_name| name == expected_name }
-                   .to_h { |file, name, _expected_name| [file, name] }
+    ## Whether the constant is one Ruby accepts as a constant path.
+    ##
+    ##   Gempilot::GemConstant.new(input: "foo_bar", gem_module: "MyGem", require_path: "my_gem").valid?
+    ##   # => false
+    def valid?
+      ConstantPath.valid?(qualified)
     end
 
     private
@@ -71,12 +72,8 @@ module Gempilot
       parts.zip(gem_parts).take_while { |part, gem_part| part == gem_part }.map(&:first)
     end
 
-    def own_parts
-      parts.drop(shared_parts.size)
-    end
-
     def path_segments
-      gem_segments = require_path.split("/")
+      gem_segments = Pathname(require_path).each_filename.to_a
       gem_segments = gem_segments.first(shared_parts.size) unless shared_parts == gem_parts
       gem_segments + own_parts.map(&:underscore)
     end

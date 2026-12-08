@@ -35,7 +35,7 @@ RSpec.describe "gempilot create", :integration do
     end
 
     it "passes its own default rake task" do
-      expect(run("bundle", "exec", "rake", chdir: "test_gem")).to be_success
+      expect(rake(chdir: "test_gem")).to be_success
     end
   end
 
@@ -43,7 +43,7 @@ RSpec.describe "gempilot create", :integration do
     before { create("gempilot-encryption") }
 
     it "passes its own default rake task" do
-      expect(run("bundle", "exec", "rake", chdir: "gempilot-encryption")).to be_success
+      expect(rake(chdir: "gempilot-encryption")).to be_success
     end
   end
 
@@ -51,7 +51,7 @@ RSpec.describe "gempilot create", :integration do
     before { create("rspec_gem", "--test", "rspec") }
 
     it "passes its own default rake task" do
-      expect(run("bundle", "exec", "rake", chdir: "rspec_gem")).to be_success
+      expect(rake(chdir: "rspec_gem")).to be_success
     end
   end
 
@@ -59,7 +59,7 @@ RSpec.describe "gempilot create", :integration do
     before { create("gempilot-rspecenc", "--test", "rspec") }
 
     it "passes its own default rake task" do
-      expect(run("bundle", "exec", "rake", chdir: "gempilot-rspecenc")).to be_success
+      expect(rake(chdir: "gempilot-rspecenc")).to be_success
     end
   end
 

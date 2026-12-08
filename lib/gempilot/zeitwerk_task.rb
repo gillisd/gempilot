@@ -27,6 +27,8 @@ module Gempilot
       rows.each { |path, cpath| puts format("%-#{width}s  %s", cpath, path) }
     RUBY
 
+    private_constant :VALIDATE_SCRIPT, :ALL_SCRIPT
+
     attr_reader :project
 
     def initialize(root: Dir.pwd)

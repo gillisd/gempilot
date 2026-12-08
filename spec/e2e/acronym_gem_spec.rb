@@ -6,10 +6,6 @@ RSpec.describe "gempilot with an acronym module", :integration do
   include E2EHelpers
   include FileHelpers
 
-  def rake(*tasks)
-    run("bundle", "exec", "rake", *tasks, chdir: "html_utils")
-  end
-
   def new_class(constant)
     run("gempilot", "new", "class", constant, chdir: "html_utils")
   end
@@ -21,15 +17,15 @@ RSpec.describe "gempilot with an acronym module", :integration do
   end
 
   it "passes the new gem's own test suite and linter" do
-    expect(rake).to be_success
+    expect(rake(chdir: "html_utils")).to be_success
   end
 
   it "validates the loader" do
-    expect(rake("zeitwerk:validate").output).to include("All files loaded successfully")
+    expect(rake("zeitwerk:validate", chdir: "html_utils").output).to include("All files loaded successfully")
   end
 
   it "lists constants under the given module" do
-    expect(rake("zeitwerk:all").output).to include("HTMLUtils::VERSION")
+    expect(rake("zeitwerk:all", chdir: "html_utils").output).to include("HTMLUtils::VERSION")
   end
 
   it "bumps the version" do
@@ -45,7 +41,7 @@ RSpec.describe "gempilot with an acronym module", :integration do
 
     it "leaves the loader valid after generating a conventionally-named class" do
       new_class("Parser")
-      expect(rake("zeitwerk:validate")).to be_success
+      expect(rake("zeitwerk:validate", chdir: "html_utils")).to be_success
     end
 
     it "gives no advice for a conventionally-named class" do
@@ -61,6 +57,18 @@ RSpec.describe "gempilot with an acronym module", :integration do
       output = new_class("XMLParser").output
       expect(output).to include("to define HTMLUtils::XmlParser, not HTMLUtils::XMLParser")
       expect(output).to include('loader.inflector.inflect("xml_parser" => "XMLParser")')
+    end
+  end
+
+  context "when the gem is an extension whose own module is an acronym" do
+    before { create("html_utils-xml", "--module", "HTMLUtils::XML") }
+
+    it "passes the new gem's own test suite and linter" do
+      expect(rake(chdir: "html_utils-xml")).to be_success
+    end
+
+    it "lists constants under the given module" do
+      expect(rake("zeitwerk:all", chdir: "html_utils-xml").output).to include("HTMLUtils::XML::VERSION")
     end
   end
 end

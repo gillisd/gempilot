@@ -86,22 +86,41 @@ RSpec.describe Gempilot::GemConstant do
     end
   end
 
-  describe "#inflections" do
-    it "is empty when the loader expects the constant as it is" do
-      expect(constant("Services::TokenValidator").inflections("MyGem::Services::TokenValidator")).to eq({})
+  describe "#own_parts" do
+    it "is the whole input for a bare constant" do
+      expect(constant("Services::Auth").own_parts).to eq(%w[Services Auth])
     end
 
-    it "maps each file name the loader reads differently to its constant" do
-      expect(constant("API::HTMLParser").inflections("MyGem::Api::HtmlParser"))
-        .to eq("api" => "API", "html_parser" => "HTMLParser")
+    it "leaves out the gem module when the input starts with it" do
+      expect(constant("MyGem::Services::Auth").own_parts).to eq(%w[Services Auth])
     end
 
-    it "leaves out the names the loader already reads as the constant" do
-      expect(constant("API::HTMLParser").inflections("MyGem::API::HtmlParser")).to eq("html_parser" => "HTMLParser")
+    it "leaves out only the segments an extension's sibling shares with the gem module" do
+      c = constant("My::Widget", gem_module: "My::Gem", require_path: "my/gem")
+      expect(c.own_parts).to eq(%w[Widget])
     end
 
-    it "is empty when the expected constant has a different number of segments" do
-      expect(constant("API::HTMLParser").inflections("MyGem::HtmlParser")).to eq({})
+    it "is empty for the gem module itself" do
+      c = constant("My::Gem", gem_module: "My::Gem", require_path: "my/gem")
+      expect(c.own_parts).to be_empty
+    end
+  end
+
+  describe "#valid?" do
+    it "accepts a constant path" do
+      expect(constant("Services::HTMLParser")).to be_valid
+    end
+
+    it "rejects a name that is not a constant" do
+      expect(constant("foo_bar")).not_to be_valid
+    end
+
+    it "rejects a dangling namespace" do
+      expect(constant("MyGem::")).not_to be_valid
+    end
+
+    it "rejects a leading namespace separator" do
+      expect(constant("::Foo")).not_to be_valid
     end
   end
 end

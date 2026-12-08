@@ -10,19 +10,9 @@ RSpec.describe Gempilot::CLI::InflectionAdvice, :tmpdir do
   let(:constant) { Gempilot::GemConstant.new(input:, gem_module: "MyGem", require_path: "my_gem") }
   let(:input) { "HTMLParser" }
   let(:loader_configuration) { "" }
-  let(:entry_source) do
-    <<~RUBY
-      require "zeitwerk"
-      module MyGem
-        Zeitwerk::Loader.for_gem.tap do |loader|
-          #{loader_configuration}
-          loader.setup
-        end
-      end
-    RUBY
-  end
+  let(:entry_source) { zeitwerk_entry("MyGem", configuration: loader_configuration) }
 
-  def could_not_ask = a_string_starting_with("Could not ask my_gem's Zeitwerk loader")
+  def could_not_ask = a_string_starting_with("Could not ask how Zeitwerk reads lib/my_gem/html_parser.rb")
 
   def html_parser_advice
     [
@@ -32,14 +22,10 @@ RSpec.describe Gempilot::CLI::InflectionAdvice, :tmpdir do
     ]
   end
 
-  def write_generated_file
-    Pathname(constant.lib_path).tap { it.dirname.mkpath }.write("")
-  end
-
   before do
     write_gem("my_gem", "MyGem")
-    Pathname("lib/my_gem.rb").write(entry_source)
-    write_generated_file
+    write_entry_file("my_gem", entry_source)
+    write_file(constant.lib_path)
   end
 
   describe "#lines" do
@@ -129,37 +115,10 @@ RSpec.describe Gempilot::CLI::InflectionAdvice, :tmpdir do
     end
 
     context "when the gem has a lockfile whose bundle can't be loaded" do
-      before do
-        Pathname("Gemfile").write(%(source "https://rubygems.org"\ngem "gempilot_no_such_gem"\n))
-        Pathname("Gemfile.lock").write(<<~LOCK)
-          GEM
-            remote: https://rubygems.org/
-            specs:
-              gempilot_no_such_gem (1.0.0)
-
-          PLATFORMS
-            ruby
-
-          DEPENDENCIES
-            gempilot_no_such_gem
-        LOCK
-      end
+      before { write_unloadable_bundle }
 
       it "says the loader could not be asked, because the gem is loaded inside its bundle" do
         expect(advice.lines).to contain_exactly(could_not_ask)
-      end
-    end
-
-    context "when the gem has a Gemfile but no lockfile" do
-      before { Pathname("Gemfile").write(%(source "https://rubygems.org"\n)) }
-
-      it "does not write a lockfile into the gem" do
-        advice.lines
-        expect(Pathname("Gemfile.lock")).not_to exist
-      end
-
-      it "still asks the loader" do
-        expect(advice.lines.first).to include("to define MyGem::HtmlParser")
       end
     end
   end

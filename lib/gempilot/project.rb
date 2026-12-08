@@ -1,6 +1,6 @@
 module Gempilot
-  ## Reads a gem's name, module and version from its +lib+ directory. The
-  ## module comes from the gem's own +version.rb+, so it is spelled the way the gem spells it.
+  ## Reads a gem's name, module and version. The name comes from its +lib+ directory;
+  ## the module and version come from the gem's own Zeitwerk loader, so the module is spelled the way the gem spells it.
   ##
   ##   project = Gempilot::Project.new("/home/ada/html_utils")
   ##   project.name          # => "html_utils"
@@ -9,25 +9,15 @@ module Gempilot
   class Project
     class ProjectIntrospectionError < StandardError; end
 
-    # Loads version.rb the way Ruby would, so it may require other files or open its module in compact form,
-    # and reports the first named module in the file that defines VERSION there.
-    VERSION_SCRIPT = <<~'RUBY'.freeze
-      path = ARGV.shift
-      opened = []
-      trace = TracePoint.new(:class) { |tp| opened << tp.self if tp.path == path }
-      begin
-        trace.enable { load path }
-      rescue ScriptError, StandardError => e
-        puts "", "gempilot-version-error=#{e.class}: #{e.message.lines.first}"
-        exit 1
-      end
-      owner = opened.find do |mod|
-        mod.name.to_s.match?(/\A[A-Z]/) && mod.const_source_location(:VERSION, false)&.first == path
-      end
-      puts "", "gempilot-version-owner=#{owner&.name}", "gempilot-version-version=#{owner&.const_get(:VERSION)}"
+    # The constant the gem's loader expects for the gem's own directory, and the VERSION it holds.
+    MODULE_AND_VERSION = <<~RUBY.freeze
+      directory = arguments.fetch(0)
+      namespace = loaders.filter_map { |loader| loader.cpath_expected_at(directory) }.first
+      raise "no loader manages \#{directory}" unless namespace
+
+      { "module" => namespace, "version" => Object.const_get(namespace).const_get(:VERSION) }
     RUBY
-    VERSION_REPORT_LINE = /^gempilot-version-(owner|version|error)=(.*)$/
-    private_constant :VERSION_SCRIPT, :VERSION_REPORT_LINE
+    private_constant :MODULE_AND_VERSION
 
     attr_reader :root
 
@@ -143,23 +133,19 @@ module Gempilot
 
     def fetch_version
       path = lib_project.join("version.rb").tap { verify_existence! it }
-      report = version_report(path)
-      unless report.key?(:owner)
-        raise ProjectIntrospectionError, "Could not load #{path}: #{report.fetch(:error, "it did not finish loading")}"
-      end
-      if report[:owner].empty?
-        raise ProjectIntrospectionError, "Expected #{path} to define a VERSION constant inside a module"
-      end
+      answer = ask_loader
+      @module_name = answer.fetch("module")
 
-      @module_name = report[:owner]
-      Version.new(path:, value: report[:version])
+      Version.new(path:, value: answer.fetch("version"))
     end
 
-    # What a child Ruby found by loading version.rb. Loading it there keeps whatever the file does (requiring
-    # other files, defining constants, even calling exit) out of this process, and makes every read a fresh one.
-    def version_report(path)
-      output = Shell.capture(RbConfig.ruby, "-e", VERSION_SCRIPT, path.expand_path.to_s).output
-      output.scan(VERSION_REPORT_LINE).to_h { |key, value| [key.to_sym, value] }
+    # Asked in a child Ruby, so every read is a fresh one and loading the gem never touches this process.
+    def ask_loader
+      begin
+        GemLoaders.new(self).ask(MODULE_AND_VERSION, lib_project.realpath.to_s)
+      rescue GemLoaders::Error => e
+        raise ProjectIntrospectionError, "Could not read #{name}'s module and version from its loader: #{e.message}"
+      end
     end
 
     def verify_existence!(path)

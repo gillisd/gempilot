@@ -13,14 +13,7 @@ RSpec.describe Gempilot::VersionTask do
     git("init", "--quiet", ".")
     git("config", "user.email", "test@test.com")
     git("config", "user.name", "Test")
-    File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
-    mkdir_p("lib/my_gem")
-    File.write("lib/my_gem.rb", "module MyGem; end\n")
-    File.write("lib/my_gem/version.rb", <<~RUBY)
-      module MyGem
-        VERSION = "1.0.0.dev3".freeze
-      end
-    RUBY
+    write_gem("my_gem", "MyGem", version: "1.0.0.dev3")
     git("add", ".")
     git("commit", "--quiet", "-m", "Initial commit")
     version_task
@@ -136,13 +129,13 @@ RSpec.describe Gempilot::VersionTask do
     end
   end
 
-  context "when the gem's module is an acronym (HTMLUtils in html_utils.rb)" do
+  context "when the gem's loader inflects its module (HTMLUtils in html_utils)" do
+    let(:inflection) { 'loader.inflector.inflect("html_utils" => "HTMLUtils")' }
+
     before do
       rm_rf(%w[lib my_gem.gemspec])
-      File.write("html_utils.gemspec", 'Gem::Specification.new { |s| s.name = "html_utils" }')
-      mkdir_p("lib/html_utils")
-      File.write("lib/html_utils.rb", "module HTMLUtils; end\n")
-      File.write("lib/html_utils/version.rb", %(module HTMLUtils\n  VERSION = "1.0.0".freeze\nend\n))
+      write_gem("html_utils", "HTMLUtils", version: "1.0.0")
+      write_entry_file("html_utils", zeitwerk_entry("HTMLUtils", configuration: inflection))
     end
 
     it "bumps the version" do

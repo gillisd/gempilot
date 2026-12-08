@@ -9,8 +9,14 @@ require "zeitwerk"
 <% end -%>
 <%= "  " * i %>module <%= part %>
 <% end -%>
-<% loader_lines("Zeitwerk::Loader.for_gem_extension(#{@base_module})").each do |line| -%>
-<%= "  " * @module_parts.size %><%= line %>
+<% indent = "  " * @module_parts.size -%>
+<% if @inflect_entry_file -%>
+<%= indent %>LOADER = Zeitwerk::Loader.for_gem_extension(<%= @base_module %>).tap do |loader|
+<%= indent %>  loader.inflector.inflect("<%= @entry_file %>" => "<%= @module_parts.last %>")
+<%= indent %>  loader.setup
+<%= indent %>end
+<% else -%>
+<%= indent %>LOADER = Zeitwerk::Loader.for_gem_extension(<%= @base_module %>).tap(&:setup)
 <% end -%>
 
 <%= "  " * @module_parts.size %>##

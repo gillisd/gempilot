@@ -24,6 +24,13 @@ module E2EHelpers
     Gempilot::Shell.capture(*command, chdir:, env: gempilot.env.merge(GIT_IDENTITY), unbundled: true)
   end
 
+  ## Runs rake tasks in the gem at +chdir+, inside its bundle.
+  ##
+  ##   rake("zeitwerk:validate", chdir: "my_gem").success? # => true
+  def rake(*tasks, chdir:)
+    run("bundle", "exec", "rake", *tasks, chdir:)
+  end
+
   def create(name, *options)
     run("gempilot", "create",
         "--author", "Test Author", "--email", "test@example.com",

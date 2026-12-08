@@ -8,10 +8,8 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
   before do
-    mkdir_p("lib/my_gem")
+    write_gem("my_gem", "MyGem")
     mkdir_p("test")
-    File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
-    write_version_file("my_gem", "MyGem")
   end
 
   describe "command destruction with namespaced input" do
