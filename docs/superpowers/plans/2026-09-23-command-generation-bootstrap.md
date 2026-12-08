@@ -22,6 +22,7 @@
 - Verification: `bundle exec ruby -Itest -Ilib test/gempilot/cli/new_command_test.rb` (fast), `bundle exec ruby -Itest -Ilib test/gempilot/cli/create_command_test.rb` (includes integration tests that run `bundle exec rake` inside generated gems, ~2 minutes), `bundle exec rspec`, `bundle exec rubocop <files>`, and `bundle exec rake default` for the full gate.
 - Baseline (verified 2026-09-23): minitest `109 runs, 4 failures` — the 4 are the Gemfile-template ordering regression fixed by Task 1 of `docs/superpowers/plans/2026-09-23-land-betterleaks-jruby.md`; apply that one-line change first, after which the baseline is `109 runs, 0 failures`, RSpec `192 examples, 0 failures`, RuboCop no offenses. Final state after this plan: minitest `128 runs, 0 failures`, RSpec `192 examples`, RuboCop no offenses.
 - Commit messages: plain imperative sentences, no conventional-commit prefixes.
+- Generated requires of gem-local helpers use `require_relative` via `New#relative_path_to`; entry-point loads (`exe`, `cli.rb.erb`'s `require "<%= @require_path %>"`) stay `require` (see 2026-12-08-require-relative-review-fixes.md).
 
 ---
 
@@ -541,9 +542,9 @@ Replace the `add_command` method with these three methods:
 Replace `rspec_command_content` and `minitest_command_content` with versions that assert something the generated gem's RuboCop accepts (the old `assert command` trips `Minitest/UselessAssertion`), and add `command_line_name`:
 
 ```ruby
-        def rspec_command_content(command_name)
+        def rspec_command_content(command_name, test_path)
           <<~RUBY
-            require "spec_helper"
+            require_relative "#{relative_path_to(test_path, "spec/spec_helper")}"
 
             RSpec.describe #{@gem_module}::CLI::Commands::#{command_name} do
               it "is registered under its command name" do
@@ -553,10 +554,10 @@ Replace `rspec_command_content` and `minitest_command_content` with versions tha
           RUBY
         end
 
-        def minitest_command_content(command_name)
+        def minitest_command_content(command_name, test_path)
           <<~RUBY
-            require "test_helper"
-            require "#{@require_path}/cli"
+            require_relative "#{relative_path_to(test_path, "test/test_helper")}"
+            require_relative "#{relative_path_to(test_path, "lib/#{@require_path}/cli")}"
 
             module #{@gem_module}
               class CLI
