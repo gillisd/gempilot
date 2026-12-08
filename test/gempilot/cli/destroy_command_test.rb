@@ -177,7 +177,22 @@ module Gempilot
         assert_equal 0, exit_code
       end
 
+      def test_destroy_class_finds_a_bare_constant_in_an_acronym_gem
+        write_acronym_gem
+        create_class_file("lib/html_utils/parser.rb")
+        run_destroy_command("class", "Parser")
+
+        refute_path_exists "lib/html_utils/parser.rb"
+      end
+
       private
+
+      def write_acronym_gem
+        rm_rf(%w[lib/my_gem my_gem.gemspec])
+        mkdir_p("lib/html_utils")
+        File.write("html_utils.gemspec", 'Gem::Specification.new { |s| s.name = "html_utils" }')
+        File.write("lib/html_utils/version.rb", %(module HTMLUtils\n  VERSION = "0.0.1".freeze\nend\n))
+      end
 
       def run_destroy_command(type, path)
         stdout = StringIO.new

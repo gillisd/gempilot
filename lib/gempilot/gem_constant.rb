@@ -43,7 +43,7 @@ module Gempilot
     private
 
     def root_segment
-      gem_module.split("::").first
+      gem_parts.first
     end
 
     def parts
@@ -51,7 +51,13 @@ module Gempilot
     end
 
     def path_segments
-      parts.map(&:underscore)
+      return parts.map(&:underscore) unless parts.first(gem_parts.size) == gem_parts
+
+      require_path.split("/") + parts.drop(gem_parts.size).map(&:underscore)
+    end
+
+    def gem_parts
+      gem_module.split("::")
     end
 
     def path_for(root, suffix)

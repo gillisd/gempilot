@@ -134,4 +134,19 @@ RSpec.describe Gempilot::VersionTask do
       end
     end
   end
+
+  context "when the gem's module is an acronym (HTMLUtils in html_utils.rb)" do
+    before do
+      rm_rf(%w[lib my_gem.gemspec])
+      File.write("html_utils.gemspec", 'Gem::Specification.new { |s| s.name = "html_utils" }')
+      mkdir_p("lib/html_utils")
+      File.write("lib/html_utils.rb", "module HTMLUtils; end\n")
+      File.write("lib/html_utils/version.rb", %(module HTMLUtils\n  VERSION = "1.0.0".freeze\nend\n))
+    end
+
+    it "bumps the version" do
+      Rake::Task["version:bump"].invoke
+      expect(File.read("lib/html_utils/version.rb")).to include('VERSION = "1.0.1"')
+    end
+  end
 end

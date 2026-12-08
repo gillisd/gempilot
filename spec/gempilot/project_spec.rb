@@ -28,21 +28,17 @@ RSpec.describe Gempilot::Project do
     end
 
     describe "#module_name" do
-      it "camelizes the lib segments into a constant path" do
+      it "reads the constant path that encloses VERSION" do
         expect(project.module_name).to eq(expected_module_name)
       end
     end
 
-    describe "#klass" do
-      def load_gem_namespace = project.version
-
-      it "returns the gem's root module" do
-        load_gem_namespace
-        expect(project.klass).to eq(expected_klass)
-      end
-    end
-
     describe "#version" do
+      it "does not define the gem's modules in the real namespace" do
+        project.version
+        expect(Object.const_defined?(expected_module_name.split("::").first)).to be(false)
+      end
+
       it "reads the version value from version.rb" do
         expect(project.version.value).to eq("1.2.3")
       end
@@ -79,7 +75,6 @@ RSpec.describe Gempilot::Project do
 
   describe "a regular gem" do
     let(:expected_name) { "my_gem" }
-    let(:expected_klass) { MyGem }
     let(:expected_require_path) { "my_gem" }
     let(:expected_module_name) { "MyGem" }
     let(:version_file) { "lib/my_gem/version.rb" }
@@ -148,7 +143,6 @@ RSpec.describe Gempilot::Project do
 
   describe "a gem extension" do
     let(:expected_name) { "my_gem-extension" }
-    let(:expected_klass) { MyGem::Extension }
     let(:expected_require_path) { "my_gem/extension" }
     let(:expected_module_name) { "MyGem::Extension" }
     let(:version_file) { "lib/my_gem/extension/version.rb" }
@@ -179,6 +173,33 @@ RSpec.describe Gempilot::Project do
       subject(:project) { described_class.new(Dir.pwd, name: "my_gem-extension") }
 
       it_behaves_like "a gem project"
+    end
+  end
+
+  describe "a gem whose module is an acronym" do
+    let(:expected_name) { "html_utils" }
+    let(:expected_require_path) { "html_utils" }
+    let(:expected_module_name) { "HTMLUtils" }
+    let(:version_file) { "lib/html_utils/version.rb" }
+
+    around do |example|
+      in_tempdir do
+        Pathname("lib/html_utils").mkpath
+        File.write "lib/html_utils.rb", "module HTMLUtils; end\n"
+        File.write version_file, %(module HTMLUtils\n  VERSION = "1.2.3".freeze\nend\n)
+        example.run
+      end
+    end
+
+    it_behaves_like "a gem project"
+
+    context "when version.rb defines no VERSION constant" do
+      before { File.write(version_file, "module HTMLUtils\nend\n") }
+
+      it "raises ProjectIntrospectionError naming the constant" do
+        expect { project.version }
+          .to raise_error(Gempilot::Project::ProjectIntrospectionError, /VERSION constant/)
+      end
     end
   end
 end

@@ -213,7 +213,35 @@ module Gempilot
         assert_path_exists "lib/my_gem/wrong_gem/foo.rb"
       end
 
+      def test_new_class_uses_the_gem_module_as_written_in_version_rb
+        write_acronym_gem
+        run_new_command("class", "Parser")
+
+        assert_includes File.read("lib/html_utils/parser.rb"), "module HTMLUtils\n"
+      end
+
+      def test_new_class_accepts_the_acronym_gem_module_as_root
+        write_acronym_gem
+        run_new_command("class", "HTMLUtils::Parser")
+
+        assert_path_exists "lib/html_utils/parser.rb"
+      end
+
+      def test_new_command_uses_the_gem_module_as_written_in_version_rb
+        write_acronym_gem
+        run_new_command("command", "deploy")
+
+        assert_includes File.read("lib/html_utils/cli/commands/deploy.rb"), "module HTMLUtils\n"
+      end
+
       private
+
+      def write_acronym_gem
+        rm_rf(%w[lib/my_gem my_gem.gemspec])
+        mkdir_p("lib/html_utils")
+        File.write("html_utils.gemspec", 'Gem::Specification.new { |s| s.name = "html_utils" }')
+        File.write("lib/html_utils/version.rb", %(module HTMLUtils\n  VERSION = "0.0.1".freeze\nend\n))
+      end
 
       def run_new_command(type, path)
         stdout = StringIO.new

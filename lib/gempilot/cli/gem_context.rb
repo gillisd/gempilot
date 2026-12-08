@@ -16,8 +16,17 @@ module Gempilot
 
         @gem_name = File.basename(gemspec, ".gemspec")
         @require_path = @gem_name.tr("-", "/")
-        @gem_module = @require_path.camelize
+        @gem_module = detect_gem_module
         @test_framework = detect_test_framework
+      end
+
+      # The module as the gem's version.rb spells it; a gem without one gets the camelized require path.
+      def detect_gem_module
+        begin
+          Project.new(Dir.pwd, name: @gem_name).module_name
+        rescue Project::ProjectIntrospectionError
+          @require_path.camelize
+        end
       end
 
       # Detect rspec by its canonical config files rather than the mere

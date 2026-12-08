@@ -1,17 +1,13 @@
-require "warning"
-
 module Gempilot
-  ## Introspects a gem project to discover its name, module, and version.
-  ## Works for both regular gems (+lib/my_gem.rb+) and extension gems whose
-  ## entry point nests deeper (+lib/my_gem/extension.rb+ for +my_gem-extension+).
+  ## Reads a gem's name, module and version from its +lib+ directory. The
+  ## module comes from the gem's own +version.rb+, so it is spelled the way the gem spells it.
+  ##
+  ##   project = Gempilot::Project.new("/home/ada/html_utils")
+  ##   project.name          # => "html_utils"
+  ##   project.module_name   # => "HTMLUtils"
+  ##   project.version_value # => "1.2.3"
   class Project
     class ProjectIntrospectionError < StandardError; end
-
-    REDEFINITION_WARNING = /previous definition of VERSION was here/
-    REINITIALIZATION_WARNING = /already initialized constant [^\s]+::VERSION/
-    private_constant :REDEFINITION_WARNING, :REINITIALIZATION_WARNING
-
-    using String::Inflectable
 
     attr_reader :root
 
@@ -39,11 +35,8 @@ module Gempilot
     end
 
     def module_name
-      project_segments.map(&:camelize).join("::")
-    end
-
-    def klass
-      Object.const_get(module_name)
+      version
+      @module_name
     end
 
     def version
@@ -129,16 +122,30 @@ module Gempilot
     end
 
     def fetch_version
-      Warning.ignore(REDEFINITION_WARNING)
-      Warning.ignore(REINITIALIZATION_WARNING)
-      path = lib_project
-             .join("version.rb")
-             .tap { verify_existence! it }
-             .tap { load it }
-
-      value = klass.const_get(:VERSION)
+      path = lib_project.join("version.rb").tap { verify_existence! it }
+      @module_name, value = version_constant_in(path)
 
       Version.new(path:, value:)
+    end
+
+    # Loads the file under a throwaway module, so reading the version never defines or reopens the gem's real module.
+    def version_constant_in(path)
+      sandbox = Module.new
+      load path.to_s, sandbox
+
+      find_version(sandbox, []) ||
+        raise(ProjectIntrospectionError, "Expected #{path} to define a VERSION constant")
+    end
+
+    def find_version(mod, names)
+      return [names.join("::"), mod.const_get(:VERSION, false)] if mod.const_defined?(:VERSION, false)
+
+      mod.constants(false).each do |name|
+        child = mod.const_get(name, false)
+        found = find_version(child, names + [name]) if child.is_a?(Module)
+        return found if found
+      end
+      nil
     end
 
     def verify_existence!(path)
