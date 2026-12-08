@@ -2,10 +2,12 @@ require "spec_helper"
 
 # Runs the real rbs CLI inside a minimal gem whose only dependency is rbs.
 RSpec.describe Gempilot::RBSTask do
-  include FileUtils
   include FileHelpers
 
-  let(:rbs_task) { described_class.new(root: Dir.pwd) }
+  let(:rbs_task) { described_class.new(root: Pathname.pwd) }
+  let(:collection) { Pathname("rbs_collection.yaml") }
+  let(:lockfile) { Pathname("rbs_collection.lock.yaml") }
+  let(:installed_collection) { Pathname(".gem_rbs_collection") }
 
   around do |example|
     old_app = Rake.application
@@ -20,13 +22,17 @@ RSpec.describe Gempilot::RBSTask do
   end
 
   def write_gem
-    File.write("Gemfile", %(source "https://rubygems.org"\ngem "rbs"\n))
+    Pathname("Gemfile").write(%(source "https://rubygems.org"\ngem "rbs"\n))
     Gempilot::Shell.run("bundle", "lock", "--local")
   end
 
   def write_sig(source)
-    mkdir_p("sig")
-    File.write("sig/my_gem.rbs", source)
+    Pathname("sig").mkpath
+    Pathname("sig/my_gem.rbs").write(source)
+  end
+
+  def gem_names(file)
+    YAML.load_file(file).fetch("gems", []).map { it.fetch("name") }
   end
 
   def invoke(name)
@@ -62,13 +68,13 @@ RSpec.describe Gempilot::RBSTask do
   describe "setup" do
     it "installs the collection" do
       invoke("setup")
-      expect(Pathname(".gem_rbs_collection")).to be_directory
+      expect(installed_collection).to be_directory
     end
 
     context "when setup is already described" do
       let(:rbs_task) do
         Rake::Task.define_task(:setup).add_description("Prepare everything")
-        described_class.new(root: Dir.pwd)
+        described_class.new(root: Pathname.pwd)
       end
 
       it "keeps the existing description" do
@@ -81,31 +87,29 @@ RSpec.describe Gempilot::RBSTask do
     it "removes the installed collection" do
       invoke("rbs:setup")
       invoke("clobber")
-      expect(Pathname(".gem_rbs_collection")).not_to exist
+      expect(installed_collection).not_to exist
     end
   end
 
   describe "rbs:setup" do
     it "installs the collection" do
       invoke("rbs:setup")
-      expect(Pathname(".gem_rbs_collection")).to be_directory
+      expect(installed_collection).to be_directory
     end
 
     it "pins the collection" do
       invoke("rbs:setup")
-      expect(Pathname("rbs_collection.lock.yaml")).to be_file
+      expect(lockfile).to be_file
     end
 
     it "lists the bundle's default gems in the collection" do
       invoke("rbs:setup")
-      names = YAML.load_file("rbs_collection.yaml").fetch("gems").map { it.fetch("name") }
-      expect(names).to include("erb")
+      expect(gem_names(collection)).to include("erb")
     end
 
     it "pins the bundle's default gems" do
       invoke("rbs:setup")
-      names = YAML.load_file("rbs_collection.lock.yaml").fetch("gems").map { it.fetch("name") }
-      expect(names).to include("erb")
+      expect(gem_names(lockfile)).to include("erb")
     end
   end
 
@@ -113,20 +117,20 @@ RSpec.describe Gempilot::RBSTask do
     it "removes the installed collection" do
       invoke("rbs:setup")
       invoke("rbs:clobber")
-      expect(Pathname(".gem_rbs_collection")).not_to exist
+      expect(installed_collection).not_to exist
     end
   end
 
   describe "rbs:collection:init" do
     it "writes rbs_collection.yaml when it is missing" do
       invoke("rbs:collection:init")
-      expect(Pathname("rbs_collection.yaml")).to be_file
+      expect(collection).to be_file
     end
 
     it "leaves an existing rbs_collection.yaml alone" do
-      File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n")
+      collection.write("path: .gem_rbs_collection\n")
       invoke("rbs:collection:init")
-      expect(read("rbs_collection.yaml")).to eq("path: .gem_rbs_collection\n")
+      expect(read(collection)).to eq("path: .gem_rbs_collection\n")
     end
   end
 
@@ -135,8 +139,8 @@ RSpec.describe Gempilot::RBSTask do
 
     before do
       Gempilot::Shell.run("git", "init", "--quiet", ".")
-      File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n")
-      mkdir("nested_gem")
+      collection.write("path: .gem_rbs_collection\n")
+      Pathname("nested_gem").mkpath
       Dir.chdir("nested_gem") { write_gem }
     end
 
@@ -154,45 +158,47 @@ RSpec.describe Gempilot::RBSTask do
   describe "rbs:collection:install" do
     it "installs the collection" do
       invoke("rbs:collection:install")
-      expect(Pathname(".gem_rbs_collection")).to be_directory
+      expect(installed_collection).to be_directory
     end
   end
 
   describe "rbs:collection:update" do
     before do
       invoke("rbs:collection:init")
-      rm_f("rbs_collection.lock.yaml")
+      lockfile.delete if lockfile.exist?
     end
 
     it "writes the lockfile" do
       invoke("rbs:collection:update")
-      expect(Pathname("rbs_collection.lock.yaml")).to be_file
+      expect(lockfile).to be_file
     end
   end
 
   describe "rbs:default_gems" do
-    let(:collected_names) { YAML.load_file("rbs_collection.yaml").fetch("gems").map { it.fetch("name") } }
-
-    before { File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n") }
+    before { collection.write("path: .gem_rbs_collection\n") }
 
     it "adds a default gem the bundle uses" do
       invoke("rbs:default_gems")
-      expect(collected_names).to include("erb")
+      expect(gem_names(collection)).to include("erb")
+    end
+
+    it "adds only that one default gem" do
+      expect { invoke("rbs:default_gems") }.to change { gem_names(collection).size }.by(1)
     end
 
     it "leaves out a default gem the bundle does not use" do
       invoke("rbs:default_gems")
-      expect(collected_names).not_to include("ruby2_keywords")
+      expect(gem_names(collection)).not_to include("ruby2_keywords")
     end
 
     it "keeps the collection's other settings" do
       invoke("rbs:default_gems")
-      expect(YAML.load_file("rbs_collection.yaml")).to include("path" => ".gem_rbs_collection")
+      expect(YAML.load_file(collection)).to include("path" => ".gem_rbs_collection")
     end
 
     context "when the collection already lists gems" do
       before do
-        File.write("rbs_collection.yaml", <<~YAML)
+        collection.write(<<~YAML)
           path: .gem_rbs_collection
           gems:
             - name: erb
@@ -203,12 +209,12 @@ RSpec.describe Gempilot::RBSTask do
 
       it "keeps the existing entries" do
         invoke("rbs:default_gems")
-        expect(YAML.load_file("rbs_collection.yaml")["gems"]).to include({ "name" => "steep", "ignore" => true })
+        expect(YAML.load_file(collection)["gems"]).to include({ "name" => "steep", "ignore" => true })
       end
 
       it "does not list a gem twice" do
         invoke("rbs:default_gems")
-        expect(collected_names.count("erb")).to eq(1)
+        expect(gem_names(collection).count("erb")).to eq(1)
       end
     end
   end
