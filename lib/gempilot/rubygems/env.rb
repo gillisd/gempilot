@@ -1,26 +1,12 @@
 module Gempilot
   module Rubygems
-    # Finds the default gems (the gems that ship with Ruby) that a bundle's lockfile locks,
-    # the current bundle's unless you name another.
+    # Finds the default gems: the gems that ship with Ruby.
     #
-    #   Gempilot::Rubygems::Env.new(lockfile: "my_gem/Gemfile.lock").default_gems.map(&:name)
-    #   # => ["prism", "tsort"]
+    #   Gempilot::Rubygems::Env.new.all_default_gems.map(&:name).include?("json")
+    #   # => true
     class Env
-      def initialize(lockfile: Bundler.default_lockfile)
-        @lockfile = Pathname(lockfile)
-      end
-
       def default_gems_dir
         Pathname(Gem.default_specifications_dir)
-      end
-
-      def default_gems
-        index = all_default_gems.to_h { [it.name, it] }
-        Bundler::LockfileParser
-          .new(@lockfile.read)
-          .specs
-          .select { index.key? it.name }
-          .uniq(&:name)
       end
 
       def all_default_gems

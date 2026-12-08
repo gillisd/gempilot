@@ -23,7 +23,7 @@ A CLI tool for creating and managing Ruby gems, built on CommandKit.
 - `GemScaffold` (`lib/gempilot/cli/gem_scaffold.rb`) renders a new gem's files and runs no commands; `Commands::Create` subclasses it to run `bin/setup` and commit
 - GemContext module (`lib/gempilot/cli/gem_context.rb`) shared by new, destroy, release, console
 - `GemConstant` value object (`lib/gempilot/gem_constant.rb`) owns constant→namespace/path resolution for `new`/`destroy`; constants are rooted at the gem module by construction
-- `Gempilot::RBSTask` (`lib/gempilot/rbs_task.rb`, a `Rake::TaskLib`) wraps `rbs collection`: `rbs:setup`, `rbs:clobber`, `rbs:validate`, `rbs:default_gems` (adds the bundle's default gems to `rbs_collection.yaml` via `Gempilot::Rubygems::Env`), `rbs:collection:init/install/update` (requires `rbs` in the consuming gem's bundle)
+- `Gempilot::RBSTask` (`lib/gempilot/rbs_task.rb`, a `Rake::TaskLib`) wraps `rbs collection`: `rbs:setup`, `rbs:clobber`, `rbs:validate`, `rbs:default_gems` (adds the default gems the gem's own `lib/` and `exe/` code `require`s to `rbs_collection.yaml`, found by parsing it with Prism in `Gempilot::StdlibRequires`), `rbs:collection:init/install/update` (requires `rbs` in the consuming gem's bundle)
 - `SegmentedVersion` value object (`lib/gempilot/segmented_version.rb`) owns version parsing and bump arithmetic; every bump moves to the smallest version of the requested shape greater than the current version (RubyGems ordering)
 - CommandKit::Commands::AutoLoad maps filenames in `commands/` to command names
 

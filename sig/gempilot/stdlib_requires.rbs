@@ -1,0 +1,19 @@
+module Gempilot
+  class StdlibRequires
+    @root: Pathname
+
+    def initialize: (Pathname | String root) -> void
+
+    def names: () -> Array[String]
+
+    private
+
+    def sources: () -> Array[Pathname]
+
+    def required_paths: () -> Array[String]
+
+    def requires_in: (Prism::Node node) -> Array[String]
+
+    def literal_require: (Prism::Node node) -> String?
+  end
+end

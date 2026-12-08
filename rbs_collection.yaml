@@ -14,3 +14,9 @@ gems:
 - name: tsort
 - name: io-console
 - name: json
+- name: bundler
+- name: fileutils
+- name: open3
+- name: shellwords
+- name: strscan
+- name: yaml

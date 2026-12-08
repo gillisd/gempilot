@@ -24,6 +24,8 @@ RSpec.describe Gempilot::RBSTask do
   def write_gem
     Pathname("Gemfile").write(%(source "https://rubygems.org"\ngem "rbs"\n))
     Gempilot::Shell.run("bundle", "lock", "--local")
+    Pathname("lib").mkpath
+    Pathname("lib/my_gem.rb").write(%(require "json"\n))
   end
 
   def write_sig(source)
@@ -102,14 +104,14 @@ RSpec.describe Gempilot::RBSTask do
       expect(lockfile).to be_file
     end
 
-    it "lists the bundle's default gems in the collection" do
+    it "lists the stdlib the gem requires in the collection" do
       invoke("rbs:setup")
-      expect(gem_names(collection)).to include("tsort")
+      expect(gem_names(collection)).to include("json")
     end
 
-    it "pins the bundle's default gems" do
+    it "pins the stdlib the gem requires" do
       invoke("rbs:setup")
-      expect(gem_names(lockfile)).to include("tsort")
+      expect(gem_names(lockfile)).to include("json")
     end
   end
 
@@ -154,13 +156,10 @@ RSpec.describe Gempilot::RBSTask do
       expect(Pathname("nested_gem/.gem_rbs_collection")).to be_directory
     end
 
-    context "when the outer project locks another default gem" do
-      before do
-        Pathname("Gemfile").write(%(source "https://rubygems.org"\ngem "rbs"\ngem "erb"\n))
-        Gempilot::Shell.run("bundle", "lock", "--local")
-      end
+    context "when the outer project requires other stdlib" do
+      before { Pathname("lib/outer.rb").write(%(require "erb"\n)) }
 
-      it "lists only the gem's own default gems" do
+      it "lists only the stdlib the gem requires" do
         invoke("rbs:default_gems")
         expect(gem_names(Pathname("nested_gem/rbs_collection.yaml"))).not_to include("erb")
       end
@@ -189,21 +188,21 @@ RSpec.describe Gempilot::RBSTask do
   describe "rbs:default_gems" do
     before { collection.write("path: .gem_rbs_collection\n") }
 
-    it "adds a default gem the bundle uses" do
+    it "adds a default gem the gem requires" do
       invoke("rbs:default_gems")
-      expect(gem_names(collection)).to include("tsort")
+      expect(gem_names(collection)).to include("json")
     end
 
-    it "leaves out a default gem only the running bundle uses" do
+    it "leaves out a default gem the bundle locks but the gem does not require" do
       invoke("rbs:default_gems")
-      expect(gem_names(collection)).not_to include("erb")
+      expect(gem_names(collection)).not_to include("tsort")
     end
 
     it "adds only that one default gem" do
       expect { invoke("rbs:default_gems") }.to change { gem_names(collection).size }.by(1)
     end
 
-    it "leaves out a default gem the bundle does not use" do
+    it "leaves out a default gem the gem does not use" do
       invoke("rbs:default_gems")
       expect(gem_names(collection)).not_to include("ruby2_keywords")
     end
@@ -218,7 +217,7 @@ RSpec.describe Gempilot::RBSTask do
         collection.write(<<~YAML)
           path: .gem_rbs_collection
           gems:
-            - name: tsort
+            - name: json
             - name: steep
               ignore: true
         YAML
@@ -231,7 +230,7 @@ RSpec.describe Gempilot::RBSTask do
 
       it "does not list a gem twice" do
         invoke("rbs:default_gems")
-        expect(gem_names(collection).count("tsort")).to eq(1)
+        expect(gem_names(collection).count("json")).to eq(1)
       end
     end
   end

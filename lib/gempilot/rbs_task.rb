@@ -51,9 +51,9 @@ module Gempilot
 
     def define_default_gems_task
       yaml = collection_yaml
-      env = Rubygems::Env.new(lockfile: root / "Gemfile.lock")
-      desc "List the default gems the bundle uses in rbs_collection.yaml"
-      task(default_gems: ["rbs:collection:init"]) { add_collection_gems(yaml, env.default_gems.map(&:name)) }
+      stdlib = StdlibRequires.new(root)
+      desc "List the stdlib the gem's code requires in rbs_collection.yaml"
+      task(default_gems: ["rbs:collection:init"]) { add_collection_gems(yaml, stdlib.names) }
     end
 
     def add_collection_gems(yaml, names)
