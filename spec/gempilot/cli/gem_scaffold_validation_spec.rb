@@ -2,20 +2,23 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
-  include ScaffoldHelpers
-
   subject(:command) { described_class.new(stdout: stdout) }
 
   let(:stdout) { StringIO.new }
 
+  let(:valid_opts) do
+    ["--author", "Test", "--email", "t@t.com", "--summary", "test",
+     "--test", "minitest", "--no-exe", "--no-git"]
+  end
+
   describe "gem name validation" do
     context "when name contains spaces" do
       it "exits with an error" do
-        expect(scaffold("A foo")).to eq(1)
+        expect(command.main(["A foo"])).to eq(1)
       end
 
       it "prints a helpful message" do
-        scaffold("A foo")
+        command.main(["A foo"])
 
         expect(stdout.string).to include("Invalid gem name")
       end
@@ -23,19 +26,19 @@ RSpec.describe Gempilot::CLI::GemScaffold do
 
     context "when name starts with uppercase" do
       it "exits with an error" do
-        expect(scaffold("MyGem")).to eq(1)
+        expect(command.main(["MyGem"])).to eq(1)
       end
     end
 
     context "when name starts with a digit" do
       it "exits with an error" do
-        expect(scaffold("3gems")).to eq(1)
+        expect(command.main(["3gems"])).to eq(1)
       end
     end
 
     context "when name is valid lowercase with hyphens" do
       it "does not fail validation" do
-        scaffold("my-gem")
+        command.main(valid_opts + ["my-gem"])
 
         expect(stdout.string).not_to include("Invalid gem name")
       end
@@ -43,7 +46,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
 
     context "when name is valid lowercase with underscores" do
       it "does not fail validation" do
-        scaffold("my_gem")
+        command.main(valid_opts + ["my_gem"])
 
         expect(stdout.string).not_to include("Invalid gem name")
       end

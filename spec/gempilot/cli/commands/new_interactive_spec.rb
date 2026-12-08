@@ -3,19 +3,25 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::New do
   include FileUtils
-  include InteractiveHelpers
   include GemLayout
   include FileHelpers
 
   before do
-    write_gem("my_gem", "MyGem")
+    mkdir_p("lib/my_gem")
     mkdir_p("test")
+    write_gem("my_gem", "MyGem", configuration: inflect("cli" => "CLI"))
+  end
+
+  def generate(keystrokes)
+    out = StringIO.new
+    described_class.new(stdin: StringIO.new(keystrokes), stdout: out).main([])
+    out.string
   end
 
   describe "interactive mode" do
     context "when generating a class" do
       it "prepends the gem namespace to a bare name", :aggregate_failures do
-        output = answer_prompts("1\nServices::Auth\n")
+        output = generate("1\nServices::Auth\n")
 
         expect(output).to include("class:")
         expect(File).to exist("lib/my_gem/services/auth.rb")
@@ -23,13 +29,13 @@ RSpec.describe Gempilot::CLI::Commands::New do
       end
 
       it "does not double the namespace when the full constant is given" do
-        answer_prompts("1\nMyGem::Services::Auth\n")
+        generate("1\nMyGem::Services::Auth\n")
 
         expect(File).to exist("lib/my_gem/services/auth.rb")
       end
 
       it "drops the old hint and label", :aggregate_failures do
-        output = answer_prompts("1\nServices::Auth\n")
+        output = generate("1\nServices::Auth\n")
 
         expect(output).not_to include("Fully-qualified")
         expect(output).not_to include("Constant")
@@ -38,7 +44,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
 
     context "when generating a module" do
       it "writes the module under the gem namespace", :aggregate_failures do
-        answer_prompts("2\nMiddleware\n")
+        generate("2\nMiddleware\n")
 
         expect(File).to exist("lib/my_gem/middleware.rb")
         expect(read("lib/my_gem/middleware.rb")).to include("module Middleware")
@@ -49,7 +55,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
       before { mkdir_p("lib/my_gem/cli/commands") }
 
       it "uses the type label and does not namespace the command", :aggregate_failures do
-        output = answer_prompts("3\ndeploy\n")
+        output = generate("3\ndeploy\n")
 
         expect(output).to include("command:")
         expect(File).to exist("lib/my_gem/cli/commands/deploy.rb")
@@ -61,7 +67,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
       before { mkdir_p("spec") }
 
       it "still scaffolds a minitest test file" do
-        answer_prompts("1\nServices::Auth\n")
+        generate("1\nServices::Auth\n")
 
         expect(File).to exist("test/my_gem/services/auth_test.rb")
       end
@@ -71,24 +77,25 @@ RSpec.describe Gempilot::CLI::Commands::New do
       before do
         rm_f("my_gem.gemspec")
         rm_rf("lib/my_gem")
-        write_gem("my-gem", "My", "Gem")
+        write_gem("my-gem", "My", "Gem", configuration: inflect("cli" => "CLI"))
+        mkdir_p("lib/my/gem")
       end
 
       it "namespaces a bare name under the full module" do
-        answer_prompts("1\nWidget\n")
+        generate("1\nWidget\n")
 
         expect(File).to exist("lib/my/gem/widget.rb")
       end
 
       it "does not double the root segment for partially-qualified input", :aggregate_failures do
-        answer_prompts("1\nMy::Widget\n")
+        generate("1\nMy::Widget\n")
 
         expect(File).not_to exist("lib/my/gem/my/widget.rb")
         expect(File).to exist("lib/my/widget.rb")
       end
 
       it "writes the generated test file at the non-duplicated path", :aggregate_failures do
-        answer_prompts("1\nWidget\n")
+        generate("1\nWidget\n")
 
         expect(File).to exist("test/my/gem/widget_test.rb")
         expect(File).not_to exist("test/my/gem/gem/widget_test.rb")

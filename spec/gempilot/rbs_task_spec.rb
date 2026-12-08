@@ -3,25 +3,30 @@ require "spec_helper"
 # Runs the real rbs CLI inside a minimal gem whose only dependency is rbs.
 RSpec.describe Gempilot::RBSTask do
   include FileUtils
-  include RakeSandbox
   include FileHelpers
-  include GemLayout
 
-  subject(:rbs_task) { described_class.new(root: Dir.pwd) }
+  let(:rbs_task) { described_class.new(root: Dir.pwd) }
 
-  around { |example| Bundler.with_unbundled_env { example.run } }
+  around do |example|
+    old_app = Rake.application
+    begin
+      Rake.application = Rake::Application.new
+      Dir.mktmpdir("rbs_task_spec") do |tmpdir|
+        Dir.chdir(tmpdir) { Bundler.with_unbundled_env { example.run } }
+      end
+    ensure
+      Rake.application = old_app
+    end
+  end
 
-  def write_bundle
-    write_file("Gemfile", %(source "https://rubygems.org"\ngem "rbs"\n))
+  def write_gem
+    File.write("Gemfile", %(source "https://rubygems.org"\ngem "rbs"\n))
     Gempilot::Shell.run("bundle", "lock", "--local")
   end
 
-  def write_collection_config
-    write_file("rbs_collection.yaml", "path: .gem_rbs_collection\n")
-  end
-
   def write_sig(source)
-    write_file("sig/my_gem.rbs", source)
+    mkdir_p("sig")
+    File.write("sig/my_gem.rbs", source)
   end
 
   def invoke(name)
@@ -29,7 +34,7 @@ RSpec.describe Gempilot::RBSTask do
   end
 
   before do
-    write_bundle
+    write_gem
     rbs_task
   end
 
@@ -61,7 +66,7 @@ RSpec.describe Gempilot::RBSTask do
     end
 
     context "when setup is already described" do
-      subject(:rbs_task) do
+      let(:rbs_task) do
         Rake::Task.define_task(:setup).add_description("Prepare everything")
         described_class.new(root: Dir.pwd)
       end
@@ -119,20 +124,20 @@ RSpec.describe Gempilot::RBSTask do
     end
 
     it "leaves an existing rbs_collection.yaml alone" do
-      write_collection_config
+      File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n")
       invoke("rbs:collection:init")
       expect(read("rbs_collection.yaml")).to eq("path: .gem_rbs_collection\n")
     end
   end
 
   context "when the gem sits inside another project's git repository" do
-    subject(:rbs_task) { described_class.new(root: Pathname("nested_gem").expand_path) }
+    let(:rbs_task) { described_class.new(root: Pathname("nested_gem").expand_path) }
 
     before do
       Gempilot::Shell.run("git", "init", "--quiet", ".")
-      write_collection_config
+      File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n")
       mkdir("nested_gem")
-      Dir.chdir("nested_gem") { write_bundle }
+      Dir.chdir("nested_gem") { write_gem }
     end
 
     it "writes the gem's own rbs_collection.yaml" do
@@ -168,7 +173,7 @@ RSpec.describe Gempilot::RBSTask do
   describe "rbs:default_gems" do
     let(:collected_names) { YAML.load_file("rbs_collection.yaml").fetch("gems").map { it.fetch("name") } }
 
-    before { write_collection_config }
+    before { File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n") }
 
     it "adds a default gem the bundle uses" do
       invoke("rbs:default_gems")
@@ -187,7 +192,7 @@ RSpec.describe Gempilot::RBSTask do
 
     context "when the collection already lists gems" do
       before do
-        write_file("rbs_collection.yaml", <<~YAML)
+        File.write("rbs_collection.yaml", <<~YAML)
           path: .gem_rbs_collection
           gems:
             - name: erb

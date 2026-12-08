@@ -16,7 +16,7 @@ RSpec.describe "gempilot new class", :integration do
     end
 
     it "generates a test the gem's test task runs" do
-      expect(rake("test", chdir: "test_gem")).to be_success
+      expect(run("bundle", "exec", "rake", "test", chdir: "test_gem")).to be_success
     end
   end
 

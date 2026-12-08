@@ -10,16 +10,16 @@ module Gempilot
   ## it, while input already starting with the gem's root segment is left as
   ## is. Rooting is matched on the first segment only, so an extension gem
   ## whose module is +My::Gem+ accepts any +My::...+ constant.
-  GemConstant = Data.define(:input, :gem_module, :require_path, :basename) do
+  GemConstant = Data.define(:input, :gem_module, :require_path, :file_names) do
     using String::Inflectable
 
-    ## +basename+ names the constant's file when it isn't the underscored constant name, as for a command,
-    ## whose file name CommandKit decides.
+    ## +file_names+ name the files of the constant's own segments, as the gem's Zeitwerk loader reads them.
+    ## Without them each segment is underscored.
     ##
-    ##   Gempilot::GemConstant.new(input: "CLI::Commands::AB", gem_module: "MyGem", require_path: "my_gem",
-    ##                             basename: "a_b").lib_path
-    ##   # => "lib/my_gem/cli/commands/a_b.rb"
-    def initialize(input:, gem_module:, require_path:, basename: nil)
+    ##   Gempilot::GemConstant.new(input: "HTMLParser", gem_module: "MyGem", require_path: "my_gem",
+    ##                             file_names: ["html_parser"]).lib_path
+    ##   # => "lib/my_gem/html_parser.rb"
+    def initialize(input:, gem_module:, require_path:, file_names: nil)
       super
     end
 
@@ -52,66 +52,51 @@ module Gempilot
 
     ## The segments below the part the constant shares with the gem module.
     ##
-    ##   Gempilot::GemConstant.new(input: "Services::Auth", gem_module: "MyGem", require_path: "my_gem").own_parts
-    ##   # => ["Services", "Auth"]
+    ##   Gempilot::GemConstant.new(input: "MyGem::Auth", gem_module: "MyGem", require_path: "my_gem").own_parts
+    ##   # => ["Auth"]
     def own_parts
       parts.drop(shared_parts.size)
     end
 
-    ## Whether the constant is a constant path Ruby accepts and gempilot can name a file after.
+    ## The directory the constant's own segments start in, e.g. +lib/my_gem+.
     ##
-    ##   Gempilot::GemConstant.new(input: "foo_bar", gem_module: "MyGem", require_path: "my_gem").valid?
-    ##   # => false
-    def valid?
-      begin
-        ConstantPath.valid?(qualified) && !path_segments.empty?
-      rescue ArgumentError
-        false
-      end
-    end
-
-    ## The name of the constant's file, without its extension.
-    ##
-    ##   Gempilot::GemConstant.new(input: "HTMLParser", gem_module: "MyGem", require_path: "my_gem").file_name
-    ##   # => "html_parser"
-    def file_name
-      basename || name.underscore
+    ##   Gempilot::GemConstant.new(input: "Auth", gem_module: "MyGem", require_path: "my_gem").base_directory
+    ##   # => "lib/my_gem"
+    def base_directory
+      Pathname("lib").join(*gem_segments).to_s
     end
 
     private
 
+    # The leading segments the constant shares with the gem module. Their directories are the gem's own, so
+    # they come from the require path.
+    def shared_parts
+      parts.zip(gem_parts).take_while { |part, gem_part| part == gem_part }.map(&:first)
+    end
+
+    def gem_parts
+      gem_module.split("::")
+    end
+
+    def gem_segments
+      segments = Pathname(require_path).each_filename.to_a
+      shared_parts == gem_parts ? segments : segments.first(shared_parts.size)
+    end
+
     def root_segment
-      gem_parts.first
+      gem_module.split("::").first
     end
 
     def parts
       qualified.split("::")
     end
 
-    # The leading segments the constant shares with the gem module. Their directories are the gem's own, so they
-    # come from the require path; underscoring them again could name a different directory (RSpec is not r_spec).
-    def shared_parts
-      parts.zip(gem_parts).take_while { |part, gem_part| part == gem_part }.map(&:first)
-    end
-
     def path_segments
-      return gem_segments if own_parts.empty?
-
-      gem_segments + own_parts[...-1].map(&:underscore) + [file_name]
-    end
-
-    # The gem's own directories for the part of the gem module the constant shares.
-    def gem_segments
-      segments = Pathname(require_path).each_filename.to_a
-      shared_parts == gem_parts ? segments : segments.first(shared_parts.size)
+      gem_segments + (file_names || own_parts.map(&:underscore))
     end
 
     def path_for(root, suffix)
       "#{Pathname(root).join(*path_segments)}#{suffix}"
-    end
-
-    def gem_parts
-      gem_module.split("::")
     end
   end
 end

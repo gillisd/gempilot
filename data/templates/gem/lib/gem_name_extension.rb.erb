@@ -9,15 +9,7 @@ require "zeitwerk"
 <% end -%>
 <%= "  " * i %>module <%= part %>
 <% end -%>
-<% indent = "  " * @module_parts.size -%>
-<% if @inflect_entry_file -%>
-<%= indent %>LOADER = Zeitwerk::Loader.for_gem_extension(<%= @base_module %>).tap do |loader|
-<%= indent %>  loader.inflector.inflect("<%= @entry_file %>" => "<%= @module_parts.last %>")
-<%= indent %>  loader.setup
-<%= indent %>end
-<% else -%>
-<%= indent %>LOADER = Zeitwerk::Loader.for_gem_extension(<%= @base_module %>).tap(&:setup)
-<% end -%>
+<%= "  " * @module_parts.size %>LOADER = Zeitwerk::Loader.for_gem_extension(<%= @base_module %>).tap(&:setup)
 
 <%= "  " * @module_parts.size %>##
 <%= "  " * @module_parts.size %># Base error class for <%= @gem_name %>.

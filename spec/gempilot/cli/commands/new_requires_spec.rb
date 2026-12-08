@@ -2,18 +2,25 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::New do
+  include FileUtils
   include FileHelpers
   include GemLayout
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
+  def use_gem(name)
+    modules = { "my_gem" => %w[MyGem], "my-gem" => %w[My Gem] }.fetch(name)
+    write_gem(name, *modules, configuration: inflect("cli" => "CLI"))
+  end
+
   def use_rspec
-    write_file("spec/spec_helper.rb", "")
+    mkdir_p("spec")
+    File.write("spec/spec_helper.rb", "")
   end
 
   describe "generated helper requires" do
     context "with a minitest gem" do
-      before { write_gem("my_gem", "MyGem") }
+      before { use_gem("my_gem") }
 
       it "requires test_helper relatively from a class test" do
         command.main(["class", "MyGem::Authentication"])
@@ -44,7 +51,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
 
     context "with an rspec gem" do
       before do
-        write_gem("my_gem", "MyGem")
+        use_gem("my_gem")
         use_rspec
       end
 
@@ -63,7 +70,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
     end
 
     context "with a hyphenated minitest gem" do
-      before { write_gem("my-gem", "My", "Gem") }
+      before { use_gem("my-gem") }
 
       it "requires test_helper relatively from a class test" do
         command.main(["class", "My::Gem::Services::Auth"])
@@ -87,7 +94,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
 
     context "with a hyphenated rspec gem" do
       before do
-        write_gem("my-gem", "My", "Gem")
+        use_gem("my-gem")
         use_rspec
       end
 

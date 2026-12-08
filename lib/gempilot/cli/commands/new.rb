@@ -92,7 +92,6 @@ module Gempilot
           source = build_nested_source(constant.namespaces, "class", constant.name)
           create_file(constant.lib_path, source)
           add_test_file(constant)
-          print_inflection_notice(constant)
         end
 
         def add_module(constant)
@@ -100,39 +99,25 @@ module Gempilot
           ensure_directory(File.dirname(constant.lib_path))
           source = build_nested_source(constant.namespaces, "module", constant.name)
           create_file(constant.lib_path, source)
-          print_inflection_notice(constant)
-        end
-
-        def print_inflection_notice(constant)
-          lines = InflectionAdvice.new(constant, project).lines
-          return if lines.empty?
-
-          puts
-          lines.each { puts colors.yellow(it) }
         end
 
         def add_command(name)
           constant = command_constant(name)
 
           print_adding_banner("command", constant.name)
-          render_command(constant)
-          add_command_test_file(constant)
-          print_inflection_notice(constant)
-        end
-
-        def render_command(constant)
           ensure_directory(File.dirname(constant.lib_path))
 
-          @command_class = constant.name
-          @command_name = CommandKit::Inflector.dasherize(constant.file_name)
+          @command_name = constant.name
+          @command_file_name = File.basename(constant.lib_path, ".rb")
           erb "command.rb.erb", constant.lib_path
+          add_command_test_file(constant)
         end
 
-        def rspec_command_content(constant, test_path)
+        def rspec_command_content(command_name, test_path)
           <<~RUBY
             require_relative "#{relative_path_to(test_path, "spec/spec_helper")}"
 
-            RSpec.describe #{constant.qualified} do
+            RSpec.describe #{@gem_module}::CLI::Commands::#{command_name} do
               it "is defined" do
                 expect(described_class).not_to be_nil
               end
@@ -145,7 +130,7 @@ module Gempilot
             require_relative "#{relative_path_to(test_path, "test/test_helper")}"
             require "stringio"
 
-            module #{gem_module}
+            module #{@gem_module}
               class CLI
                 class #{command_name}Test < Minitest::Test
                   def test_placeholder
@@ -160,12 +145,13 @@ module Gempilot
         end
 
         def add_command_test_file(constant)
+          command_name = constant.name
           test_path = constant.test_path(@test_framework)
           ensure_directory(File.dirname(test_path))
           content = if @test_framework == :rspec
-                      rspec_command_content(constant, test_path)
+                      rspec_command_content(command_name, test_path)
                     else
-                      minitest_command_content(constant.name, test_path)
+                      minitest_command_content(command_name, test_path)
                     end
           create_file(test_path, content)
         end

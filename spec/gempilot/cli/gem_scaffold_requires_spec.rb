@@ -3,9 +3,14 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
   include FileHelpers
-  include ScaffoldHelpers
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
+
+  def scaffold(name, *options)
+    command.main(["--author", "Test Author", "--email", "test@example.com",
+                  "--summary", "A test gem", "--ruby-version", "3.4.8",
+                  "--test", "minitest", "--no-exe", "--no-git", *options, name])
+  end
 
   describe "entry point loading" do
     context "with a single-word gem" do

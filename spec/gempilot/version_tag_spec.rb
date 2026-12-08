@@ -3,8 +3,7 @@ require "spec_helper"
 DIRTY_STAGING_ERROR = /staging area must be clean/
 NOT_A_BUMP_ERROR = /does not appear to be a version bump/
 
-RSpec.describe Gempilot::VersionTag, :tmpdir do
-  include GemLayout
+RSpec.describe Gempilot::VersionTag do
   include GitHelpers
 
   let(:version_path) { Pathname("lib/my_gem/version.rb") }
@@ -13,11 +12,20 @@ RSpec.describe Gempilot::VersionTag, :tmpdir do
 
   subject(:version_tag) { described_class.new(version) }
 
+  around do |example|
+    Dir.mktmpdir("version_tag_spec") do |tmpdir|
+      Dir.chdir(tmpdir) do
+        example.run
+      end
+    end
+  end
+
   before do
     git("init", "--quiet", ".")
     git("config", "user.email", "test@test.com")
     git("config", "user.name", "Test")
-    write_version_file("my_gem", "MyGem", version: version_value)
+    FileUtils.mkdir_p("lib/my_gem")
+    File.write(version_path.to_s, "module MyGem\n  VERSION = \"#{version_value}\".freeze\nend\n")
   end
 
   describe "#create" do
@@ -39,7 +47,7 @@ RSpec.describe Gempilot::VersionTag, :tmpdir do
 
     context "when staging area has staged changes" do
       before do
-        write_file("other.txt", "data")
+        File.write("other.txt", "data")
         git("add", "other.txt")
       end
 
@@ -74,7 +82,7 @@ RSpec.describe Gempilot::VersionTag, :tmpdir do
     before do
       git("add", "lib/my_gem/version.rb")
       git("commit", "--quiet", "-m", "Initial commit")
-      write_version_file("my_gem", "MyGem", version: "2.0.0")
+      File.write(version_path.to_s, "module MyGem\n  VERSION = \"2.0.0\".freeze\nend\n")
       version_tag.create
     end
 
@@ -88,7 +96,7 @@ RSpec.describe Gempilot::VersionTag, :tmpdir do
     before do
       git("add", "lib/my_gem/version.rb")
       git("commit", "--quiet", "-m", "Initial commit")
-      write_version_file("my_gem", "MyGem", version: "2.0.0")
+      File.write(version_path.to_s, "module MyGem\n  VERSION = \"2.0.0\".freeze\nend\n")
       version_tag.create
     end
 
@@ -100,7 +108,7 @@ RSpec.describe Gempilot::VersionTag, :tmpdir do
 
   describe "#tag when last commit is not a version bump" do
     before do
-      write_file("README.md", "init")
+      File.write("README.md", "init")
       git("add", "README.md")
       git("commit", "--quiet", "-m", "Not a version bump")
     end

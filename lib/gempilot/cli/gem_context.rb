@@ -2,6 +2,30 @@ module Gempilot
   class CLI
     ## Shared context for commands that operate inside an existing gem.
     module GemContext
+      using String::Inflectable
+
+      # Names a file after each of a constant's own segments, the way the gem's Zeitwerk loader reads it: the
+      # file the loader's inflections map to the segment, else Zeitwerk's default. A name the loader would read
+      # as a different constant is reported instead.
+      FILE_NAMES = <<~RUBY.freeze
+        gem_directory, base_directory, *pairs = arguments
+        loader = loaders.find { |candidate| candidate.cpath_expected_at(gem_directory) }
+        raise "no loader manages \#{gem_directory}" unless loader
+
+        inflector = loader.inflector
+        defined_names = inflector.respond_to?(:overrides, true) ? inflector.send(:overrides).invert : {}
+        segments = pairs.each_slice(2).to_a
+        paths = segments.each_with_object([]) do |(segment, default_name), built|
+          name = defined_names.fetch(segment, default_name)
+          built << [segment, name, (built.last&.at(2) || Pathname(base_directory)).join(name)]
+        end
+        paths.each_with_index.map do |(segment, name, path), index|
+          read_as = inflector.camelize(name, index == paths.size - 1 ? "\#{path}.rb" : path.to_s)
+          read_as == segment ? name : { "segment" => segment, "file" => name, "read_as" => read_as }
+        end
+      RUBY
+      private_constant :FILE_NAMES
+
       private
 
       def detect_gem_context
@@ -17,21 +41,6 @@ module Gempilot
         @test_framework = detect_test_framework
       end
 
-      # The gem's module as its own Zeitwerk loader names it. Nothing else says how the module is written, so
-      # a gem that can't be loaded can't have classes, modules or commands generated in it.
-      def gem_module
-        @gem_module ||= begin
-          project.module_name
-        rescue Project::ProjectIntrospectionError => e
-          refuse(e.message)
-        end
-      end
-
-      def refuse(message)
-        puts colors.red(message)
-        exit 1
-      end
-
       # Detect rspec by its canonical config files rather than the mere
       # presence of a spec/ directory, which a minitest project may also have.
       def detect_test_framework
@@ -44,34 +53,58 @@ module Gempilot
         @project ||= Project.new(name: @gem_name)
       end
 
+      # The gem's module, as the gem's own Zeitwerk loader names it.
+      def gem_module
+        @gem_module ||= begin
+          project.module_name
+        rescue Project::ProjectIntrospectionError => e
+          refuse(e.message)
+        end
+      end
+
+      # A constant inside the gem, its files named by the gem's Zeitwerk loader.
       def gem_constant(input)
-        constant = GemConstant.new(input: input, gem_module: gem_module, require_path: @require_path)
-        refuse("#{input} is not a constant name gempilot can name a file after.") unless constant.valid?
+        constant = GemConstant.new(input:, gem_module:, require_path: @require_path)
         refuse("#{input} is the gem's own namespace; name something inside it.") if constant.own_parts.empty?
 
-        constant
+        constant.with(file_names: file_names_for(constant))
       end
 
-      # A command's constant and file, both named by CommandKit's inflector: its auto-loader camelizes the file
-      # name to find the class, and camelizing does not always undo underscoring (a_b becomes AB, and AB becomes ab).
+      # A command's constant under the gem's CLI::Commands, its files named by the gem's Zeitwerk loader.
       def command_constant(name)
-        basename = command_file_name(name)
-        constant = GemConstant.new(input: "#{gem_module}::CLI::Commands::#{CommandKit::Inflector.camelize(basename)}",
-                                   gem_module: gem_module, require_path: @require_path, basename: basename)
-        refuse("#{name} is not a command name.") unless constant.valid?
-
-        constant
+        gem_constant("#{gem_module}::CLI::Commands::#{name.split("::").last.camelize}")
       end
 
-      def command_file_name(name)
-        basename = begin
-          CommandKit::Inflector.underscore(CommandKit::Inflector.demodularize(name))
-        rescue ArgumentError
-          ""
-        end
-        refuse("#{name} is not a command name.") if basename.empty?
+      def file_names_for(constant)
+        ask_loader(constant).map do |name|
+          next name if name.is_a?(String)
 
-        basename
+          refuse("Zeitwerk reads #{name.fetch("file")} as #{name.fetch("read_as")}, not #{name.fetch("segment")}, " \
+                 "and no inflection in the gem's loader names a file for #{name.fetch("segment")}.")
+        end
+      end
+
+      def ask_loader(constant)
+        pairs = constant.own_parts.flat_map { |segment| [segment, default_file_name(segment)] }
+        directories = [project.lib_project.realpath, Pathname(constant.base_directory).expand_path].map(&:to_s)
+        begin
+          GemLoaders.new(project, quiet: true).ask(FILE_NAMES, *directories, *pairs)
+        rescue GemLoaders::Error => e
+          refuse("Could not ask #{@gem_name}'s Zeitwerk loader how to name #{constant.qualified}: #{e.message}")
+        end
+      end
+
+      def default_file_name(segment)
+        begin
+          segment.underscore
+        rescue ArgumentError
+          refuse("#{segment} is not a constant name.")
+        end
+      end
+
+      def refuse(message)
+        puts colors.red(message)
+        exit 1
       end
     end
   end

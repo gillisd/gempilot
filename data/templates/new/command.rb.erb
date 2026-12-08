@@ -1,13 +1,13 @@
 require_relative "../command"
 
-module <%= gem_module %>
+module <%= @gem_module %>
   class CLI
     module Commands
-      class <%= @command_class %> < Command
-        description "TODO: describe the <%= @command_name %> command"
+      class <%= @command_name %> < Command
+        description "TODO: describe the <%= @command_file_name %> command"
 
         def run
-          puts "TODO: implement <%= @command_name %>"
+          puts "TODO: implement <%= @command_file_name %>"
         end
       end
     end

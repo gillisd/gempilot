@@ -9,8 +9,9 @@ RSpec.describe Gempilot::CLI::Commands::New do
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
   before do
-    write_gem("my_gem", "MyGem")
+    mkdir_p("lib/my_gem")
     mkdir_p("test")
+    write_gem("my_gem", "MyGem", configuration: inflect("cli" => "CLI"))
   end
 
   describe "command generation with namespaced input" do

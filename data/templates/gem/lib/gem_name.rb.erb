@@ -6,14 +6,7 @@ require "zeitwerk"
 ##
 # Top-level namespace for the <%= @gem_name %> gem.
 module <%= @module_name %>
-<% if @inflect_entry_file -%>
-  LOADER = Zeitwerk::Loader.for_gem.tap do |loader|
-    loader.inflector.inflect("<%= @entry_file %>" => "<%= @module_parts.last %>")
-    loader.setup
-  end
-<% else -%>
   LOADER = Zeitwerk::Loader.for_gem.tap(&:setup)
-<% end -%>
 
   ##
   # Base error class for <%= @gem_name %>.

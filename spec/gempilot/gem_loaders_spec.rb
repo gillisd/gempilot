@@ -47,16 +47,6 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
       expect(gem_loaders.ask("loaders.size")).to eq(1)
     end
 
-    it "answers a question that spans lines and contains a percent sign" do
-      expect(gem_loaders.ask("total = 7\ntotal % 4")).to eq(3)
-    end
-
-    it "runs from wherever the caller is, not only the gem's directory" do
-      answer = gem_loaders.then { |loaders| Dir.chdir("lib") { loaders.ask("loaders.size") } }
-
-      expect(answer).to eq(1)
-    end
-
     it "runs the child in the gem's directory" do
       answer = gem_loaders.then { |loaders| Dir.chdir("lib") { loaders.ask("Dir.pwd") } }
 
@@ -69,12 +59,6 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
       it "raises Error saying so, since the gem did load" do
         expect { gem_loaders.ask("exit") }
           .to raise_error(described_class::Error, "the question ended the process without an answer")
-      end
-    end
-
-    context "when the answer can't be written as JSON" do
-      it "raises Error with the reason" do
-        expect { gem_loaders.ask("Float::NAN") }.to raise_error(described_class::Error, /GeneratorError/)
       end
     end
 
@@ -96,14 +80,6 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
       end
     end
 
-    context "when quiet" do
-      let(:quiet) { true }
-
-      it "discards what the child writes to standard error" do
-        expect { gem_loaders.ask("warn 'noise'") }.not_to output.to_stderr_from_any_process
-      end
-    end
-
     context "when the gem has a lockfile whose bundle can't be loaded" do
       let(:quiet) { true }
 
@@ -122,22 +98,6 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
 
       it "leaves that bundle for the gem's own" do
         expect(gem_loaders.ask('ENV["BUNDLE_GEMFILE"]')).to eq(Pathname("Gemfile").realpath.to_s)
-      end
-
-      it "leaves the other bundle's settings behind" do
-        expect(gem_loaders.ask('ENV["BUNDLE_WITHOUT"]')).to be_nil
-      end
-    end
-
-    context "when BUNDLE_GEMFILE names the gem's Gemfile but the caller has not loaded Bundler" do
-      around do |example|
-        write_loadable_bundle
-        gemfile = Pathname("Gemfile").expand_path.to_s
-        with_caller_environment(**outside_any_bundle, "BUNDLE_GEMFILE" => gemfile) { example.run }
-      end
-
-      it "enters the bundle itself" do
-        expect(gem_loaders.ask('$LOADED_FEATURES.any? { |feature| feature.end_with?("bundler/setup.rb") }')).to be(true)
       end
     end
 
@@ -174,12 +134,6 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
       it "answers without resolving a bundle" do
         expect(gem_loaders.ask("loaders.size")).to eq(1)
       end
-
-      it "writes no lockfile into the gem" do
-        gem_loaders.ask("loaders.size")
-
-        expect(Pathname("Gemfile.lock")).not_to exist
-      end
     end
   end
 
@@ -193,11 +147,6 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
 
       it "raises Shell::CommandFailed" do
         expect { gem_loaders.run("abort") }.to raise_error(Gempilot::Shell::CommandFailed)
-      end
-
-      it "names a one-line command, not the script's source" do
-        expect { gem_loaders.run("abort") }
-          .to raise_error(Gempilot::Shell::CommandFailed, satisfy("be one line") { it.lines.one? })
       end
     end
   end

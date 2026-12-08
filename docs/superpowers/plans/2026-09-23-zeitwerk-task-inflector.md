@@ -1,7 +1,5 @@
 # Zeitwerk Task Inflector Fix Implementation Plan
 
-> **Superseded (2026-12-08):** PR #31 fixed this issue differently. `Gempilot::GemLoaders` runs a question in a child Ruby against the gem's own Zeitwerk loaders; `ZeitwerkTask`, `Project` (module and version) and `gempilot new`'s inflection advice all go through it. There is no `ProjectLoader`, and `Project` keeps `module_name`, now answered by the loader's `cpath_expected_at`. Do not execute this plan.
-
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make `rake zeitwerk:validate` / `zeitwerk:all` (and the version tasks that share the same `Project` introspection) work for gems whose loader inflects the module name (`ECS`, not `Ecs`), by letting Zeitwerk itself say which loader manages the gem instead of guessing a constant name; and bring the `ZeitwerkTask` documentation (and, for consistency, every doc block under `lib/`) to rdoc's canonical form.

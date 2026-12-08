@@ -35,7 +35,6 @@ Scaffold a new gem.
 gempilot create my_gem
 gempilot create --test rspec --exe my_gem
 gempilot create --test minitest --no-git my_gem
-gempilot create --module HTMLUtils html_utils
 ```
 
 Options:
@@ -50,13 +49,8 @@ Options:
 | `--author NAME` | Author name | `git config user.name` |
 | `--email EMAIL` | Author email | `git config user.email` |
 | `--ruby-version VER` | Minimum Ruby version | current Ruby |
-| `--module NAME` | Module name, when it isn't the camelized gem name | camelized gem name |
 
-All options except `--module` are prompted interactively if omitted.
-
-With `--module`, the gem's Zeitwerk loader is written with the inflection it
-needs, so `html_utils.rb` defines `HTMLUtils`. Give one constant per segment
-of the gem name: `--module HTMLUtils::XML` for `html_utils-xml`.
+All options are prompted interactively if omitted.
 
 ### `gempilot new`
 
@@ -71,21 +65,6 @@ gempilot new command deploy
 Creates the source file under `lib/` and a corresponding test file. For
 commands, generates a CommandKit command class in `lib/<gem>/cli/commands/`.
 
-The gem's module comes from the gem's own Zeitwerk loader, so it is spelled the
-way the gem spells it (`HTMLUtils`, not `HtmlUtils`). `new` and `destroy` load
-the gem to ask, and stop with an error if it doesn't load or sets up no
-Zeitwerk loader.
-
-If the gem's Zeitwerk loader would read the new file as a different constant,
-`new` prints the rule to add:
-
-```
-$ gempilot new class XMLParser
-Zeitwerk expects lib/html_utils/xml_parser.rb to define HTMLUtils::XmlParser, not HTMLUtils::XMLParser.
-Add to your loader:
-  loader.inflector.inflect("xml_parser" => "XMLParser")
-```
-
 ### `gempilot destroy`
 
 Remove a class, module, or command. Cleans up empty parent directories.
@@ -98,11 +77,6 @@ gempilot destroy command deploy
 ### `gempilot bump`
 
 Bump the version in `lib/<gem>/version.rb`.
-
-The current version is read from the loaded gem: gempilot asks the gem's Zeitwerk
-loader for its module and reads that module's `VERSION`. `bump` and the
-`version:*` rake tasks therefore need the gem to load and to set up a Zeitwerk
-loader, as every gem made by `gempilot create` does.
 
 ```bash
 gempilot bump          # patch (default)

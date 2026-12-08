@@ -48,9 +48,6 @@ module Gempilot
       option :branch, value: { type: String },
                       desc: "Git branch name"
 
-      option :module, value: { type: String, usage: "NAME" },
-                      desc: "Module name, when it isn't the camelized gem name (e.g. HTMLUtils)"
-
       argument :gem_name, required: false,
                           desc: "Name of the gem"
 
@@ -102,21 +99,10 @@ module Gempilot
 
       def derive_naming
         @require_path = @gem_name.tr("-", "/")
-        @module_name = options[:module] || @require_path.camelize
+        @module_name = @require_path.camelize
         @module_parts = @module_name.split("::")
-        validate_module_name
-        @base_module = @module_parts[...-1].join("::")
+        @base_module = @module_parts.first
         @hyphenated = @gem_name.include?("-")
-        @entry_file = Pathname(@require_path).basename.to_s
-        @inflect_entry_file = Zeitwerk::Inflector.new.camelize(@entry_file, nil) != @module_parts.last
-      end
-
-      def validate_module_name
-        return if ConstantPath.valid?(@module_name) && @module_parts.size == Pathname(@require_path).each_filename.count
-
-        puts colors.red("Invalid module name '#{@module_name}' for gem '#{@gem_name}'.")
-        puts colors.red("Give one constant per segment of the gem name (e.g., #{@require_path.camelize}).")
-        exit 1
       end
 
       def collect_author_info

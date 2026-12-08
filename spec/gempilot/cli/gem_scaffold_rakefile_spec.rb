@@ -3,14 +3,21 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
   include FileHelpers
-  include ScaffoldHelpers
 
-  subject(:command) { described_class.new(stdout: StringIO.new) }
+  let(:command) { described_class.new(stdout: StringIO.new) }
+
+  def create(name)
+    command.main([
+                   "--author", "Test Author", "--email", "test@example.com",
+                   "--summary", "A test gem", "--ruby-version", "3.4.8",
+                   "--test", "minitest", "--no-exe", "--no-git", name
+                 ])
+  end
 
   describe "generated Rakefile zeitwerk wiring" do
     let(:rakefile) { read("test_gem/Rakefile") }
 
-    before { scaffold("test_gem") }
+    before { create("test_gem") }
 
     it "requires the gempilot zeitwerk task library" do
       expect(rakefile).to include('require "gempilot/zeitwerk_task"')

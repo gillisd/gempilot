@@ -3,9 +3,14 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
   include FileHelpers
-  include ScaffoldHelpers
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
+
+  let(:create_args) do
+    ["--author", "Test Author", "--email", "test@example.com",
+     "--summary", "A test gem", "--ruby-version", "3.4.8",
+     "--test", "minitest", "--no-exe", "--no-git", "test_gem"]
+  end
 
   describe "generated minitest test_helper" do
     let(:test_helper) { read("test_gem/test/test_helper.rb") }
@@ -18,7 +23,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       RUBY
     end
 
-    before { scaffold("test_gem") }
+    before { command.main(create_args) }
 
     it "activates reporters only when RM_INFO is absent" do
       expect(test_helper).to include(guarded_reporters)
