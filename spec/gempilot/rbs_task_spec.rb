@@ -218,14 +218,26 @@ RSpec.describe Gempilot::RBSTask do
           path: .gem_rbs_collection
           gems:
             - name: json
-            - name: steep
+            - name: erb
+            - name: tsort
               ignore: true
+            - name: steep
         YAML
       end
 
-      it "keeps the existing entries" do
+      it "keeps an entry for a gem that does not ship with Ruby" do
         invoke("rbs:default_gems")
-        expect(YAML.load_file(collection)["gems"]).to include({ "name" => "steep", "ignore" => true })
+        expect(gem_names(collection)).to include("steep")
+      end
+
+      it "removes a default gem the gem no longer requires" do
+        invoke("rbs:default_gems")
+        expect(gem_names(collection)).not_to include("erb")
+      end
+
+      it "keeps a default gem entry that carries its own settings" do
+        invoke("rbs:default_gems")
+        expect(YAML.load_file(collection)["gems"]).to include({ "name" => "tsort", "ignore" => true })
       end
 
       it "does not list a gem twice" do

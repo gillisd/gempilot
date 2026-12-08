@@ -52,16 +52,24 @@ module Gempilot
     def define_default_gems_task
       yaml = collection_yaml
       stdlib = StdlibRequires.new(root)
-      desc "List the stdlib the gem's code requires in rbs_collection.yaml"
-      task(default_gems: ["rbs:collection:init"]) { add_collection_gems(yaml, stdlib.names) }
+      desc "Sync rbs_collection.yaml with the stdlib the gem's code requires"
+      task(default_gems: ["rbs:collection:init"]) { sync_collection_gems(yaml, stdlib.names) }
     end
 
-    def add_collection_gems(yaml, names)
+    def sync_collection_gems(yaml, names)
       collection = YAML.load_file(yaml) || {}
-      listed = collection.fetch("gems", nil) || []
-      missing = names - listed.map { it["name"] }
-      collection["gems"] = listed + missing.map { { "name" => it } }
-      File.write(yaml, YAML.dump(collection))
+      kept = (collection.fetch("gems", nil) || []).reject { stale_stdlib?(it, names) }
+      missing = names - kept.map { it["name"] }
+      collection["gems"] = kept + missing.map { { "name" => it } }
+      yaml.write(YAML.dump(collection))
+    end
+
+    def stale_stdlib?(entry, names)
+      entry.keys == ["name"] && default_gem_names.include?(entry["name"]) && !names.include?(entry["name"])
+    end
+
+    def default_gem_names
+      @default_gem_names ||= Rubygems::Env.new.all_default_gems.map(&:name)
     end
 
     def define_clobber_task

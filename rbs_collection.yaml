@@ -8,12 +8,7 @@ sources:
 path: ".gem_rbs_collection"
 gems:
 - name: erb
-- name: pp
-- name: prettyprint
 - name: prism
-- name: tsort
-- name: io-console
-- name: json
 - name: bundler
 - name: fileutils
 - name: open3
