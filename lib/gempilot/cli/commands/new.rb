@@ -125,9 +125,9 @@ module Gempilot
           end
         end
 
-        def rspec_command_content(command_name)
+        def rspec_command_content(command_name, test_path)
           <<~RUBY
-            require "spec_helper"
+            require_relative "#{relative_require(test_path, "spec/spec_helper")}"
 
             RSpec.describe #{@gem_module}::CLI::Commands::#{command_name} do
               it "is defined" do
@@ -137,10 +137,10 @@ module Gempilot
           RUBY
         end
 
-        def minitest_command_content(command_name)
+        def minitest_command_content(command_name, test_path)
           <<~RUBY
-            require "test_helper"
-            require "#{@require_path}/cli"
+            require_relative "#{relative_require(test_path, "test/test_helper")}"
+            require_relative "#{relative_require(test_path, "lib/#{@require_path}/cli")}"
             require "stringio"
 
             module #{@gem_module}
@@ -161,16 +161,20 @@ module Gempilot
           test_path = command_test_path(file_name)
           ensure_directory(File.dirname(test_path))
           content = if @test_framework == :rspec
-                      rspec_command_content(command_name)
+                      rspec_command_content(command_name, test_path)
                     else
-                      minitest_command_content(command_name)
+                      minitest_command_content(command_name, test_path)
                     end
           create_file(test_path, content)
         end
 
-        def rspec_class_content(namespaces, class_name)
+        def relative_require(from_file, target)
+          Pathname(target).relative_path_from(Pathname(from_file).dirname).to_s
+        end
+
+        def rspec_class_content(namespaces, class_name, test_path)
           <<~RUBY
-            require "spec_helper"
+            require_relative "#{relative_require(test_path, "spec/spec_helper")}"
 
             RSpec.describe #{namespaces.join("::")}::#{class_name} do
               pending "add some examples"
@@ -178,9 +182,9 @@ module Gempilot
           RUBY
         end
 
-        def minitest_class_content(namespaces, class_name)
+        def minitest_class_content(namespaces, class_name, test_path)
           <<~RUBY
-            require "test_helper"
+            require_relative "#{relative_require(test_path, "test/test_helper")}"
 
             module #{namespaces.first}
               class #{(namespaces[1..] + [class_name]).join("::")}Test < Minitest::Test
@@ -196,9 +200,9 @@ module Gempilot
           test_path = constant.test_path(@test_framework)
           ensure_directory(File.dirname(test_path))
           content = if @test_framework == :rspec
-                      rspec_class_content(constant.namespaces, constant.name)
+                      rspec_class_content(constant.namespaces, constant.name, test_path)
                     else
-                      minitest_class_content(constant.namespaces, constant.name)
+                      minitest_class_content(constant.namespaces, constant.name, test_path)
                     end
           create_file(test_path, content)
         end

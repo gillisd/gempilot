@@ -1,5 +1,5 @@
 <% if @hyphenated -%>
-require "<%= @require_path %>"
+require_relative "<%= @require_path %>"
 <% else -%>
 require "zeitwerk"
 
