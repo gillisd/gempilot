@@ -135,14 +135,14 @@ module Gempilot
                         'require_relative "../../../spec_helper"'
       end
 
-      def test_new_command_in_hyphenated_gem_requires_relatively
+      def test_new_command_in_hyphenated_gem_requires_test_helper_relatively
         use_hyphenated_gem
         mkdir_p("lib/my/gem/cli/commands")
         run_new_command("command", "deploy")
         content = File.read("test/my/gem/cli/commands/deploy_test.rb")
 
         assert_includes content, 'require_relative "../../../../test_helper"'
-        assert_includes content, 'require_relative "../../../../../lib/my/gem/cli"'
+        refute_includes content, "lib/my/gem/cli"
       end
 
       # --- Module generation ---
@@ -197,7 +197,7 @@ module Gempilot
         content = File.read("test/my_gem/cli/commands/deploy_test.rb")
 
         assert_includes content, 'require_relative "../../../test_helper"'
-        assert_includes content, 'require_relative "../../../../lib/my_gem/cli"'
+        refute_includes content, "lib/my_gem/cli"
         assert_includes content, "Minitest::Test"
         assert_includes content, "Commands::Deploy"
       end

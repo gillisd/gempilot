@@ -140,7 +140,6 @@ module Gempilot
         def minitest_command_content(command_name, test_path)
           <<~RUBY
             require_relative "#{relative_path_to(test_path, "test/test_helper")}"
-            require_relative "#{relative_path_to(test_path, "lib/#{@require_path}/cli")}"
             require "stringio"
 
             module #{@gem_module}

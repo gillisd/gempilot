@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Entry-point loads use `require "<%= @require_path %>"`. This applies to `test/test_helper.rb.erb`, `spec/spec_helper.rb.erb`, `bin/console.erb`, `exe/gem_name.erb` and the hyphenated branch of `lib/gem_name.rb.erb`.
-- Every other require of a file inside the generated gem uses `require_relative`, with a path relative to the generated file.
+- Every other require of a file inside the generated gem uses `require_relative`, with a path relative to the generated file. Files Zeitwerk manages (everything under `lib/<require_path>/`) are never required from generated tests; Zeitwerk autoloads them.
 - Requires of other gems (`zeitwerk`, `minitest/autorun`, `bundler/setup`, `irb`, `stringio`, `gempilot/*_task`) stay `require`.
 - The `--require spec_helper` line in `data/templates/gem/rspec.erb` is an RSpec option. Leave it alone.
 - Repo style: double-quoted strings, no `# frozen_string_literal:` comments, method bodies of 10 lines at most (`bundle exec rubocop` must stay clean).
