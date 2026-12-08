@@ -3,17 +3,12 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::Destroy do
   include FileUtils
+  include InteractiveHelpers
   include GemLayout
 
   before do
     write_gem("my_gem", "MyGem")
     mkdir_p("test")
-  end
-
-  def destroy(keystrokes)
-    out = StringIO.new
-    described_class.new(stdin: StringIO.new(keystrokes), stdout: out).main([])
-    out.string
   end
 
   describe "interactive mode" do
@@ -23,20 +18,20 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
       end
 
       it "prepends the gem namespace to a bare name", :aggregate_failures do
-        output = destroy("1\nServices::Auth\n")
+        output = answer_prompts("1\nServices::Auth\n")
 
         expect(output).to include("class:")
         expect(File).not_to exist("lib/my_gem/services/auth.rb")
       end
 
       it "does not double the namespace when the full constant is given" do
-        destroy("1\nMyGem::Services::Auth\n")
+        answer_prompts("1\nMyGem::Services::Auth\n")
 
         expect(File).not_to exist("lib/my_gem/services/auth.rb")
       end
 
       it "drops the old hint and label", :aggregate_failures do
-        output = destroy("1\nServices::Auth\n")
+        output = answer_prompts("1\nServices::Auth\n")
 
         expect(output).not_to include("Fully-qualified")
         expect(output).not_to include("Constant")
@@ -47,7 +42,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
       before { write_file("lib/my_gem/middleware.rb", "# module") }
 
       it "removes the module under the gem namespace" do
-        destroy("2\nMiddleware\n")
+        answer_prompts("2\nMiddleware\n")
 
         expect(File).not_to exist("lib/my_gem/middleware.rb")
       end
@@ -59,7 +54,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
       end
 
       it "uses the type label and does not namespace the command", :aggregate_failures do
-        output = destroy("3\ndeploy\n")
+        output = answer_prompts("3\ndeploy\n")
 
         expect(output).to include("command:")
         expect(File).not_to exist("lib/my_gem/cli/commands/deploy.rb")
@@ -75,7 +70,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
       end
 
       it "does not double the root segment when resolving partially-qualified input" do
-        destroy("1\nMy::Widget\n")
+        answer_prompts("1\nMy::Widget\n")
 
         expect(File).not_to exist("lib/my/widget.rb")
       end
@@ -83,7 +78,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
       it "removes the generated test file at the non-duplicated path" do
         write_file("test/my/gem/gadget_test.rb", "# test")
 
-        destroy("1\nGadget\n")
+        answer_prompts("1\nGadget\n")
 
         expect(File).not_to exist("test/my/gem/gadget_test.rb")
       end

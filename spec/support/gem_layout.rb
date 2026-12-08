@@ -46,8 +46,16 @@ module GemLayout
   def write_gem(name, *modules, version: "0.0.1", configuration: "", entry: zeitwerk_entry(*modules, configuration:))
     require_path = name.tr("-", "/")
     write_file("#{name}.gemspec", "Gem::Specification.new { |s| s.name = #{name.dump} }\n")
-    write_file("lib/#{require_path}/version.rb", nest(modules, "VERSION = #{version.dump}.freeze"))
+    write_version_file(require_path, *modules, version:)
     write_entry_file(require_path, entry)
+  end
+
+  ## Writes +lib/<require_path>/version.rb+ defining VERSION inside +modules+.
+  ##
+  ##   write_version_file("my/gem", "My", "Gem", version: "2.0.0")
+  ##   # lib/my/gem/version.rb defining My::Gem::VERSION = "2.0.0"
+  def write_version_file(require_path, *modules, version: "0.0.1")
+    write_file("lib/#{require_path}/version.rb", nest(modules, "VERSION = #{version.dump}.freeze"))
   end
 
   ## Writes the gem's entry file, +lib/<require_path>.rb+.
