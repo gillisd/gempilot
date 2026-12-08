@@ -13,9 +13,9 @@ module Gempilot
 
       # Prints the constant on a marked line, so anything the gem itself prints while loading is ignored.
       EXPECTED_CONSTANT_SCRIPT = <<~RUBY.freeze
-        path = File.realpath(arguments.fetch(0))
+        path = Pathname(arguments.fetch(0)).realpath
         expected = loaders.flat_map { |loader| loader.all_expected_cpaths.to_a }
-                          .find { |file, _constant| File.realpath(file) == path }&.last
+                          .find { |file, _constant| Pathname(file).realpath == path }&.last
         puts "", "#{MARKER}\#{expected}"
       RUBY
       EXPECTED_CONSTANT_LINE = /^#{MARKER}(.*)$/
@@ -56,7 +56,7 @@ module Gempilot
         lines = ["Your loader maps that directory to a different namespace; define #{wanted} in that file instead."]
         return lines if expected_parts.last == @constant.name
 
-        file = File.basename(@constant.lib_path, ".rb")
+        file = Pathname(@constant.lib_path).basename(".rb").to_s
         lines + inflection_lines({ file => @constant.name }, "And add to your loader:")
       end
 

@@ -7,11 +7,11 @@ module Gempilot
   ##   # => "/home/ada/html_utils/lib\n"
   class GemLoaders
     PREAMBLE = <<~'RUBY'.freeze
+      require "pathname"
       lib, require_path, *arguments = ARGV.shift(ARGV.size)
+      lib = Pathname(lib)
       require require_path
-      under_lib = lambda do |dir|
-        File.exist?(dir) && File.realpath(dir).then { |real| real == lib || real.start_with?("#{lib}/") }
-      end
+      under_lib = ->(dir) { Pathname(dir).then { |root| root.exist? && root.realpath.ascend.include?(lib) } }
       loaders = []
       registered = defined?(Zeitwerk::Registry) ? Zeitwerk::Registry.loaders : []
       registered.each { |loader| loaders << loader if loader.dirs.any?(&under_lib) }
@@ -53,8 +53,8 @@ module Gempilot
 
     # A bundled child starts from PATH's ruby, so it honours the gem's own Ruby version like `bundle exec` does.
     def command(script, arguments)
-      [@bundled ? "ruby" : RbConfig.ruby, "-I", lib, "-e", setup + PREAMBLE + script,
-       lib, @project.require_path, *arguments]
+      [@bundled ? "ruby" : RbConfig.ruby, "-I", lib.to_s, "-e", setup + PREAMBLE + script,
+       lib.to_s, @project.require_path, *arguments]
     end
 
     def setup
@@ -65,6 +65,6 @@ module Gempilot
       @bundled ? { "BUNDLE_GEMFILE" => @project.root.join("Gemfile").realpath.to_s } : {}
     end
 
-    def lib = @project.lib.realpath.to_s
+    def lib = @project.lib.realpath
   end
 end

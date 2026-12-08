@@ -34,6 +34,8 @@ A CLI tool for creating and managing Ruby gems, built on CommandKit.
 - Every `rescue` and `ensure` sits inside an explicit `begin ... end`; never attach one directly to a `def` or `do` body (`Style/RedundantBegin` is disabled for this). Capture state to restore before `begin`, so `ensure` only guards what it undoes
 - A spec, class, or module that calls `FileUtils` more than once mixes it in (`include FileUtils`) and calls its methods bare. Don't define methods that share a name with FileUtils' own helpers in such a class: FileUtils calls them on `self` (e.g. `rm` calls `remove_file`), so an override changes FileUtils' behavior. Where a wrapper deliberately overrides one (e.g. `Generator#touch`), it reaches the original with `super`
 
+- Paths in `lib/` are `Pathname`s (`Project#root`, `Project#lib`, `Gempilot::ROOT`): join, compare and test them with `Pathname` methods (`join`, `realpath`, `ascend`, `basename`, `exist?`), not `File.*` calls or string prefix checks. Convert to a string only at a boundary such as a command argument
+
 - RDoc is public documentation for users, not notes about the implementation: one or two plain sentences, then a real code example with its output
 
 ### Testing

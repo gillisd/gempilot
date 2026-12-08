@@ -12,7 +12,7 @@ module Gempilot
     # Loads version.rb the way Ruby would, so it may require other files or open its module in compact form,
     # and reports the first named module in the file that defines VERSION there.
     VERSION_SCRIPT = <<~'RUBY'.freeze
-      path = File.expand_path(ARGV.shift)
+      path = ARGV.shift
       opened = []
       trace = TracePoint.new(:class) { |tp| opened << tp.self if tp.path == path }
       begin
@@ -158,7 +158,7 @@ module Gempilot
     # What a child Ruby found by loading version.rb. Loading it there keeps whatever the file does (requiring
     # other files, defining constants, even calling exit) out of this process, and makes every read a fresh one.
     def version_report(path)
-      output = Shell.capture(RbConfig.ruby, "-e", VERSION_SCRIPT, path.to_s).output
+      output = Shell.capture(RbConfig.ruby, "-e", VERSION_SCRIPT, path.expand_path.to_s).output
       output.scan(VERSION_REPORT_LINE).to_h { |key, value| [key.to_sym, value] }
     end
 
