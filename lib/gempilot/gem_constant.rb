@@ -40,7 +40,26 @@ module Gempilot
       framework == :rspec ? path_for("spec", "_spec.rb") : path_for("test", "_test.rb")
     end
 
+    ## File names Zeitwerk's default inflector reads as a different constant,
+    ## mapped to the constant they hold. The gem module's own segments are left out.
+    ##
+    ##   Gempilot::GemConstant.new(input: "API::HTMLParser", gem_module: "MyGem", require_path: "my_gem").inflections
+    ##   # => {"api" => "API", "html_parser" => "HTMLParser"}
+    def inflections
+      inflector = Zeitwerk::Inflector.new
+      own_parts.to_h { [it.underscore, it] }
+               .reject { |file, name| inflector.camelize(file, nil) == name }
+    end
+
     private
+
+    def rooted_in_gem_module?
+      parts.first(gem_parts.size) == gem_parts
+    end
+
+    def own_parts
+      rooted_in_gem_module? ? parts.drop(gem_parts.size) : parts
+    end
 
     def root_segment
       gem_parts.first
@@ -51,9 +70,9 @@ module Gempilot
     end
 
     def path_segments
-      return parts.map(&:underscore) unless parts.first(gem_parts.size) == gem_parts
+      return parts.map(&:underscore) unless rooted_in_gem_module?
 
-      require_path.split("/") + parts.drop(gem_parts.size).map(&:underscore)
+      require_path.split("/") + own_parts.map(&:underscore)
     end
 
     def gem_parts

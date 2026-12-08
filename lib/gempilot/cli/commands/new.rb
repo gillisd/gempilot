@@ -93,6 +93,7 @@ module Gempilot
           source = build_nested_source(constant.namespaces, "class", constant.name)
           create_file(constant.lib_path, source)
           add_test_file(constant)
+          print_inflection_notice(constant)
         end
 
         def add_module(constant)
@@ -100,6 +101,17 @@ module Gempilot
           ensure_directory(File.dirname(constant.lib_path))
           source = build_nested_source(constant.namespaces, "module", constant.name)
           create_file(constant.lib_path, source)
+          print_inflection_notice(constant)
+        end
+
+        def print_inflection_notice(constant)
+          inflections = constant.inflections
+          return if inflections.empty?
+
+          puts
+          puts colors.yellow("Zeitwerk reads these file names differently.")
+          puts colors.yellow("Unless your loader already inflects them, add:")
+          inflections.each { |file, name| puts %(  loader.inflector.inflect("#{file}" => "#{name}")) }
         end
 
         def add_command(name)

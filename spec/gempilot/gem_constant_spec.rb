@@ -75,4 +75,19 @@ RSpec.describe Gempilot::GemConstant do
       end
     end
   end
+
+  describe "#inflections" do
+    it "is empty when Zeitwerk's default inflector already produces every name" do
+      expect(constant("Services::TokenValidator").inflections).to eq({})
+    end
+
+    it "maps each file name Zeitwerk would read differently to its constant" do
+      expect(constant("API::HTMLParser").inflections).to eq("api" => "API", "html_parser" => "HTMLParser")
+    end
+
+    it "leaves out the gem module, which the gem's loader already handles" do
+      c = constant("HTMLUtils::Parser", gem_module: "HTMLUtils", require_path: "html_utils")
+      expect(c.inflections).to eq({})
+    end
+  end
 end

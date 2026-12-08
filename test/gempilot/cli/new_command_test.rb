@@ -234,6 +234,31 @@ module Gempilot
         assert_includes File.read("lib/html_utils/cli/commands/deploy.rb"), "module HTMLUtils\n"
       end
 
+      def test_new_class_names_the_inflection_an_acronym_constant_needs
+        output = run_new_command("class", "MyGem::HTMLParser")
+
+        assert_includes output, 'loader.inflector.inflect("html_parser" => "HTMLParser")'
+      end
+
+      def test_new_module_names_the_inflection_an_acronym_namespace_needs
+        output = run_new_command("module", "MyGem::API::Client")
+
+        assert_includes output, 'loader.inflector.inflect("api" => "API")'
+      end
+
+      def test_new_class_mentions_no_inflection_for_a_conventional_constant
+        output = run_new_command("class", "MyGem::Services::TokenValidator")
+
+        refute_includes output, "inflector"
+      end
+
+      def test_new_class_mentions_no_inflection_for_the_gem_module_itself
+        write_acronym_gem
+        output = run_new_command("class", "HTMLUtils::Parser")
+
+        refute_includes output, "inflector"
+      end
+
       private
 
       def write_acronym_gem
@@ -247,6 +272,7 @@ module Gempilot
         stdout = StringIO.new
         command = Commands::New.new(stdout: stdout)
         command.main([type, path])
+        stdout.string
       end
     end
   end
