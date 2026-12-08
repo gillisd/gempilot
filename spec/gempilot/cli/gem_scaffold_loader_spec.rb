@@ -2,6 +2,8 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
+  include FileHelpers
+
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
   def create(name)
@@ -17,12 +19,12 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { create("test_gem") }
 
       it "configures the loader with a tap setup" do
-        main_rb = File.read("test_gem/lib/test_gem.rb")
+        main_rb = read("test_gem/lib/test_gem.rb")
         expect(main_rb).to include("LOADER = Zeitwerk::Loader.for_gem.tap(&:setup)")
       end
 
       it "does not call setup on the LOADER constant" do
-        main_rb = File.read("test_gem/lib/test_gem.rb")
+        main_rb = read("test_gem/lib/test_gem.rb")
         expect(main_rb).not_to include("LOADER.setup")
       end
     end
@@ -31,7 +33,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
       before { create("gempilot-encryption") }
 
       it "configures the extension loader with a tap setup" do
-        entry = File.read("gempilot-encryption/lib/gempilot/encryption.rb")
+        entry = read("gempilot-encryption/lib/gempilot/encryption.rb")
         expect(entry).to include("for_gem_extension(Gempilot).tap(&:setup)")
       end
     end

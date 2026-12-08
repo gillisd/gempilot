@@ -2,6 +2,8 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Gempilot::CLI::GemScaffold do
+  include FileHelpers
+
   let(:command) { described_class.new(stdout: StringIO.new) }
 
   def create(name)
@@ -13,7 +15,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
   end
 
   describe "generated Rakefile zeitwerk wiring" do
-    let(:rakefile) { File.read("test_gem/Rakefile") }
+    let(:rakefile) { read("test_gem/Rakefile") }
 
     before { create("test_gem") }
 

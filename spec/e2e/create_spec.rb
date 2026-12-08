@@ -47,6 +47,30 @@ RSpec.describe "gempilot create", :integration do
     end
   end
 
+  context "with --test rspec" do
+    before { create("rspec_gem", "--test", "rspec") }
+
+    it "passes its own default rake task" do
+      expect(run("bundle", "exec", "rake", chdir: "rspec_gem")).to be_success
+    end
+  end
+
+  context "with a hyphenated gem name and --test rspec" do
+    before { create("gempilot-rspecenc", "--test", "rspec") }
+
+    it "passes its own default rake task" do
+      expect(run("bundle", "exec", "rake", chdir: "gempilot-rspecenc")).to be_success
+    end
+  end
+
+  context "with --exe" do
+    before { create("exe_gem", "--exe") }
+
+    it "runs its executable" do
+      expect(run("bundle", "exec", "exe/exe_gem", chdir: "exe_gem")).to be_success
+    end
+  end
+
   context "with --branch" do
     before { create("test_gem", "--branch", "develop") }
 

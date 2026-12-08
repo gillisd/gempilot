@@ -45,8 +45,9 @@ module Gempilot
       end
 
       def render_rspec_templates
+        mkdir "#{@gem_name}/spec/#{File.dirname(@require_path)}" if @hyphenated
         erb "spec/spec_helper.rb.erb",   "#{@gem_name}/spec/spec_helper.rb"
-        erb "spec/gem_name_spec.rb.erb", "#{@gem_name}/spec/#{@gem_name.tr("-", "_")}_spec.rb"
+        erb "spec/gem_name_spec.rb.erb", "#{@gem_name}/spec/#{@require_path}_spec.rb"
         erb "spec/zeitwerk_spec.rb.erb", "#{@gem_name}/spec/zeitwerk_spec.rb"
         erb "rspec.erb",                 "#{@gem_name}/.rspec"
       end

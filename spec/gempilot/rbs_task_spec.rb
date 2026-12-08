@@ -3,6 +3,7 @@ require "spec_helper"
 # Runs the real rbs CLI inside a minimal gem whose only dependency is rbs.
 RSpec.describe Gempilot::RBSTask do
   include FileUtils
+  include FileHelpers
 
   let(:rbs_task) { described_class.new(root: Dir.pwd) }
 
@@ -125,7 +126,7 @@ RSpec.describe Gempilot::RBSTask do
     it "leaves an existing rbs_collection.yaml alone" do
       File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n")
       invoke("rbs:collection:init")
-      expect(File.read("rbs_collection.yaml")).to eq("path: .gem_rbs_collection\n")
+      expect(read("rbs_collection.yaml")).to eq("path: .gem_rbs_collection\n")
     end
   end
 

@@ -3,6 +3,7 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::New do
   include FileUtils
+  include FileHelpers
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
@@ -24,7 +25,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
 
       it "generates the correct class name" do
         command.main(["command", "MyGem::Command::Filter"])
-        content = File.read("lib/my_gem/cli/commands/filter.rb")
+        content = read("lib/my_gem/cli/commands/filter.rb")
 
         expect(content).to include("class Filter < Command")
       end

@@ -22,6 +22,7 @@
 - Verification: `bundle exec ruby -Itest -Ilib test/gempilot/cli/new_command_test.rb` (fast), `bundle exec ruby -Itest -Ilib test/gempilot/cli/create_command_test.rb` (includes integration tests that run `bundle exec rake` inside generated gems, ~2 minutes), `bundle exec rspec`, `bundle exec rubocop <files>`, and `bundle exec rake default` for the full gate.
 - Baseline (verified 2026-09-23): minitest `109 runs, 4 failures` — the 4 are the Gemfile-template ordering regression fixed by Task 1 of `docs/superpowers/plans/2026-09-23-land-betterleaks-jruby.md`; apply that one-line change first, after which the baseline is `109 runs, 0 failures`, RSpec `192 examples, 0 failures`, RuboCop no offenses. Final state after this plan: minitest `128 runs, 0 failures`, RSpec `192 examples`, RuboCop no offenses.
 - Commit messages: plain imperative sentences, no conventional-commit prefixes.
+- Generated requires of gem-local helpers use `require_relative` via `New#relative_path_to`; generated tests never require Zeitwerk-managed lib files (the helper loads the entry point and Zeitwerk autoloads the rest); generated files load the gem's own entry point and CLI with `require_relative` too (`exe` → `../lib/<require_path>/cli`, `cli.rb.erb` → `../<basename of require_path>`).
 
 ---
 
@@ -89,7 +90,7 @@ if File.exist?(gemfile)
   require "bundler/setup"
 end
 
-require "<%= @require_path %>/cli"
+require_relative "../lib/<%= @require_path %>/cli"
 
 <%= @gem_module %>::CLI.start
 ```
@@ -188,7 +189,7 @@ In `test/gempilot/cli/new_command_test.rb`, immediately before the `# --- Error 
         content = File.read("exe/my_gem")
 
         assert_predicate Pathname("exe/my_gem"), :executable?
-        assert_includes content, 'require "my_gem/cli"'
+        assert_includes content, 'require_relative "../lib/my_gem/cli"'
         assert_includes content, "MyGem::CLI.start"
       end
 
@@ -276,7 +277,7 @@ In `test/gempilot/cli/new_command_test.rb`, immediately before the `# --- Error 
         FileUtils.mkdir_p("lib/my/gem")
         run_new_command("command", "deploy")
 
-        assert_includes File.read("exe/my-gem"), 'require "my/gem/cli"'
+        assert_includes File.read("exe/my-gem"), 'require_relative "../lib/my/gem/cli"'
         assert_includes File.read("exe/my-gem"), "My::Gem::CLI.start"
         assert_includes File.read("lib/my/gem/cli.rb"), "module My::Gem"
       end
@@ -325,7 +326,7 @@ Create `data/templates/cli/cli.rb.erb`:
 require "command_kit/commands"
 require "command_kit/commands/auto_load"
 require "command_kit/options/version"
-require "<%= @require_path %>"
+require_relative "../<%= File.basename(@require_path) %>"
 
 module <%= @gem_module %>
   ##
@@ -541,9 +542,9 @@ Replace the `add_command` method with these three methods:
 Replace `rspec_command_content` and `minitest_command_content` with versions that assert something the generated gem's RuboCop accepts (the old `assert command` trips `Minitest/UselessAssertion`), and add `command_line_name`:
 
 ```ruby
-        def rspec_command_content(command_name)
+        def rspec_command_content(command_name, test_path)
           <<~RUBY
-            require "spec_helper"
+            require_relative "#{relative_path_to(test_path, "spec/spec_helper")}"
 
             RSpec.describe #{@gem_module}::CLI::Commands::#{command_name} do
               it "is registered under its command name" do
@@ -553,10 +554,9 @@ Replace `rspec_command_content` and `minitest_command_content` with versions tha
           RUBY
         end
 
-        def minitest_command_content(command_name)
+        def minitest_command_content(command_name, test_path)
           <<~RUBY
-            require "test_helper"
-            require "#{@require_path}/cli"
+            require_relative "#{relative_path_to(test_path, "test/test_helper")}"
 
             module #{@gem_module}
               class CLI
