@@ -34,8 +34,8 @@ A CLI tool for creating and managing Ruby gems, built on CommandKit.
 - RDoc is public documentation for users, not notes about the implementation: one or two plain sentences, then a real code example with its output
 
 ### Testing
-- Minitest with minitest-reporters
-- Run tests: `bundle exec rake test`
+- Write every new test in RSpec under `spec/`; never add tests to the legacy Minitest suite in `test/`. Edit a Minitest test only when a change makes its assertion wrong, and move new coverage for that behavior to RSpec
+- Run tests: `bundle exec rspec` (RSpec) and `bundle exec rake test` (legacy Minitest)
 - Never shell out directly (`system`, backticks, `Open3`, `exec`) in code or tests; use `Gempilot::Shell`. A test that must not run a command for real (one that publishes, like `gh release` or `rake release`) swaps in `Shell::StubGateway` with `Shell.with_gateway`, the way WebMock fakes HTTP; never stub `sh`/`system` on objects
 - End-to-end specs live in `spec/e2e/`. They build gempilot from this checkout, install it into an isolated gem directory (`spec/support/installed_gempilot.rb`), and run the installed `gempilot` executable to build a full gem project and run it. They use no mocks, stubs, or wrapped methods, and never patch generated files mid-run; if a real run can't work, fix the code rather than faking around it
 

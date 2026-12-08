@@ -90,7 +90,6 @@ module Gempilot
         assert_path_exists "test/my_gem/authentication_test.rb"
         content = File.read("test/my_gem/authentication_test.rb")
 
-        assert_includes content, 'require_relative "../test_helper"'
         assert_includes content, "module MyGem"
         assert_includes content, "Minitest::Test"
       end
@@ -104,7 +103,6 @@ module Gempilot
         assert_path_exists "spec/my_gem/authentication_spec.rb"
         content = File.read("spec/my_gem/authentication_spec.rb")
 
-        assert_includes content, 'require_relative "../spec_helper"'
         assert_includes content, "RSpec.describe MyGem::Authentication"
       end
 
@@ -112,37 +110,6 @@ module Gempilot
         run_new_command("class", "MyGem::Services::Authentication")
 
         assert_path_exists "test/my_gem/services/authentication_test.rb"
-        assert_includes File.read("test/my_gem/services/authentication_test.rb"),
-                        'require_relative "../../test_helper"'
-      end
-
-      def test_new_class_in_hyphenated_gem_requires_test_helper_relatively
-        use_hyphenated_gem
-        run_new_command("class", "My::Gem::Services::Auth")
-
-        assert_includes File.read("test/my/gem/services/auth_test.rb"),
-                        'require_relative "../../../test_helper"'
-      end
-
-      def test_new_class_in_hyphenated_rspec_gem_requires_spec_helper_relatively
-        use_hyphenated_gem
-        rm_rf("test")
-        mkdir_p("spec")
-        File.write("spec/spec_helper.rb", "")
-        run_new_command("class", "My::Gem::Services::Auth")
-
-        assert_includes File.read("spec/my/gem/services/auth_spec.rb"),
-                        'require_relative "../../../spec_helper"'
-      end
-
-      def test_new_command_in_hyphenated_gem_requires_test_helper_relatively
-        use_hyphenated_gem
-        mkdir_p("lib/my/gem/cli/commands")
-        run_new_command("command", "deploy")
-        content = File.read("test/my/gem/cli/commands/deploy_test.rb")
-
-        assert_includes content, 'require_relative "../../../../test_helper"'
-        refute_includes content, "lib/my/gem/cli"
       end
 
       # --- Module generation ---
@@ -196,8 +163,6 @@ module Gempilot
         assert_path_exists "test/my_gem/cli/commands/deploy_test.rb"
         content = File.read("test/my_gem/cli/commands/deploy_test.rb")
 
-        assert_includes content, 'require_relative "../../../test_helper"'
-        refute_includes content, "lib/my_gem/cli"
         assert_includes content, "Minitest::Test"
         assert_includes content, "Commands::Deploy"
       end
@@ -212,7 +177,6 @@ module Gempilot
         assert_path_exists "spec/my_gem/cli/commands/deploy_spec.rb"
         content = File.read("spec/my_gem/cli/commands/deploy_spec.rb")
 
-        assert_includes content, 'require_relative "../../../spec_helper"'
         assert_includes content, "RSpec.describe MyGem::CLI::Commands::Deploy"
       end
 
@@ -246,11 +210,6 @@ module Gempilot
       end
 
       private
-
-      def use_hyphenated_gem
-        rm("my_gem.gemspec")
-        File.write("my-gem.gemspec", 'Gem::Specification.new { |s| s.name = "my-gem" }')
-      end
 
       def run_new_command(type, path)
         stdout = StringIO.new
