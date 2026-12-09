@@ -5,8 +5,9 @@ module Gempilot
 
     @root: Pathname
     @stdlib: RBSStdlib::_Membership
+    @exclude: Array[String]
 
-    def initialize: (Pathname | String root, stdlib: RBSStdlib::_Membership) -> void
+    def initialize: (Pathname | String root, stdlib: RBSStdlib::_Membership, ?exclude: Array[String]) -> void
 
     def names: () -> Array[String]
 
@@ -17,6 +18,8 @@ module Gempilot
     def hyphenated_prefixes: (String path) -> Array[String]
 
     def sources: () -> Array[Pathname]
+
+    def excluded?: (Pathname file) -> bool
 
     def ruby_script?: (Pathname file) -> bool
 

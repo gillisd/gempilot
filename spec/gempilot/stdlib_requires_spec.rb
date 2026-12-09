@@ -116,11 +116,18 @@ RSpec.describe Gempilot::StdlibRequires do
       expect(names_for(%(require "json"\n))).to eq(["json"])
     end
 
-    it "raises for a file Ruby cannot parse, naming the file" do
-      write_source("lib/my_gem/broken.rb", %(MSG = "it's broken\nrequire "json"\n))
-      message = a_string_starting_with("lib/my_gem/broken.rb:")
-                .and(a_string_ending_with(": unexpected local variable or method, expecting end-of-input"))
-      expect { stdlib_requires.names }.to raise_error(Gempilot::StdlibRequires::ParseError, message)
+    context "when a file in lib/ cannot be parsed" do
+      let(:broken) { %(MSG = "it's broken\nrequire "json"\n) }
+      let(:line) { broken.lines.index { it.start_with?("require") } + 1 }
+
+      before { write_source("lib/my_gem/broken.rb", broken) }
+
+      it "raises naming the file, the line and the problem" do
+        expect { stdlib_requires.names }.to raise_error(
+          Gempilot::StdlibRequires::ParseError,
+          "lib/my_gem/broken.rb:#{line}: unexpected local variable or method, expecting end-of-input",
+        )
+      end
     end
 
     it "lists each library once" do
@@ -147,6 +154,46 @@ RSpec.describe Gempilot::StdlibRequires do
       write_source("exe/my_gem", %(#!/usr/bin/env ruby\nrequire "optparse"\n))
       (root / "exe/support").mkpath
       expect(stdlib_requires.names).to eq(["optparse"])
+    end
+
+    it "lists a library a .rake file in lib/ requires" do
+      write_source("lib/my_gem/tasks/release.rake", %(require "socket"\n))
+      expect(names_for(%(require "json"\n))).to eq(%w[json socket])
+    end
+
+    it "lists a library an executable with a direct ruby shebang requires" do
+      write_source("exe/my_gem", %(#!/usr/bin/ruby -w\nrequire "optparse"\n))
+      expect(stdlib_requires.names).to eq(["optparse"])
+    end
+
+    it "lists a library an executable with a versioned ruby shebang requires" do
+      write_source("exe/my_gem", %(#!/usr/bin/env ruby3.4\nrequire "optparse"\n))
+      expect(stdlib_requires.names).to eq(["optparse"])
+    end
+
+    it "lists a library an executable with a jruby shebang requires" do
+      write_source("exe/my_gem", %(#!/usr/bin/env jruby\nrequire "optparse"\n))
+      expect(stdlib_requires.names).to eq(["optparse"])
+    end
+
+    it "skips a file in lib/ that is not Ruby" do
+      write_source("lib/my_gem/template.erb", %(<%= name %>\n))
+      expect(names_for(%(require "json"\n))).to eq(["json"])
+    end
+
+    it "skips a file the exclude globs match" do
+      requires = described_class.new(root, stdlib: Gempilot::RBSStdlib.new, exclude: ["lib/my_gem/templates/**/*.rb"])
+      write_source("lib/my_gem/templates/migration.rb", %(<%= name %>\nrequire "socket"\n))
+      write_source("lib/my_gem.rb", %(require "json"\n))
+      expect(requires.names).to eq(["json"])
+    end
+
+    it "names net/https as net-http, which only RubyGems knows" do
+      expect(names_for(%(require "net/https"\n))).to eq(["net-http"])
+    end
+
+    it "names optionparser as optparse, which only RubyGems knows" do
+      expect(names_for(%(require "optionparser"\n))).to eq(["optparse"])
     end
 
     it "leaves out code outside lib/ and exe/" do

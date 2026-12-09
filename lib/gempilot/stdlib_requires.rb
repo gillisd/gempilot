@@ -15,9 +15,10 @@ module Gempilot
     ## Raised for a source file that Ruby cannot parse.
     class ParseError < StandardError; end
 
-    def initialize(root, stdlib:)
+    def initialize(root, stdlib:, exclude: [])
       @root = Pathname(root)
       @stdlib = stdlib
+      @exclude = exclude
     end
 
     def names
@@ -40,11 +41,17 @@ module Gempilot
     end
 
     def sources
-      @root.glob("lib/**/*.rb").select(&:file?) + @root.glob("exe/*").select { ruby_script?(it) }
+      files = @root.glob("lib/**/*.{rb,rake}").select(&:file?) + @root.glob("exe/*").select { ruby_script?(it) }
+      files.reject { excluded?(it) }
+    end
+
+    def excluded?(file)
+      path = file.relative_path_from(@root).to_s
+      @exclude.any? { File.fnmatch?(it, path, File::FNM_PATHNAME | File::FNM_EXTGLOB) }
     end
 
     def ruby_script?(file)
-      file.file? && file.open("rb") { it.gets.to_s.match?(/\A#!.*\bruby\b/) }
+      file.file? && file.open("rb") { it.gets.to_s.match?(/\A#!.*ruby/) }
     end
 
     def required_paths
