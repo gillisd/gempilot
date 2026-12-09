@@ -8,8 +8,9 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #                    .instance.has?(name, nil) in the bundle that runs rake
 #                    (e.g. "socket", "io-console", "net-http", "pathname"),
 #                    minus what rbs retired: LockfileGenerator::ALUMNI_STDLIBS keys (logger, net-smtp,
-#                    bigdecimal, csv, cgi, base64, ...), "bigdecimal-math" and "set" (now core). rbs warns about those
-#                    entries and asks for them to be deleted; their gems resolve through Gemfile.lock.
+#                    bigdecimal, csv, cgi, base64, ...), "bigdecimal-math" and "set" (now core). rbs logs about
+#                    those entries (warn or info) and asks for them to be deleted, or for the gem to be added
+#                    to the program's dependencies; bundled gems resolve through Gemfile.lock.
 #                    This is the ONLY membership test, for adding AND removing.
 #                    RubyGems' default gem list is no longer consulted for membership.
 #   library name   — what a require path maps to: the first of these that is a stdlib library
@@ -33,6 +34,8 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   "net/smtp"      → net-smtp        no    (retired by rbs: bundled gem)
 #   "logger"        → logger          no    (retired by rbs: bundled gem)
 #   "bigdecimal/math" → bigdecimal / bigdecimal-math  no (both retired by rbs)
+#   "net/https"     → net-http        yes   (only RubyGems names it: no prefix or first segment is stdlib)
+#   "optionparser"  → optparse        yes   (only RubyGems names it)
 #   "socket"        → socket          yes   (not a default gem)
 #   "pathname"      → pathname        yes   (not a default gem)
 #   "tsort"         → tsort           yes
@@ -49,16 +52,25 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #
 # Output (stdout, plain text, one line per change, added first):
 #   "Added json to rbs_collection.yaml"
-#   "Removed erb from rbs_collection.yaml: no file in lib/ or exe/ requires it"
+#   "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it"
+#   "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"
 # No change → no output.
 #
 # Invalid file → Gempilot::RBSCollection::Invalid, message "<path>: <problem>, got <value.inspect>":
 #   top level not a map  → "the file must be a map of settings"
 #   gems: not a list     → '"gems" must be a list of entries like "- name: json"'
 #   gems entry not a map → 'each "gems" entry must be a map like "name: json"'
+#   empty, null or false → "the file is empty: delete it so rbs collection init writes a fresh one"
+#   several documents    → "the file must hold one YAML document"   (value: the count)
+#   a repeated key       → "each setting must appear once"          (value: the repeated keys)
+#   The last two would otherwise lose content on rewrite: rbs reads only the first document
+#   and the last of repeated keys.
 #
 # A source Prism cannot parse → Gempilot::StdlibRequires::ParseError,
 #   message "<path relative to root>:<line>: <prism message>". Its requires are never dropped silently.
+# Excluding files: RBSTask.new(stdlib_exclude: [globs]) → StdlibRequires.new(root, stdlib:, exclude: globs).
+#   Globs are relative to root, matched with File.fnmatch?(glob, path, FNM_PATHNAME | FNM_EXTGLOB).
+#   An excluded file is never parsed, so it cannot raise ParseError (e.g. an ERB template saved as .rb).
 # If rbs is not in the bundle, the LoadError from require "rbs" propagates (rbs:collection:init
 # would fail the same way). No custom message.
 
@@ -75,8 +87,9 @@ unit_specs:
       - true for "logger", "bigdecimal-math", "set"; false for "json"
 
   Gempilot::StdlibRequires:
-    # new(root, stdlib:) — stdlib answers include?(name): an RBSStdlib, or an Array in specs.
-    # Scans root/lib/**/*.rb (files only) and root/exe/* files whose first line is a ruby shebang.
+    # new(root, stdlib:, exclude: []) — stdlib answers include?(name): an RBSStdlib, or an Array in specs.
+    # Scans root/lib/**/*.{rb,rake} (files only) and root/exe/* files whose first line matches
+    # /\A#!.*ruby/ (env ruby, /usr/bin/ruby -w, ruby3.4, jruby), minus files exclude matches.
     # Counts only `require "<literal>"` with no receiver, at ANY depth.
     "#names":
       # each case writes lib/my_gem.rb with the given source; expected value is exact
@@ -86,6 +99,8 @@ unit_specs:
       - 'require "net/http"'                  → ["net-http"]
       - 'require "digest/sha2"'               → ["digest"]
       - 'require "socket"'                    → ["socket"]
+      - 'require "net/https"'                 → ["net-http"]
+      - 'require "optionparser"'              → ["optparse"]
       - 'require "yaml"'                      → ["yaml"]
       - 'require "random/formatter"'          → ["random-formatter"]
       - 'require "cgi/escape"'                → ["cgi-escape"]
@@ -105,8 +120,13 @@ unit_specs:
       - socket required only from lib/my_gem/parser.rb → includes "socket"
       - new(root, stdlib: ["json"]) with json and socket required → ["json"]  # uses what it is given
       - lib/my_gem/types.rb is a directory → skipped, no crash
-      - lib/my_gem/broken.rb with a syntax error → raises ParseError starting "lib/my_gem/broken.rb:"
+      - lib/my_gem/broken.rb with a syntax error on line 2
+          → raises ParseError "lib/my_gem/broken.rb:2: unexpected local variable or method, expecting end-of-input"
+      - lib/my_gem/tasks/release.rake requiring socket → includes "socket"
+      - lib/my_gem/template.erb (not Ruby) → skipped, no crash
+      - exclude: ["lib/my_gem/templates/**/*.rb"] with an ERB template there → skipped, no crash
       - exe/my_gem with "#!/usr/bin/env ruby\nrequire \"optparse\"" → ["optparse"]
+      - the same with "#!/usr/bin/ruby -w", "#!/usr/bin/env ruby3.4", "#!/usr/bin/env jruby" → ["optparse"]
       - exe/my_gem that is a shell script (not valid Ruby) → []  # skipped, not parsed
       - exe/my_gem that is a binary (starts "\x7FELF") → []      # skipped, not parsed
       - exe/support/ directory beside exe/my_gem → ["optparse"]
@@ -144,9 +164,14 @@ integration_specs:
     collection lists json and logger, lib requires json and logger:
       - gem_names == ["json"]
       - prints "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"
+    collection lists {name: logger, ignore: true} (unit-tested in spec/gempilot/rbs_collection_spec.rb):
+      - keeps the entry; file bytes unchanged   # its own settings protect it
     collection lists cgi-escape, lib requires cgi/escape:
       - gem_names == ["cgi-escape"]
-    invalid file:
+    invalid file (also unit-tested in spec/gempilot/rbs_collection_spec.rb):
+      - "--- null\n" / "--- false\n" → raises the empty-file message, got nil / got false
+      - "gems: []\n---\nfoo: 1\n" → raises "<path>: the file must hold one YAML document, got 2"
+      - "gems:\n- name: steep\ngems:\n- name: erb\n" → raises '<path>: each setting must appear once, got ["gems"]'
       - "gems: json"     → raises RBSCollection::Invalid naming the file and "json"
       - "gems:\n  - json" → raises RBSCollection::Invalid naming the file and "json"
       - "- name: json"   → raises RBSCollection::Invalid naming the file
@@ -154,12 +179,12 @@ integration_specs:
 
     with an existing list:
       # gems: [{name: json}, {name: erb}, {name: io-console},
-      #        {name: tsort, ignore: true}, {name: steep}, {name: json-schema-x, ignore: true}]
-      # lib requires json and io/console
+      #        {name: tsort, ignore: true}, {name: steep}]
+      # lib requires json, io/console and socket
       - keeps "json" exactly once
       - keeps "io-console"                       # regression: was deleted every run
       - removes "erb"                            # plain, stdlib library, not required
-      - prints "Added socket ..." then "Removed erb from rbs_collection.yaml: no file in lib/ or exe/ requires it"
+      - prints "Added socket ..." then "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it"
       - keeps {name: tsort, ignore: true} unchanged   # entry has its own settings
       - keeps "steep"                            # not a stdlib library
       - preserves the order of kept entries; added names go after them
@@ -169,7 +194,10 @@ integration_specs:
     rbs_collection.yaml whose "gems:" is null:
       - writes gems: [{name: json}]
     rbs_collection.yaml that is empty:
-      - writes gems: [{name: json}]
+      - raises RBSCollection::Invalid "<path>: the file is empty: delete it so rbs collection init
+        writes a fresh one, got nil"
+    stdlib_exclude: ["lib/my_gem/templates/**/*.rb"], with an ERB template there requiring socket:
+      - does not raise; gem_names == ["json"]
     nested project:
       # outer dir has lib/outer.rb requiring erb; task root is outer/my_gem whose lib requires json
       - nested gem_names includes "json"
@@ -185,15 +213,15 @@ integration_specs:
 docs:
   - CLAUDE.md Architecture and Generated Gem Features mention rbs:stdlib, not rbs:default_gems,
     and describe membership as "the stdlib rbs ships signatures for"
-  - RBSTask class RDoc says rake setup keeps rbs_collection.yaml listing exactly the stdlib the gem
-    requires, that an entry with any key besides name is kept, and shows a real rake setup run
+  - RBSTask class RDoc says rake setup adds the stdlib the gem requires and removes plain stdlib
+    entries nothing requires, that entries for other gems or with a key besides name stay, shows
+    stdlib_exclude:, and shows a real rake setup run
   - rake desc for rbs:setup: "Sync rbs_collection.yaml with the stdlib the gem requires, then install the collection"
   - StdlibRequires RDoc example is real: a lib/my_gem.rb requiring "io/console" and "json"
     and its actual output ["io-console", "json"]
   - rake desc for rbs:stdlib: "Sync rbs_collection.yaml with the stdlib the gem's code requires"
 
 cleanup:
-  - env_spec: delete the "loaded gems" describe (it only guarded removed #default_gems)
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
   - sig/ updated for RBSStdlib (with the _Membership interface), RBSCollection and StdlibRequires
 
@@ -202,4 +230,8 @@ cleanup:
 #   - stdlib needed only by spec/, test/ or sig/: such an entry is removed unless it has a
 #     key besides name (the documented way to keep it)
 #   - keeping YAML comments when the file does change
+#   - an exe/ script without a shebang (not recognized as Ruby; use a ruby shebang)
+#   - prefix over-match: require "net/http/persistent" adds net-http
+#   - atomic writes (an interrupted write can leave an empty file, which then raises the empty-file error)
+#   - naming the file in Psych alias/class errors
 ```

@@ -1,7 +1,7 @@
 module Gempilot
   ## The standard libraries the bundle's +rbs+ ships signatures for, as
-  ## +rbs collection+ sees them. A library rbs retired into a bundled gem is not
-  ## among them: its signatures come with the gem through +Gemfile.lock+.
+  ## +rbs collection+ sees them. A library rbs retired, into a bundled gem or into
+  ## core, is not among them.
   ##
   ##   stdlib = Gempilot::RBSStdlib.new
   ##   stdlib.include?("net-http") # => true

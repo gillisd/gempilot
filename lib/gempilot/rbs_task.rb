@@ -4,12 +4,13 @@ require_relative "../gempilot"
 
 module Gempilot
   ## Defines rake tasks that install and validate a gem's RBS collection. +rake setup+
-  ## also keeps +rbs_collection.yaml+ listing exactly the standard libraries the gem's
-  ## +lib/+ and +exe/+ code requires; to keep any other entry, give it a key besides +name+.
+  ## adds the stdlib the gem's +lib/+ and +exe/+ code requires to +rbs_collection.yaml+
+  ## and removes plain stdlib entries nothing requires; entries for other gems, or with a
+  ## key besides +name+, stay.
   ##
   ##   # Rakefile
   ##   require "gempilot/rbs_task"
-  ##   Gempilot::RBSTask.new
+  ##   Gempilot::RBSTask.new(stdlib_exclude: ["lib/generators/**/templates/**/*.rb"])
   ##
   ##   # lib/my_gem.rb
   ##   require "json"

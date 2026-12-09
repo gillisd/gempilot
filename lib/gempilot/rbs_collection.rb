@@ -1,12 +1,17 @@
 require "yaml"
 
 module Gempilot
-  ## A gem's +rbs_collection.yaml+. #sync_stdlib makes its +gems:+ list name exactly
-  ## the standard libraries given, and returns what it added and removed.
+  ## A gem's +rbs_collection.yaml+. #sync_stdlib adds the given standard libraries that
+  ## are missing and removes plain +name:+ entries for stdlib not given or retired by rbs;
+  ## other entries stay. It returns what it added and removed.
+  ##
+  ##   # rbs_collection.yaml
+  ##   gems:
+  ##     - name: erb
   ##
   ##   collection = Gempilot::RBSCollection.new("rbs_collection.yaml")
   ##   collection.sync_stdlib(%w[json], stdlib: Gempilot::RBSStdlib.new)
-  ##   # => [["json"], []]
+  ##   # => [["json"], ["erb"]]
   class RBSCollection
     ## Raised when the file is not shaped the way rbs reads it.
     class Invalid < StandardError; end

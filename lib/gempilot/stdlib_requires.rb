@@ -1,8 +1,8 @@
 require "prism"
 
 module Gempilot
-  ## Lists the standard libraries that a gem's own Ruby code in +lib/+ and +exe/+
-  ## loads with a literal +require+, named the way +rbs_collection.yaml+ names them.
+  ## Lists the standard libraries that a gem's own Ruby code in +lib/+ (+.rb+ and +.rake+)
+  ## and +exe/+ loads with a literal +require+, named the way +rbs_collection.yaml+ names them.
   ##
   ##   # my_gem/lib/my_gem.rb
   ##   require "io/console"
@@ -12,7 +12,7 @@ module Gempilot
   ##   Gempilot::StdlibRequires.new("my_gem", stdlib: Gempilot::RBSStdlib.new).names
   ##   # => ["io-console", "json"]
   class StdlibRequires
-    ## Raised for a source file that Ruby cannot parse.
+    ## Raised for a source file Prism cannot parse.
     class ParseError < StandardError; end
 
     def initialize(root, stdlib:, exclude: [])
@@ -27,8 +27,9 @@ module Gempilot
 
     private
 
-    # RubyGems names the gem that holds the file. Libraries that are not gems
-    # (cgi/escape is cgi-escape, socket is socket) go by rbs's hyphenated name.
+    # RubyGems names the gem that holds the file. Libraries that are not gems go by rbs's
+    # name: the hyphenated path (cgi/escape is cgi-escape) or the first segment (socket,
+    # digest/sha2 is digest).
     def library_name(path)
       candidates = [Gem.find_default_spec(path)&.name, Gem::Specification.find_by_path(path)&.name,
                     *hyphenated_prefixes(path), path.split("/").first]
