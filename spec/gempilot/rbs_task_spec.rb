@@ -212,10 +212,6 @@ RSpec.describe Gempilot::RBSTask do
       expect(gem_names(collection)).not_to include("tsort")
     end
 
-    it "adds only that one library" do
-      expect { invoke("rbs:stdlib") }.to change { gem_names(collection).size }.by(1)
-    end
-
     it "leaves out a default gem the gem does not use" do
       invoke("rbs:stdlib")
       expect(gem_names(collection)).not_to include("ruby2_keywords")
@@ -224,10 +220,6 @@ RSpec.describe Gempilot::RBSTask do
     it "keeps the collection's other settings" do
       invoke("rbs:stdlib")
       expect(YAML.load_file(collection)).to include("path" => ".gem_rbs_collection")
-    end
-
-    it "says what it added" do
-      expect { invoke("rbs:stdlib") }.to output("Added json to rbs_collection.yaml\n").to_stdout
     end
 
     context "when rbs_collection.yaml is missing" do
@@ -239,6 +231,37 @@ RSpec.describe Gempilot::RBSTask do
       end
 
       it "lists only the stdlib the gem requires" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["json"])
+      end
+
+      it "adds only that one library" do
+        invoke("rbs:collection:init")
+        expect { invoke("rbs:stdlib") }.to change { gem_names(collection).size }.by(1)
+      end
+
+      it "says what it added" do
+        invoke("rbs:collection:init")
+        expect { invoke("rbs:stdlib") }.to output("Added json to rbs_collection.yaml\n").to_stdout
+      end
+
+      it "keeps every setting init wrote" do
+        invoke("rbs:collection:init")
+        expect { invoke("rbs:stdlib") }.not_to(change { YAML.load_file(collection).except("gems") })
+      end
+    end
+
+    context "when the gem excludes a template that is not Ruby" do
+      subject(:rbs_task) do
+        described_class.new(root: Pathname.pwd, stdlib_exclude: ["lib/my_gem/templates/**/*.rb"])
+      end
+
+      before do
+        Pathname("lib/my_gem/templates").mkpath
+        Pathname("lib/my_gem/templates/migration.rb").write(%(<%= name %>\nrequire "socket"\n))
+      end
+
+      it "lists only what the gem's Ruby requires" do
         invoke("rbs:stdlib")
         expect(gem_names(collection)).to eq(["json"])
       end
@@ -419,7 +442,7 @@ RSpec.describe Gempilot::RBSTask do
       it "says what it removed and why" do
         expect { invoke("rbs:stdlib") }.to output(
           "Added socket to rbs_collection.yaml\n" \
-          "Removed erb from rbs_collection.yaml: no file in lib/ or exe/ requires it\n",
+          "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it\n",
         ).to_stdout
       end
 

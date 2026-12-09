@@ -22,9 +22,10 @@ module Gempilot
   class RBSTask < Rake::TaskLib
     attr_reader :root
 
-    def initialize(root: Dir.pwd)
+    def initialize(root: Dir.pwd, stdlib_exclude: [])
       super()
       @root = Pathname(root)
+      @stdlib_exclude = stdlib_exclude
       define_tasks
     end
 
@@ -64,13 +65,14 @@ module Gempilot
 
     def sync_stdlib(yaml)
       stdlib = RBSStdlib.new
-      added, removed = RBSCollection.new(yaml).sync_stdlib(StdlibRequires.new(root, stdlib:).names, stdlib:)
+      required = StdlibRequires.new(root, stdlib:, exclude: @stdlib_exclude).names
+      added, removed = RBSCollection.new(yaml).sync_stdlib(required, stdlib:)
       added.each { puts "Added #{it} to #{yaml.basename}" }
       removed.each { puts "Removed #{it} from #{yaml.basename}: #{removal_reason(stdlib, it)}" }
     end
 
     def removal_reason(stdlib, name)
-      stdlib.retired?(name) ? "rbs no longer ships it as stdlib" : "no file in lib/ or exe/ requires it"
+      stdlib.retired?(name) ? "rbs no longer ships it as stdlib" : "no Ruby file in lib/ or exe/ requires it"
     end
 
     def define_clobber_task
