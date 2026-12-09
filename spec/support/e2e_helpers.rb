@@ -13,6 +13,11 @@ module E2EHelpers
     "GIT_COMMITTER_NAME" => "Test Author", "GIT_COMMITTER_EMAIL" => "test@example.com"
   }.freeze
 
+  # rbs clones its collection into $XDG_CACHE_HOME; a cache per test run keeps runs
+  # going at the same time from colliding on its git lock.
+  CACHE_HOME = Dir.mktmpdir("gempilot_e2e_cache")
+  at_exit { FileUtils.remove_entry(CACHE_HOME) }
+
   def self.included(group)
     group.let(:gempilot) { InstalledGempilot.new(Dir.pwd).install }
     group.around do |example|
@@ -21,7 +26,8 @@ module E2EHelpers
   end
 
   def run(*command, chdir: Dir.pwd)
-    Gempilot::Shell.capture(*command, chdir:, env: gempilot.env.merge(GIT_IDENTITY), unbundled: true)
+    env = gempilot.env.merge(GIT_IDENTITY, "XDG_CACHE_HOME" => CACHE_HOME)
+    Gempilot::Shell.capture(*command, chdir:, env:, unbundled: true)
   end
 
   def create(name, *options)
