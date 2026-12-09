@@ -7,19 +7,25 @@ module Gempilot
   ##   project.module_name   # => "HTMLUtils"
   ##   project.version_value # => "1.2.3"
   class Project
-    class ProjectIntrospectionError < StandardError; end
+    class ProjectIntrospectionError < Gempilot::Error; end
 
-    # The constant the gem's loader expects for the gem's own directory, and the VERSION it holds. A loader
-    # that doesn't read version.rb as VERSION leaves the constant undefined, so the file is loaded directly.
-    MODULE_AND_VERSION = <<~RUBY.freeze
-      directory, version_file = arguments.map { |argument| Pathname(argument) }
-      namespace = loaders.filter_map { |loader| loader.cpath_expected_at(directory) }.first
-      raise "no loader manages \#{directory}" unless namespace
+    # The constant the gem's loader expects for the gem's entry file, and the VERSION it holds. A loader that
+    # doesn't read version.rb as VERSION leaves the constant undefined, so the file is loaded directly. A
+    # version that can't be read leaves the module known.
+    MODULE_AND_VERSION = <<~'RUBY'.freeze
+      entry_file, version_file = arguments.map { |argument| Pathname(argument) }
+      namespace = loaders.filter_map { |loader| loader.cpath_expected_at(entry_file) }.first
+      raise "no loader manages #{entry_file}" unless namespace
 
       owner = Object.const_get(namespace)
-      load version_file.to_s if version_file.exist? && !owner.const_defined?(:VERSION, false)
-      version = owner.const_get(:VERSION, false) if owner.const_defined?(:VERSION, false)
-      { "module" => namespace, "version" => (version if version.is_a?(String)), "version_class" => version.class.name }
+      version, version_error = begin
+        load version_file.to_s if version_file.exist? && !owner.const_defined?(:VERSION, false)
+        [(owner.const_get(:VERSION, false) if owner.const_defined?(:VERSION, false)), nil]
+      rescue ScriptError, StandardError => e
+        [nil, "#{e.class}: #{e.message}"]
+      end
+      { "module" => namespace, "version" => (version if version.is_a?(String)),
+        "version_class" => version.class.name, "version_error" => version_error }
     RUBY
     private_constant :MODULE_AND_VERSION
 
@@ -41,11 +47,19 @@ module Gempilot
     end
 
     def name
-      project_segments.join("-")
+      @declared_name || project_segments.join("-")
     end
 
     def require_path
-      project_segments.join("/")
+      name.tr("-", "/")
+    end
+
+    ## The gem's entry file, +lib/<require path>.rb+.
+    ##
+    ##   Gempilot::Project.new("/home/ada/html_utils").entry_file
+    ##   # => #<Pathname:/home/ada/html_utils/lib/html_utils.rb>
+    def entry_file
+      lib.join("#{require_path}.rb").tap { verify_existence! it }
     end
 
     def module_name
@@ -136,6 +150,10 @@ module Gempilot
     def fetch_version
       path = version_file.tap { verify_existence! it }
       value = loader_answer.fetch("version")
+      if (error = loader_answer["version_error"])
+        raise ProjectIntrospectionError, "Could not read #{path}: #{error}"
+      end
+
       unless value
         found = loader_answer.fetch("version_class")
         raise ProjectIntrospectionError, "Expected #{path} to define #{module_name}::VERSION as a String, not #{found}"
@@ -145,7 +163,7 @@ module Gempilot
     end
 
     def version_file
-      lib_project.join("version.rb")
+      entry_file.sub_ext("").join("version.rb")
     end
 
     def loader_answer
@@ -155,9 +173,9 @@ module Gempilot
     # Asked in a child Ruby, so every read is a fresh one and loading the gem never touches this process.
     def ask_loader
       begin
-        GemLoaders.new(self).ask(MODULE_AND_VERSION, lib_project.realpath.to_s, version_file.expand_path.to_s)
+        GemLoaders.new(self).ask(MODULE_AND_VERSION, entry_file.realpath.to_s, version_file.expand_path.to_s)
       rescue GemLoaders::Error => e
-        raise ProjectIntrospectionError, "Could not read #{name}'s module and version from its loader: #{e.message}"
+        raise ProjectIntrospectionError, "Could not read the module and version from the gem's loader: #{e.message}"
       end
     end
 

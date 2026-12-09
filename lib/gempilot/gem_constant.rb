@@ -11,10 +11,8 @@ module Gempilot
   ## is. Rooting is matched on the first segment only, so an extension gem
   ## whose module is +My::Gem+ accepts any +My::...+ constant.
   GemConstant = Data.define(:input, :gem_module, :require_path, :file_names) do
-    using String::Inflectable
-
     ## +file_names+ name the files of the constant's own segments, as the gem's Zeitwerk loader reads them.
-    ## Without them each segment is underscored.
+    ## Paths exist only once they are given.
     ##
     ##   Gempilot::GemConstant.new(input: "HTMLParser", gem_module: "MyGem", require_path: "my_gem",
     ##                             file_names: ["html_parser"]).lib_path
@@ -92,7 +90,9 @@ module Gempilot
     end
 
     def path_segments
-      gem_segments + (file_names || own_parts.map(&:underscore))
+      raise ArgumentError, "#{qualified} has no file names from the gem's loader" unless file_names
+
+      gem_segments + file_names
     end
 
     def path_for(root, suffix)

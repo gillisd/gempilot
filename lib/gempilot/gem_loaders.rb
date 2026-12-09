@@ -41,7 +41,7 @@ module Gempilot
           %<question>s
         end)
       rescue ScriptError, StandardError => e
-        JSON.generate("error" => "#{e.class}: #{e.message}")
+        JSON.generate("error" => "#{e.class}: #{e.message} (#{e.backtrace&.first})")
       end
       answers.puts answer
     RUBY
@@ -74,15 +74,19 @@ module Gempilot
     ##   # => "HTMLUtils"
     def ask(question, *arguments)
       script = [RESERVE_STANDARD_OUTPUT, LOAD_GEM, REPORT_LOADED, format(ANSWER, question:)]
-      output = with_script(*script) { |path| Shell.capture(*command(path, arguments), **options).output }
-      lines = output.lines(chomp: true)
-      raise Error, "#{@project.name} did not load, or set up no Zeitwerk loader" unless lines.first == LOADED
+      result = with_script(*script) { |path| Shell.capture(*command(path, arguments), **options) }
+      lines = result.output.lines(chomp: true)
+      raise not_loaded(result.status) unless lines.first == LOADED
       raise Error, "the question ended the process without an answer" unless lines.size == 2
 
       value_of(JSON.parse(lines.last))
     end
 
     private
+
+    def not_loaded(status)
+      Error.new("#{entry} did not load, or set up no Zeitwerk loader (exit status #{status.exitstatus})")
+    end
 
     def value_of(answer)
       answer.fetch("value") { raise Error, answer.fetch("error") }
@@ -104,7 +108,7 @@ module Gempilot
 
     def options
       { chdir: @project.root.realpath, env: enter_bundle? ? { "BUNDLE_GEMFILE" => gemfile.realpath.to_s } : {},
-        unbundled: enter_bundle? && bundled? }
+        unbundled: bundled? && !inside_bundle? }
     end
 
     def setup
@@ -120,8 +124,8 @@ module Gempilot
     end
 
     def inside_bundle?
-      current = ENV.fetch("BUNDLE_GEMFILE", "")
-      bundled? && !current.empty? && Pathname(current).exist? && Pathname(current).realpath == gemfile.realpath
+      current = Pathname(ENV.fetch("BUNDLE_GEMFILE", ""))
+      bundled? && gemfile.exist? && current.file? && current.realpath == gemfile.realpath
     end
 
     # Whether this process runs in a bundle at all. Bundler marks one with BUNDLER_SETUP, and older versions
@@ -131,6 +135,8 @@ module Gempilot
     end
 
     def gemfile = @project.root.join("Gemfile")
+
+    def entry = @project.entry_file.relative_path_from(@project.root)
 
     def lib = @project.lib.realpath
   end

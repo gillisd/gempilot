@@ -200,7 +200,9 @@ RSpec.describe Gempilot::Project, :tmpdir do
       before { write_entry_file("my_gem", loaderless_entry("MyGem")) }
 
       it "raises ProjectIntrospectionError saying so" do
-        expect { project.module_name }.to introspection_error("my_gem did not load, or set up no Zeitwerk loader")
+        expect {
+          project.module_name
+        }.to introspection_error("lib/my_gem.rb did not load, or set up no Zeitwerk loader")
       end
     end
 
@@ -209,7 +211,8 @@ RSpec.describe Gempilot::Project, :tmpdir do
 
       it "raises ProjectIntrospectionError" do
         expect { project.version }
-          .to introspection_error("my_gem did not load").and output(/broken entry file/).to_stderr_from_any_process
+          .to introspection_error("lib/my_gem.rb did not load")
+          .and output(/broken entry file/).to_stderr_from_any_process
       end
     end
 

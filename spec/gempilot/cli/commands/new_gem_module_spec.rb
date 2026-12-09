@@ -50,7 +50,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
     it "says what Zeitwerk reads the file as" do
       command.main(%w[class HTMLParser])
 
-      expect(stdout.string).to include("Zeitwerk reads html_parser as HtmlParser, not HTMLParser")
+      expect(stdout.string).to include("Zeitwerk reads lib/my_gem/htmlparser.rb as MyGem::Htmlparser, not MyGem::HTMLParser")
     end
 
     it "writes nothing" do
@@ -58,6 +58,64 @@ RSpec.describe Gempilot::CLI::Commands::New do
 
       expect(Pathname("lib/my_gem/html_parser.rb")).not_to exist
     end
+  end
+
+  context "when the gem's loader collapses a directory" do
+    before { write_gem("my_gem", "MyGem", configuration: %(loader.collapse("\#{__dir__}/my_gem/services"))) }
+
+    it "refuses a constant under it, which the loader reads without that namespace", :aggregate_failures do
+      write_file("lib/my_gem/services/existing.rb", "module MyGem; class Existing; end; end\n")
+
+      expect(command.main(%w[class Services::Auth])).to eq(1)
+      expect(Pathname("lib/my_gem/services/auth.rb")).not_to exist
+    end
+  end
+
+  context "when two of the loader's inflections name the same constant" do
+    before { write_gem("my_gem", "MyGem", configuration: inflect("xml" => "XML", "x_m_l" => "XML")) }
+
+    it "refuses rather than pick one" do
+      expect(command.main(%w[class XML])).to eq(1)
+    end
+  end
+
+  context "when the gem has only an entry file, no directory" do
+    before do
+      write_gem("my_gem", "MyGem")
+      FileUtils.rm_rf("lib/my_gem")
+    end
+
+    it "still names the gem's module" do
+      command.main(%w[class Widget])
+
+      expect(read("lib/my_gem/widget.rb")).to include("module MyGem\n")
+    end
+  end
+
+  context "when the gem's version file fails to load" do
+    before do
+      write_gem("my_gem", "MyGem")
+      write_file("lib/my_gem/version.rb", %(require "gempilot_no_such_library"\n))
+    end
+
+    it "still generates, since it needs only the module" do
+      command.main(%w[class Widget])
+
+      expect(Pathname("lib/my_gem/widget.rb")).to exist
+    end
+  end
+
+  it "refuses an empty namespace segment" do
+    write_gem("my_gem", "MyGem")
+
+    expect(command.main(%w[class Foo::::Bar])).to eq(1)
+  end
+
+  it "accepts a non-ASCII constant Zeitwerk reads back" do
+    write_gem("my_gem", "MyGem")
+    command.main(%w[class Café])
+
+    expect(Pathname("lib/my_gem/café.rb")).to exist
   end
 
   describe "commands" do
@@ -72,6 +130,26 @@ RSpec.describe Gempilot::CLI::Commands::New do
       write_gem("my_gem", "MyGem")
 
       expect(command.main(%w[command deploy])).to eq(1)
+    end
+
+    it "names the class for a file name the way the loader reads it" do
+      write_gem("my_gem", "MyGem", configuration: inflect("cli" => "CLI", "html_export" => "HTMLExport"))
+      command.main(%w[command html_export])
+
+      expect(read("lib/my_gem/cli/commands/html_export.rb")).to include("class HTMLExport < Command")
+    end
+
+    it "names the file for a constant the way the loader's inflections map it" do
+      write_gem("my_gem", "MyGem", configuration: inflect("cli" => "CLI", "html_export" => "HTMLExport"))
+      command.main(%w[command HTMLExport])
+
+      expect(Pathname("lib/my_gem/cli/commands/html_export.rb")).to exist
+    end
+
+    it "refuses an empty command name" do
+      write_gem("my_gem", "MyGem", configuration: inflect("cli" => "CLI"))
+
+      expect(command.main(["command", "::"])).to eq(1)
     end
   end
 

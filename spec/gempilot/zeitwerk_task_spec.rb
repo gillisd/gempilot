@@ -25,7 +25,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
   def all_files_loaded = output(a_string_including("All files loaded successfully")).to_stdout_from_any_process
 
   def fail_expecting(constant)
-    raise_error(Gempilot::Shell::CommandFailed)
+    raise_error(SystemExit)
       .and output(a_string_including("to define constant #{constant}")).to_stderr_from_any_process
   end
 
@@ -74,7 +74,7 @@ RSpec.describe Gempilot::ZeitwerkTask do
         message = "Zeitwerk: no loader has a root directory under #{Pathname("lib").realpath}\n"
 
         expect { task.invoke }
-          .to raise_error(Gempilot::Shell::CommandFailed)
+          .to raise_error(SystemExit)
           .and output(a_string_including(message)).to_stderr_from_any_process
       end
     end

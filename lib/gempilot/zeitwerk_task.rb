@@ -48,16 +48,21 @@ module Gempilot
 
     def define_validate_task
       desc "Verify all files follow Zeitwerk naming conventions"
-      task(:validate) { run_with_loaders(VALIDATE_SCRIPT) }
+      task(:validate) { |task| run_with_loaders(task, VALIDATE_SCRIPT) }
     end
 
     def define_all_task
       desc "List every constant Zeitwerk manages and the file it expects"
-      task(:all) { run_with_loaders(ALL_SCRIPT) }
+      task(:all) { |task| run_with_loaders(task, ALL_SCRIPT) }
     end
 
-    def run_with_loaders(script)
-      GemLoaders.new(project).run(script)
+    # The child prints Zeitwerk's own error; a failure here only needs to say which task failed.
+    def run_with_loaders(task, script)
+      begin
+        GemLoaders.new(project).run(script)
+      rescue Shell::CommandFailed
+        abort "#{task.name} failed: see Zeitwerk's error above."
+      end
     end
   end
 end

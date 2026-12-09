@@ -65,7 +65,7 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
     context "when the question raises" do
       it "raises Error with the reason" do
         expect { gem_loaders.ask('raise ArgumentError, "bad question"') }
-          .to raise_error(described_class::Error, "ArgumentError: bad question")
+          .to raise_error(described_class::Error, a_string_starting_with("ArgumentError: bad question ("))
       end
     end
 
@@ -76,7 +76,8 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
 
       it "raises Error naming the gem" do
         expect { gem_loaders.ask("loaders.size") }
-          .to raise_error(described_class::Error, "my_gem did not load, or set up no Zeitwerk loader")
+          .to raise_error(described_class::Error,
+                          "lib/my_gem.rb did not load, or set up no Zeitwerk loader (exit status 1)")
       end
     end
 
