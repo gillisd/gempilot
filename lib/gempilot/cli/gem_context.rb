@@ -51,8 +51,6 @@ module Gempilot
       # constant the gem's loader reads that file as; a name given as a constant (+Deploy+) is used as it is.
       def command_constant(name)
         last = name.split("::").last.to_s
-        refuse("#{name.inspect} is not a command name.") if last.empty?
-
         constant = constant_path?(last) ? last : ask_loader { loader_names.command_constant(last) }
         gem_constant("#{gem_module}::CLI::Commands::#{constant}")
       end

@@ -78,6 +78,7 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
         expect { gem_loaders.ask("loaders.size") }
           .to raise_error(described_class::Error,
                           "lib/my_gem.rb did not load, or set up no Zeitwerk loader (exit status 1)")
+          .and output("").to_stderr_from_any_process
       end
     end
 
@@ -97,8 +98,9 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
         with_caller_environment { example.run }
       end
 
-      it "leaves that bundle for the gem's own" do
+      it "leaves that bundle for the gem's own", :aggregate_failures do
         expect(gem_loaders.ask('ENV["BUNDLE_GEMFILE"]')).to eq(Pathname("Gemfile").realpath.to_s)
+        expect(gem_loaders.ask('$LOADED_FEATURES.any? { it.end_with?("bundler/setup.rb") }')).to be(true)
       end
     end
 
@@ -109,7 +111,7 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
       end
 
       it "enters the gem's bundle" do
-        expect(gem_loaders.ask('ENV["BUNDLE_GEMFILE"]')).to eq(Pathname("Gemfile").realpath.to_s)
+        expect(gem_loaders.ask('$LOADED_FEATURES.any? { it.end_with?("bundler/setup.rb") }')).to be(true)
       end
 
       it "keeps the caller's Bundler settings for the child" do
@@ -134,6 +136,10 @@ RSpec.describe Gempilot::GemLoaders, :tmpdir do
 
       it "answers without resolving a bundle" do
         expect(gem_loaders.ask("loaders.size")).to eq(1)
+      end
+
+      it "leaves the caller's bundle" do
+        expect(gem_loaders.ask('ENV["BUNDLE_GEMFILE"]')).to be_nil
       end
     end
   end

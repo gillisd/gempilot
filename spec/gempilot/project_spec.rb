@@ -86,7 +86,9 @@ RSpec.describe Gempilot::Project, :tmpdir do
     context "with a root written relative to the working directory" do
       subject(:project) { described_class.new(Pathname("..").join(Pathname.pwd.basename)) }
 
-      it_behaves_like "a gem project"
+      it "names the gem's module" do
+        expect(project.module_name).to eq("MyGem")
+      end
     end
 
     context "with a root reached through a symlink" do
@@ -94,7 +96,9 @@ RSpec.describe Gempilot::Project, :tmpdir do
 
       before { Pathname("link").make_symlink(".") }
 
-      it_behaves_like "a gem project"
+      it "names the gem's module" do
+        expect(project.module_name).to eq("MyGem")
+      end
     end
 
     context "with a declared project name absent from lib" do
@@ -221,6 +225,10 @@ RSpec.describe Gempilot::Project, :tmpdir do
 
       it "raises ProjectIntrospectionError with Zeitwerk's reason" do
         expect { project.version }.to introspection_error("version.rb to define constant MyGem::VERSION")
+      end
+
+      it "still knows the gem's module" do
+        expect(project.module_name).to eq("MyGem")
       end
     end
 

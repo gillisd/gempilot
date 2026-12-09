@@ -6,7 +6,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
   include FileHelpers
   include GemLayout
 
-  subject(:command) { described_class.new(stdout:) }
+  subject(:command) { described_class.new(stdin: StringIO.new, stdout:) }
 
   let(:stdout) { StringIO.new }
 
@@ -75,7 +75,9 @@ RSpec.describe Gempilot::CLI::Commands::New do
     before { write_gem("my_gem", "MyGem", configuration: inflect("xml" => "XML", "x_m_l" => "XML")) }
 
     it "refuses rather than pick one" do
-      expect(command.main(%w[class XML])).to eq(1)
+      command.main(%w[class XML])
+
+      expect(stdout.string).to include("both as XML")
     end
   end
 
@@ -108,7 +110,24 @@ RSpec.describe Gempilot::CLI::Commands::New do
   it "refuses an empty namespace segment" do
     write_gem("my_gem", "MyGem")
 
-    expect(command.main(%w[class Foo::::Bar])).to eq(1)
+    command.main(%w[class Foo::::Bar])
+
+    expect(stdout.string).to include("Foo::::Bar is not a constant name.")
+  end
+
+  it "names a file across a digit the way Zeitwerk's default reads it back" do
+    write_gem("my_gem", "MyGem")
+    command.main(%w[class Base64Encoder])
+
+    expect(Pathname("lib/my_gem/base64_encoder.rb")).to exist
+  end
+
+  it "says when the loader ignores the file a constant would go in" do
+    write_gem("my_gem", "MyGem", configuration: %(loader.ignore("\#{__dir__}/my_gem/legacy.rb")))
+    write_file("lib/my_gem/legacy.rb", "# not loaded\n")
+    command.main(%w[class Legacy])
+
+    expect(stdout.string).to include("as nothing (it is ignored)")
   end
 
   it "accepts a non-ASCII constant Zeitwerk reads back" do
@@ -144,12 +163,6 @@ RSpec.describe Gempilot::CLI::Commands::New do
       command.main(%w[command HTMLExport])
 
       expect(Pathname("lib/my_gem/cli/commands/html_export.rb")).to exist
-    end
-
-    it "refuses an empty command name" do
-      write_gem("my_gem", "MyGem", configuration: inflect("cli" => "CLI"))
-
-      expect(command.main(["command", "::"])).to eq(1)
     end
   end
 

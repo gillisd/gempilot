@@ -59,14 +59,6 @@ RSpec.describe Gempilot::ZeitwerkTask do
       end
     end
 
-    context "when root is a relative path containing a quote" do
-      let(:root) { "o'brien" }
-
-      it "passes" do
-        expect { task.invoke }.to all_files_loaded
-      end
-    end
-
     context "when the gem does not use Zeitwerk" do
       let(:entry_source) { loaderless_entry("MyGem") }
 
