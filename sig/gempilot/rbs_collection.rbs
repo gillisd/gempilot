@@ -6,6 +6,9 @@ module Gempilot
     NOT_A_MAP: String
     GEMS_NOT_A_LIST: String
     ENTRY_NOT_A_MAP: String
+    EMPTY: String
+    MANY_DOCUMENTS: String
+    DUPLICATE_KEYS: String
 
     attr_reader file: Pathname
 
@@ -18,6 +21,10 @@ module Gempilot
     def write: (Hash[String, untyped] settings, Array[Hash[String, untyped]] gems) -> void
 
     def load: () -> Hash[String, untyped]
+
+    def check_stream: (untyped stream) -> void
+
+    def check_keys: (untyped mapping) -> void
 
     def entries: (Hash[String, untyped] settings) -> Array[Hash[String, untyped]]
 

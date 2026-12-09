@@ -363,9 +363,12 @@ RSpec.describe Gempilot::RBSTask do
     context "when the collection is empty" do
       before { collection.write("") }
 
-      it "lists the stdlib the gem requires" do
-        invoke("rbs:stdlib")
-        expect(YAML.load_file(collection)["gems"]).to eq([{ "name" => "json" }])
+      it "raises, saying how to get a fresh one" do
+        expect { invoke("rbs:stdlib") }.to raise_error(
+          Gempilot::RBSCollection::Invalid,
+          "#{rbs_task.collection_yaml}: the file is empty: " \
+          "delete it so rbs collection init writes a fresh one, got nil",
+        )
       end
     end
 
