@@ -8,10 +8,10 @@ module Gempilot
   ##   stdlib.include?("logger")   # => false
   ##   stdlib.retired?("logger")   # => true
   class RBSStdlib
-    # rbs warns about these when rbs_collection.yaml lists them and asks for them to be
-    # deleted: RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS, plus
-    # bigdecimal-math, which its #assign_stdlib deprecates by name.
-    DEPRECATED = ["bigdecimal-math"].freeze
+    # rbs asks for these to be deleted from rbs_collection.yaml:
+    # RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS, plus the names its
+    # #assign_stdlib handles by hand: bigdecimal-math (deprecated) and set (now core).
+    DEPRECATED = %w[bigdecimal-math set].freeze
     private_constant :DEPRECATED
 
     def include?(name)

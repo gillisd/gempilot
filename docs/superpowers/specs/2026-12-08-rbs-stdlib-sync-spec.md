@@ -8,7 +8,7 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #                    .instance.has?(name, nil) in the bundle that runs rake
 #                    (e.g. "socket", "io-console", "net-http", "pathname"),
 #                    minus what rbs retired: LockfileGenerator::ALUMNI_STDLIBS keys (logger, net-smtp,
-#                    bigdecimal, csv, cgi, base64, ...) and "bigdecimal-math". rbs warns about those
+#                    bigdecimal, csv, cgi, base64, ...), "bigdecimal-math" and "set" (now core). rbs warns about those
 #                    entries and asks for them to be deleted; their gems resolve through Gemfile.lock.
 #                    This is the ONLY membership test, for adding AND removing.
 #                    RubyGems' default gem list is no longer consulted for membership.
@@ -59,7 +59,7 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #
 # A source Prism cannot parse → Gempilot::StdlibRequires::ParseError,
 #   message "<path relative to root>:<line>: <prism message>". Its requires are never dropped silently.
-# If rbs is not in the bundle, Gem::MissingSpecError propagates (rbs:collection:init
+# If rbs is not in the bundle, the LoadError from require "rbs" propagates (rbs:collection:init
 # would fail the same way). No custom message.
 
 unit_specs:
@@ -72,7 +72,7 @@ unit_specs:
       - false for "english", "ruby2_keywords", "rake", "io", "net"
       - false for "logger", "net-smtp", "bigdecimal", "csv", "bigdecimal-math"   # retired
     "#retired?":
-      - true for "logger", "bigdecimal-math"; false for "json"
+      - true for "logger", "bigdecimal-math", "set"; false for "json"
 
   Gempilot::StdlibRequires:
     # new(root, stdlib:) — stdlib answers include?(name): an RBSStdlib, or an Array in specs.

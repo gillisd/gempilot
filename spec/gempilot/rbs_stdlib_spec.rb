@@ -12,6 +12,10 @@ RSpec.describe Gempilot::RBSStdlib do
       expect(rbs_stdlib.retired?("bigdecimal-math")).to be(true)
     end
 
+    it "is true for set, which moved into Ruby core" do
+      expect(rbs_stdlib.retired?("set")).to be(true)
+    end
+
     it "is false for current stdlib" do
       expect(rbs_stdlib.retired?("json")).to be(false)
     end
