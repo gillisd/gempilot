@@ -73,7 +73,10 @@ module Gempilot
     end
 
     def removal_reason(stdlib, name)
-      stdlib.retired?(name) ? "rbs no longer ships it as stdlib" : "no Ruby file in lib/ or exe/ requires it"
+      return "rbs no longer ships it as stdlib" if stdlib.retired?(name)
+
+      scope = @stdlib_exclude.empty? ? "lib/ or exe/" : "lib/ or exe/ outside stdlib_exclude"
+      "no Ruby file in #{scope} requires it"
     end
 
     def define_clobber_task

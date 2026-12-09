@@ -44,6 +44,17 @@ RSpec.describe Gempilot::RBSCollection do
       expect { sync }.to raise_error(described_class::Invalid, %(#{file}: each setting must appear once, got ["gems"]))
     end
 
+    it "accepts a key that is not a string, as rbs does" do
+      file.write("? [a, b]\n: 1\ngems: []\n")
+      expect(sync).to eq([["json"], []])
+    end
+
+    it "accepts a symbol value, as rbs does" do
+      file.write("path: :collection\ngems: []\n")
+      sync
+      expect(YAML.load_file(file, permitted_classes: [Symbol])).to include("path" => :collection)
+    end
+
     it "keeps an entry for a retired library that carries its own settings" do
       file.write("gems:\n  - name: logger\n    ignore: true\n")
       expect(sync([])).to eq([[], []])

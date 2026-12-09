@@ -54,6 +54,9 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   "Added json to rbs_collection.yaml"
 #   "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it"
 #   "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"
+#   with stdlib_exclude set, the unrequired reason reads
+#   "no Ruby file in lib/ or exe/ outside stdlib_exclude requires it"
+# YAML is read like rbs reads it, plus safety: YAML.safe_load permitting Symbol.
 # No change → no output.
 #
 # Invalid file → Gempilot::RBSCollection::Invalid, message "<path>: <problem>, got <value.inspect>":
@@ -62,7 +65,8 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   gems entry not a map → 'each "gems" entry must be a map like "name: json"'
 #   empty, null or false → "the file is empty: delete it so rbs collection init writes a fresh one"
 #   several documents    → "the file must hold one YAML document"   (value: the count)
-#   a repeated key       → "each setting must appear once"          (value: the repeated keys)
+#   a repeated top-level key → "each setting must appear once"      (value: the repeated keys;
+#                          only string keys are compared, nested maps are not checked)
 #   The last two would otherwise lose content on rewrite: rbs reads only the first document
 #   and the last of repeated keys.
 #

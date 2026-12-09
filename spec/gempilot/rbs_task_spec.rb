@@ -265,6 +265,14 @@ RSpec.describe Gempilot::RBSTask do
         invoke("rbs:stdlib")
         expect(gem_names(collection)).to eq(["json"])
       end
+
+      it "says an excluded file may still require what it removes" do
+        collection.write("gems:\n  - name: socket\n")
+        expect { invoke("rbs:stdlib") }.to output(
+          "Added json to rbs_collection.yaml\n" \
+          "Removed socket from rbs_collection.yaml: no Ruby file in lib/ or exe/ outside stdlib_exclude requires it\n",
+        ).to_stdout
+      end
     end
 
     context "when the collection already lists what the gem requires" do

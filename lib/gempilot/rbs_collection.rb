@@ -51,7 +51,7 @@ module Gempilot
     def load
       text = file.read
       check_stream(Psych.parse_stream(text, filename: file.to_s))
-      settings = YAML.safe_load(text, filename: file.to_s)
+      settings = YAML.safe_load(text, permitted_classes: [Symbol], filename: file.to_s)
       invalid(EMPTY, settings) unless settings
       invalid(NOT_A_MAP, settings) unless settings.is_a?(Hash)
       settings
@@ -66,7 +66,7 @@ module Gempilot
     end
 
     def check_keys(mapping)
-      keys = mapping.children.each_slice(2).map { it.first.value }
+      keys = mapping.children.each_slice(2).map(&:first).grep(Psych::Nodes::Scalar).map(&:value)
       repeated = keys.select { keys.count(it) > 1 }.uniq
       invalid(DUPLICATE_KEYS, repeated) unless repeated.empty?
     end
