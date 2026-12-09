@@ -1,35 +1,45 @@
 module Gempilot
   class RBSCollection
+    extend Forwardable
+    include Enumerable[Entry]
+
+    # A change StdlibSync makes to a collection: Addition or Removal.
+    interface _Change
+      def apply: () -> void
+
+      def to_s: () -> String
+    end
+
     class Invalid < StandardError
     end
 
-    NOT_A_MAP: String
-    GEMS_NOT_A_LIST: String
+    NOT_A_LIST: String
     ENTRY_NOT_A_MAP: String
-    EMPTY: String
-    MANY_DOCUMENTS: String
-    DUPLICATE_KEYS: String
 
-    attr_reader file: Pathname
+    @document: Document
+    @entries: Array[Entry]
 
     def initialize: (Pathname | String file) -> void
 
-    def sync_stdlib: (Array[String] required, stdlib: RBSStdlib) -> [Array[String], Array[String]]
+    def each: () { (Entry entry) -> void } -> void
+            | () -> Enumerator[Entry, void]
+
+    def to_s: () -> String
+
+    def names: () -> Array[String?]
+
+    def add: (String name) -> void
+
+    def delete: (Entry entry) -> void
+
+    def save: () -> void
 
     private
 
-    def write: (Hash[String, untyped] settings, Array[Hash[String, untyped]] gems) -> void
+    attr_reader document: Document
 
-    def load: () -> Hash[String, untyped]
+    def entries: () -> Array[Entry]
 
-    def check_stream: (untyped stream) -> void
-
-    def check_keys: (untyped mapping) -> void
-
-    def entries: (Hash[String, untyped] settings) -> Array[Hash[String, untyped]]
-
-    def stale?: (Hash[String, untyped] entry, Array[String] required, RBSStdlib stdlib) -> bool
-
-    def invalid: (String problem, untyped value) -> bot
+    def listed: () -> Array[Hash[String, untyped]]
   end
 end

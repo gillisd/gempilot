@@ -48,7 +48,10 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # in the file (sources, path, ...) is written back unchanged. When nothing is added or
 # removed the file is not written, so its comments and formatting stay as they are.
 # When it is written, YAML.dump drops comments (a known limit).
-# Owner: Gempilot::RBSCollection#sync_stdlib(required, stdlib:) → [added, removed].
+# Owners: Gempilot::StdlibSync.new(collection, requires:, stdlib:).call → its changes, applied and saved
+# (RBSCollection::Addition / RBSCollection::Removal; each #to_s is an output line).
+# Gempilot::RBSCollection is the gems: list (RBSCollection::Entry objects); RBSCollection::Document
+# reads and writes the settings and raises Invalid; RBSCollection::Outline inspects the YAML's shape.
 #
 # Output (stdout, plain text, one line per change, added first):
 #   "Added json to rbs_collection.yaml"
@@ -82,7 +85,7 @@ unit_specs:
   Gempilot::RBSStdlib:
     # Role: answers whether a name is a stdlib library, the way rbs collection does.
     # Data source: RBS::Collection::Sources::Stdlib.instance.has?(name, nil); requires rbs lazily.
-    # Sole stdlib authority; RBSTask passes one instance to StdlibRequires and RBSCollection.
+    # Sole stdlib authority; RBSTask passes one instance to StdlibRequires and StdlibSync.
     "#include?":
       - true for "socket", "pathname", "io-console", "net-http", "cgi-escape", "random-formatter", "json"
       - false for "english", "ruby2_keywords", "rake", "io", "net"
@@ -168,11 +171,11 @@ integration_specs:
     collection lists json and logger, lib requires json and logger:
       - gem_names == ["json"]
       - prints "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"
-    collection lists {name: logger, ignore: true} (unit-tested in spec/gempilot/rbs_collection_spec.rb):
+    collection lists {name: logger, ignore: true} (unit-tested in spec/gempilot/stdlib_sync_spec.rb):
       - keeps the entry; file bytes unchanged   # its own settings protect it
     collection lists cgi-escape, lib requires cgi/escape:
       - gem_names == ["cgi-escape"]
-    invalid file (also unit-tested in spec/gempilot/rbs_collection_spec.rb):
+    invalid file (also unit-tested in spec/gempilot/rbs_collection/document_spec.rb and rbs_collection_spec.rb):
       - "--- null\n" / "--- false\n" → raises the empty-file message, got nil / got false
       - "gems: []\n---\nfoo: 1\n" → raises "<path>: the file must hold one YAML document, got 2"
       - "gems:\n- name: steep\ngems:\n- name: erb\n" → raises '<path>: each setting must appear once, got ["gems"]'
@@ -227,7 +230,8 @@ docs:
 
 cleanup:
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
-  - sig/ updated for RBSStdlib (with the _Membership interface), RBSCollection and StdlibRequires
+  - sig/ updated for RBSStdlib (with the _Membership interface), StdlibRequires, StdlibSync, RBSCollection
+    (with the _Change interface) and its Document, Outline, Entry, Addition and Removal
 
 # Out of scope
 #   - requires computed at runtime, autoload, Kernel.require with a receiver

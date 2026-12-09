@@ -36,6 +36,8 @@ module Gempilot
 
     private
 
+    attr_reader :stdlib_exclude
+
     def define_tasks
       namespace :rbs do
         define_setup_task
@@ -59,24 +61,14 @@ module Gempilot
     end
 
     def define_stdlib_task
-      yaml = collection_yaml
       desc "Sync rbs_collection.yaml with the stdlib the gem's code requires"
-      task(stdlib: ["rbs:collection:init"]) { sync_stdlib(yaml) }
+      task(stdlib: ["rbs:collection:init"]) { sync_stdlib }
     end
 
-    def sync_stdlib(yaml)
+    def sync_stdlib
       stdlib = RBSStdlib.new
-      required = StdlibRequires.new(root, stdlib:, exclude: @stdlib_exclude).names
-      added, removed = RBSCollection.new(yaml).sync_stdlib(required, stdlib:)
-      added.each { puts "Added #{it} to #{yaml.basename}" }
-      removed.each { puts "Removed #{it} from #{yaml.basename}: #{removal_reason(stdlib, it)}" }
-    end
-
-    def removal_reason(stdlib, name)
-      return "rbs no longer ships it as stdlib" if stdlib.retired?(name)
-
-      scope = @stdlib_exclude.empty? ? "lib/ or exe/" : "lib/ or exe/ outside stdlib_exclude"
-      "no Ruby file in #{scope} requires it"
+      requires = StdlibRequires.new(root, stdlib:, exclude: stdlib_exclude)
+      StdlibSync.new(RBSCollection.new(collection_yaml), requires:, stdlib:).call.each { puts it }
     end
 
     def define_clobber_task

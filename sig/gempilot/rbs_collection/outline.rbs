@@ -1,0 +1,20 @@
+module Gempilot
+  class RBSCollection
+    class Outline
+      # A Psych::Nodes::Stream: rbs's psych signatures do not declare Psych::Nodes.
+      @stream: untyped
+
+      def initialize: (String text, filename: String) -> void
+
+      def document_count: () -> Integer
+
+      def repeated_keys: () -> Array[String]
+
+      private
+
+      attr_reader stream: untyped
+
+      def top_level_keys: () -> Array[String]
+    end
+  end
+end

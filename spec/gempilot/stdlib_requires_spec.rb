@@ -18,6 +18,16 @@ RSpec.describe Gempilot::StdlibRequires do
 
   after { FileUtils.rm_r(root) }
 
+  describe "#excluding?" do
+    it "is false when given no exclude globs" do
+      expect(stdlib_requires).not_to be_excluding
+    end
+
+    it "is true when given exclude globs" do
+      expect(described_class.new(root, stdlib: [], exclude: ["lib/my_gem/templates/**/*.rb"])).to be_excluding
+    end
+  end
+
   describe "#names" do
     it "lists a library lib/ requires" do
       expect(names_for(%(require "json"\n))).to eq(["json"])

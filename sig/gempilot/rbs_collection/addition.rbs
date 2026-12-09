@@ -1,0 +1,13 @@
+module Gempilot
+  class RBSCollection
+    class Addition < Data
+      include _Change
+
+      attr_reader collection: RBSCollection
+      attr_reader name: String
+
+      def self.new: (RBSCollection collection, String name) -> instance
+                  | (collection: RBSCollection, name: String) -> instance
+    end
+  end
+end

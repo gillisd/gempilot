@@ -25,6 +25,9 @@ module Gempilot
       required_paths.filter_map { library_name(it) }.uniq.sort
     end
 
+    ## Whether it skips files the +exclude+ globs match.
+    def excluding? = !@exclude.empty?
+
     private
 
     # RubyGems names the gem that holds the file. Libraries that are not gems go by rbs's

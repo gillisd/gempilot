@@ -1,0 +1,32 @@
+module Gempilot
+  class StdlibSync
+    @collection: RBSCollection
+    @requires: StdlibRequires
+    @stdlib: RBSStdlib
+    @required: Array[String]
+
+    def initialize: (RBSCollection collection, requires: StdlibRequires, stdlib: RBSStdlib) -> void
+
+    def call: () -> Array[RBSCollection::_Change]
+
+    private
+
+    attr_reader collection: RBSCollection
+
+    attr_reader requires: StdlibRequires
+
+    attr_reader stdlib: RBSStdlib
+
+    def additions: () -> Array[RBSCollection::Addition]
+
+    def removals: () -> Array[RBSCollection::Removal]
+
+    def removal: (RBSCollection::Entry entry) -> RBSCollection::Removal?
+
+    def reason_to_remove: (String? name) -> String?
+
+    def searched: () -> String
+
+    def required: () -> Array[String]
+  end
+end

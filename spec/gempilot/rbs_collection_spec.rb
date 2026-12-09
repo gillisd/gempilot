@@ -7,73 +7,94 @@ RSpec.describe Gempilot::RBSCollection do
 
   let(:dir) { Pathname(Dir.mktmpdir("rbs_collection_spec")) }
   let(:file) { dir / "rbs_collection.yaml" }
-  let(:stdlib) { Gempilot::RBSStdlib.new }
 
-  def sync(required = ["json"])
-    collection.sync_stdlib(required, stdlib:)
-  end
+  before { file.write("path: .gem_rbs_collection\ngems:\n  - name: erb\n  - name: tsort\n    ignore: true\n") }
 
   after { FileUtils.rm_r(dir) }
 
-  describe "#sync_stdlib" do
-    it "raises for an empty file, saying how to get a fresh one" do
-      file.write("")
-      expect { sync }.to raise_error(
-        described_class::Invalid,
-        "#{file}: the file is empty: delete it so rbs collection init writes a fresh one, got nil",
+  describe "#each" do
+    it "yields each entry of the gems list" do
+      expect(collection.map(&:to_h)).to eq([{ "name" => "erb" }, { "name" => "tsort", "ignore" => true }])
+    end
+  end
+
+  describe "#names" do
+    it "lists the entries' names in order" do
+      expect(collection.names).to eq(%w[erb tsort])
+    end
+  end
+
+  describe "#add" do
+    it "adds a plain entry after the others" do
+      collection.add("json")
+      expect(collection.map(&:to_h).last).to eq("name" => "json")
+    end
+
+    it "leaves the file as it is" do
+      expect { collection.add("json") }.not_to(change { read(file) })
+    end
+  end
+
+  describe "#delete" do
+    it "removes the entry" do
+      collection.delete(collection.first)
+      expect(collection.names).to eq(["tsort"])
+    end
+  end
+
+  describe "#save" do
+    before do
+      collection.add("json")
+      collection.save
+    end
+
+    it "writes the gems list beside the file's other settings" do
+      expect(YAML.load_file(file)).to eq(
+        "path" => ".gem_rbs_collection",
+        "gems" => [{ "name" => "erb" }, { "name" => "tsort", "ignore" => true }, { "name" => "json" }],
       )
     end
+  end
 
-    it "raises for a file that holds null" do
-      file.write("--- null\n")
-      expect { sync }.to raise_error(described_class::Invalid, a_string_ending_with("writes a fresh one, got nil"))
+  describe "#to_s" do
+    it "is the file's name" do
+      expect(collection.to_s).to eq("rbs_collection.yaml")
     end
+  end
 
-    it "raises for a file that holds false" do
-      file.write("--- false\n")
-      expect { sync }.to raise_error(described_class::Invalid, a_string_ending_with("writes a fresh one, got false"))
+  context "when the gems list is null" do
+    before { file.write("path: .gem_rbs_collection\ngems:\n") }
+
+    it "has no entries" do
+      expect(collection.names).to be_empty
     end
+  end
 
-    it "raises for a file with a second YAML document" do
-      file.write("gems: []\n---\nfoo: 1\n")
-      expect { sync }.to raise_error(described_class::Invalid, "#{file}: the file must hold one YAML document, got 2")
+  context "when the file has no gems list" do
+    before { file.write("path: .gem_rbs_collection\n") }
+
+    it "has no entries" do
+      expect(collection.names).to be_empty
     end
+  end
 
-    it "raises for a setting given twice" do
-      file.write("gems:\n- name: steep\ngems:\n- name: erb\n")
-      expect { sync }.to raise_error(described_class::Invalid, %(#{file}: each setting must appear once, got ["gems"]))
+  context "when the gems list is not a list" do
+    before { file.write("gems: json\n") }
+
+    it "raises naming the file and the value" do
+      expect { collection.names }.to raise_error(
+        described_class::Invalid, %(#{file}: "gems" must be a list of entries like "- name: json", got "json")
+      )
     end
+  end
 
-    it "accepts a key that is not a string, as rbs does" do
-      file.write("? [a, b]\n: 1\ngems: []\n")
-      expect(sync).to eq([["json"], []])
-    end
+  context "when a gems entry is not a map" do
+    before { file.write("gems:\n  - json\n") }
 
-    it "accepts a symbol value, as rbs does" do
-      file.write("path: :collection\ngems: []\n")
-      sync
-      expect(YAML.load_file(file, permitted_classes: [Symbol])).to include("path" => :collection)
-    end
-
-    it "keeps an entry for a retired library that carries its own settings" do
-      file.write("gems:\n  - name: logger\n    ignore: true\n")
-      expect(sync([])).to eq([[], []])
-    end
-
-    it "leaves the file alone when it keeps a retired library's entry" do
-      file.write("gems:\n  - name: logger\n    ignore: true\n")
-      expect { sync([]) }.not_to(change { read(file) })
-    end
-
-    it "adds several libraries in the order given" do
-      file.write("gems: []\n")
-      sync(%w[io-console json socket])
-      expect(YAML.load_file(file)["gems"].map { it["name"] }).to eq(%w[io-console json socket])
-    end
-
-    it "returns what it added and removed" do
-      file.write("gems:\n  - name: erb\n")
-      expect(sync).to eq([["json"], ["erb"]])
+    it "raises naming the file and the entry" do
+      expect { collection.names }.to raise_error(
+        described_class::Invalid, %(#{file}: each "gems" entry must be a map like "name: json", got "json")
+      )
     end
   end
 end

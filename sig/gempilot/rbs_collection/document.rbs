@@ -1,0 +1,41 @@
+module Gempilot
+  class RBSCollection
+    class Document
+      extend Forwardable
+
+      EMPTY: String
+      NOT_A_MAP: String
+      MANY_DOCUMENTS: String
+      REPEATED_KEYS: String
+
+      @path: Pathname
+      @settings: Hash[String, untyped]
+      @outline: Outline
+      @text: String
+
+      def initialize: (Pathname | String path) -> void
+
+      def []: (String key) -> untyped
+
+      def write: (Hash[String, untyped] updates) -> void
+
+      def name: () -> String
+
+      def refuse: (String problem, untyped value) -> bot
+
+      private
+
+      attr_reader path: Pathname
+
+      def settings: () -> Hash[String, untyped]
+
+      def refuse_lossy_rewrite: () -> void
+
+      def loaded_map: () -> Hash[String, untyped]
+
+      def outline: () -> Outline
+
+      def text: () -> String
+    end
+  end
+end

@@ -11,6 +11,8 @@ module Gempilot
 
     def names: () -> Array[String]
 
+    def excluding?: () -> bool
+
     private
 
     def library_name: (String path) -> String?
