@@ -1,3 +1,4 @@
+require "tempfile"
 require "yaml"
 
 module Gempilot
@@ -38,10 +39,11 @@ module Gempilot
       end
 
       ## Writes the file with +updates+ in place of the settings they name, and returns the
-      ## file. The rewrite drops the file's comments and reformats it.
+      ## file. The rewrite replaces the file whole, keeping its permissions and any symlink to
+      ## it, and drops its comments and formatting.
       def write(updates)
         merged = settings.merge(updates)
-        path.write(YAML.dump(merged))
+        replace(YAML.dump(merged))
         @settings = Ractor.make_shareable(merged, copy: true)
         self
       end
@@ -49,6 +51,23 @@ module Gempilot
       private
 
       attr_reader :path
+
+      # A temporary file beside the target, renamed over it, so a write that stops part way
+      # leaves the old file whole.
+      def replace(content)
+        Tempfile.create([target.basename.to_s, ".tmp"], target.dirname) do |temp|
+          temp.write(content)
+          temp.fsync
+          temp.chmod(mode)
+          File.rename(temp.path, target)
+        end
+      end
+
+      # The file the path names, through any symlink.
+      def target = path.exist? ? path.realpath : path
+
+      # The file's permissions, or a new file's.
+      def mode = target.exist? ? target.stat.mode & 0o7777 : 0o666 & ~File.umask
 
       def refuse(problem, value)
         raise Invalid, "#{path}: #{problem}, got #{value.inspect}"

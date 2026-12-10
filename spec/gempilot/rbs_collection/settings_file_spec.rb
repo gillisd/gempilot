@@ -1,6 +1,8 @@
 require "spec_helper"
 
 RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
+  include FileHelpers
+
   subject(:settings_file) { described_class.new(file) }
 
   let(:file) { Pathname("rbs_collection.yaml") }
@@ -162,6 +164,39 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
 
     it "returns the file" do
       expect(settings_file.write("gems" => [])).to be(settings_file)
+    end
+
+    it "replaces the file whole instead of rewriting it in place" do
+      expect { settings_file.write("gems" => []) }.to(change { file.stat.ino })
+    end
+
+    it "keeps the file's permissions" do
+      file.chmod(0o640)
+      settings_file.write("gems" => [])
+      expect(file.stat.mode & 0o7777).to eq(0o640)
+    end
+
+    it "leaves no other file beside it" do
+      settings_file.write("gems" => [])
+      expect(Pathname.pwd.children).to eq([file.expand_path])
+    end
+
+    context "when the file is a symlink" do
+      before do
+        Pathname("real.yaml").write(read(file))
+        file.delete
+        file.make_symlink("real.yaml")
+      end
+
+      it "keeps the symlink" do
+        settings_file.write("gems" => [])
+        expect(file).to be_symlink
+      end
+
+      it "writes the file the symlink points to" do
+        settings_file.write("gems" => [{ "name" => "json" }])
+        expect(YAML.load_file("real.yaml")["gems"]).to eq([{ "name" => "json" }])
+      end
     end
 
     context "when a setting is a symbol" do

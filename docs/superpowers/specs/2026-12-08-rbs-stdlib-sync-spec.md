@@ -48,7 +48,8 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # a list of maps. A "plain" entry is exactly { "name" => <string> }. Every other key
 # in the file (sources, path, ...) is written back unchanged. When the gems: list is
 # unchanged the file is not written, so its comments and formatting stay as they are.
-# When it is written, YAML.dump drops comments (a known limit).
+# When it is written, YAML.dump drops comments (a known limit), and a temporary file beside it is
+# renamed over it, so a write that stops part way leaves the old file whole.
 # Owners: Gempilot::StdlibSync.new(collection, requires:, stdlib:).call → its changes, applied, then the
 # collection saved (RBSCollection::Addition / RBSCollection::Removal; each #to_s is an output line).
 # Gempilot::RBSCollection is the gems: list (RBSCollection::Entry values, equal by settings); its #save
@@ -222,6 +223,8 @@ unit_specs:
       - "#gems" after a write is the list written
       - it keeps none of the objects it was given: changing the list afterwards does not reach "#gems"
       - it returns the file
+      - it replaces the file whole (a temporary file renamed over it): the inode changes, the
+        permissions stay, a symlink stays and its target gets the new content, no file is left beside it
       - "path: :collection" is written back as the Symbol :collection
     "#name": '"rbs_collection.yaml"'
 
@@ -356,5 +359,4 @@ cleanup:
 #   - keeping YAML comments when the file does change
 #   - an exe/ script without a shebang (not recognized as Ruby; use a ruby shebang)
 #   - prefix over-match: require "net/http/persistent" adds net-http
-#   - atomic writes (an interrupted write can leave an empty file, which then raises the empty-file error)
 ```
