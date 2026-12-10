@@ -1,5 +1,3 @@
-require "forwardable"
-
 module Gempilot
   ## The +gems:+ list of a gem's +rbs_collection.yaml+, as Entry objects. Changes stay in
   ## memory until #save writes the list back beside the file's other settings.
@@ -15,28 +13,35 @@ module Gempilot
   ##   YAML.load_file("rbs_collection.yaml")
   ##   # => {"path" => ".gem_rbs_collection", "gems" => [{"name" => "erb"}, {"name" => "json"}]}
   class RBSCollection
-    extend Forwardable
     include Enumerable
 
     ## Raised, naming the file, for an +rbs_collection.yaml+ that rbs can't use as settings or
     ## that a rewrite would lose content from.
     class Invalid < StandardError; end
 
-    def_delegator :entries, :each
-    def_delegator :settings_file, :name, :to_s
-
     def initialize(file)
       @settings_file = SettingsFile.new(file)
     end
 
+    ## Yields each entry and returns the collection; without a block, returns an Enumerator.
+    def each(&block)
+      return enum_for(:each) unless block
+
+      gems.each(&block)
+      self
+    end
+
+    ## The file's name, without its directory.
+    def to_s = settings_file.name
+
     def names = map(&:name)
 
     def add(name)
-      entries << Entry.named(name)
+      gems << Entry.named(name)
     end
 
     def delete(entry)
-      entries.delete(entry)
+      gems.delete(entry)
     end
 
     def save
@@ -47,8 +52,8 @@ module Gempilot
 
     attr_reader :settings_file
 
-    def entries
-      @entries ||= settings_file.gems.map { Entry.new(it) }
+    def gems
+      @gems ||= settings_file.gems.map { Entry.new(it) }
     end
   end
 end

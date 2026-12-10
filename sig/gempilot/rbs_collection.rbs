@@ -1,6 +1,5 @@
 module Gempilot
   class RBSCollection
-    extend Forwardable
     include Enumerable[Entry]
 
     # A change StdlibSync makes to a collection: Addition or Removal.
@@ -14,12 +13,12 @@ module Gempilot
     end
 
     @settings_file: SettingsFile
-    @entries: Array[Entry]
+    @gems: Array[Entry]
 
     def initialize: (Pathname | String file) -> void
 
-    def each: () { (Entry entry) -> void } -> void
-            | () -> Enumerator[Entry, void]
+    def each: () { (Entry entry) -> void } -> self
+            | () -> Enumerator[Entry, self]
 
     def to_s: () -> String
 
@@ -35,6 +34,6 @@ module Gempilot
 
     attr_reader settings_file: SettingsFile
 
-    def entries: () -> Array[Entry]
+    def gems: () -> Array[Entry]
   end
 end

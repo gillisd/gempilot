@@ -15,4 +15,3 @@ gems:
 - name: shellwords
 - name: strscan
 - name: yaml
-- name: forwardable

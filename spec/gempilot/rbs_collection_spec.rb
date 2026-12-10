@@ -13,6 +13,21 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
     it "yields each entry of the gems list" do
       expect(collection.map(&:settings)).to eq([{ "name" => "erb" }, { "name" => "tsort", "ignore" => true }])
     end
+
+    it "returns the collection" do
+      expect(collection.each { nil }).to be(collection)
+    end
+
+    it "gives an enumerator without a block" do
+      expect(collection.each).to be_an(Enumerator)
+    end
+  end
+
+  describe "#entries" do
+    it "lists the entries without handing out the collection's own list" do
+      collection.entries.clear
+      expect(collection.names).to eq(%w[erb tsort])
+    end
   end
 
   describe "#names" do
