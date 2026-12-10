@@ -118,6 +118,17 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       expect(settings_file.gems).to eq([{ "name" => "json" }])
     end
 
+    it "keeps none of the objects it was given" do
+      list = [{ "name" => "json" }]
+      settings_file.write("gems" => list)
+      list << "junk"
+      expect(settings_file.gems).to eq([{ "name" => "json" }])
+    end
+
+    it "returns the file" do
+      expect(settings_file.write("gems" => [])).to be(settings_file)
+    end
+
     context "when a setting is a symbol" do
       before { file.write("path: :collection\ngems: []\n") }
 

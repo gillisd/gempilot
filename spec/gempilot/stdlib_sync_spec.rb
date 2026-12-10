@@ -128,6 +128,20 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
         sync.call
         expect(listed_names).to eq(["json"])
       end
+
+      it "says it removed the library once" do
+        expect(sync.call.map(&:to_s)).to eq(
+          ["Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it"],
+        )
+      end
+    end
+
+    context "when an entry's name is null or not a string" do
+      before { file.write("gems:\n  - name: json\n  - name:\n  - name: 123\n") }
+
+      it "leaves the file as it is" do
+        expect { sync.call }.not_to(change { read(file) })
+      end
     end
 
     context "when the collection already lists what the gem requires" do

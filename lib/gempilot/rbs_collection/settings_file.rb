@@ -36,12 +36,13 @@ module Gempilot
         Ractor.make_shareable(list, copy: true)
       end
 
-      ## Writes the file with +updates+ in place of the settings they name. The rewrite drops
-      ## the file's comments and reformats it.
+      ## Writes the file with +updates+ in place of the settings they name, and returns the
+      ## file. The rewrite drops the file's comments and reformats it.
       def write(updates)
         merged = settings.merge(updates)
         path.write(YAML.dump(merged))
-        @settings = merged
+        @settings = Ractor.make_shareable(merged, copy: true)
+        self
       end
 
       private

@@ -164,7 +164,8 @@ unit_specs:
       - {name: json, ignore: false} listed → no changes   # a required library's entry with its own settings
       - json and steep listed → no changes                # steep is not stdlib
       - "# Keep this comment" then json listed → file bytes unchanged
-      - json, erb and erb listed → the file lists only json   # both copies go
+      - json, erb and erb listed → the file lists only json, and one "Removed erb ..." line   # both copies go
+      - json, a null name and name 123 listed → file bytes unchanged   # not plain, so never passed to RBSStdlib
       - erb and steep listed, lib requires socket, json and io/console
           → "Added io-console ...", "Added json ...", "Added socket ...", then "Removed erb ...";
             the file lists steep, io-console, json, socket in that order
@@ -210,6 +211,8 @@ unit_specs:
       - replaces the settings it is given and keeps the others
       - write("path" => "elsewhere") then write("gems" => [{name: json}]) → the file keeps both
       - "#gems" after a write is the list written
+      - it keeps none of the objects it was given: changing the list afterwards does not reach "#gems"
+      - it returns the file
       - "path: :collection" is written back as the Symbol :collection
     "#name": '"rbs_collection.yaml"'
 
@@ -329,8 +332,8 @@ cleanup:
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
   - sig/ updated for RBSStdlib, GemRequires, StdlibSync, RBSCollection
     (with the _Change interface) and its SettingsFile, Outline, Entry, Addition and Removal
-  - sig/ loads with only core and prism (spec/signatures_spec.rb): it names no stdlib library such as
-    Forwardable, so a gem that bundles gempilot can validate its own signatures
+  - sig/ loads with only rbs core and prism (spec/signatures_spec.rb): it names nothing outside them,
+    no stdlib library such as Forwardable, so a gem that bundles gempilot can validate its own signatures
 
 # Out of scope
 #   - requires computed at runtime, autoload, Kernel.require with a receiver

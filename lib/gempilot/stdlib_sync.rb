@@ -34,7 +34,7 @@ module Gempilot
     end
 
     def removals
-      collection.select(&:plain?).filter_map { removal(it) }
+      collection.select(&:plain?).uniq.filter_map { removal(it) }
     end
 
     def removal(entry)

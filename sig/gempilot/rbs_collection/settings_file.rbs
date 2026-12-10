@@ -19,7 +19,7 @@ module Gempilot
 
       def gems: () -> Array[Hash[String, untyped]]
 
-      def write: (Hash[String, untyped] updates) -> void
+      def write: (Hash[String, untyped] updates) -> self
 
       private
 

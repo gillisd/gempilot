@@ -16,7 +16,7 @@ module Gempilot
     private_constant :DEPRECATED
 
     def include?(name)
-      !retired?(name) && !RBS::Collection::Sources::Stdlib.instance.has?(name, nil).nil?
+      !retired?(name) && !stdlib_source.has?(name, nil).nil?
     end
 
     def retired?(name)
@@ -32,10 +32,15 @@ module Gempilot
     def resolve(path)
       candidates = [Gem.find_default_spec(path)&.name, Gem::Specification.find_by_path(path)&.name,
                     *hyphenated_prefixes(path), path.split("/").first]
-      candidates.find { include?(it) }
+      candidates.compact.find { include?(it) }
     end
 
     private
+
+    def stdlib_source
+      require "rbs"
+      RBS::Collection::Sources::Stdlib.instance
+    end
 
     def retired_names
       @retired_names ||= begin
