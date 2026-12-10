@@ -182,6 +182,14 @@ RSpec.describe Gempilot::RBSCollection::Outline do
       end
     end
 
+    context "with << holding a map tagged as a string, given twice" do
+      let(:text) { "<<: !!str {str: a}\n<<: !!str {str: b}\n" }
+
+      it "lists it, since Psych loads each as a string, not a map to merge" do
+        expect(repeated_keys).to eq(["<<"])
+      end
+    end
+
     context "with a list at the top" do
       let(:text) { "- name: json\n- name: json\n" }
 
@@ -195,6 +203,48 @@ RSpec.describe Gempilot::RBSCollection::Outline do
 
       it "has none" do
         expect(repeated_keys).to be_empty
+      end
+    end
+  end
+
+  describe "#ordered_map_tags" do
+    context "with an ordered map" do
+      let(:text) { "x: !!omap [{a: 1}]\n" }
+
+      it "lists its tag" do
+        expect(outline.ordered_map_tags).to eq(["tag:yaml.org,2002:omap"])
+      end
+    end
+
+    context "with an ordered map under the local tag" do
+      let(:text) { "x: !omap [{a: 1}]\n" }
+
+      it "lists its tag" do
+        expect(outline.ordered_map_tags).to eq(["!omap"])
+      end
+    end
+
+    context "with an ordered map nested in a gems entry" do
+      let(:text) { "gems:\n  - name: json\n    x: [{y: !!omap [{a: 1}]}]\n" }
+
+      it "lists its tag" do
+        expect(outline.ordered_map_tags).to eq(["tag:yaml.org,2002:omap"])
+      end
+    end
+
+    context "with a string tagged !!omap" do
+      let(:text) { "x: !!omap foo\n" }
+
+      it "has none, since Psych loads it as a string" do
+        expect(outline.ordered_map_tags).to be_empty
+      end
+    end
+
+    context "with no ordered map" do
+      let(:text) { "gems: []\n" }
+
+      it "has none" do
+        expect(outline.ordered_map_tags).to be_empty
       end
     end
   end

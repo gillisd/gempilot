@@ -20,8 +20,8 @@ module Gempilot
       NOT_A_LIST = '"gems" must be a list of entries like "- name: json"'.freeze
       ENTRY_NOT_A_MAP = 'each "gems" entry must be a map like "name: json"'.freeze
       UNLOADABLE = "the file holds YAML that rbs does not load".freeze
-      ORDERED_MAP = "the file must not use ordered maps (!!omap), which Psych loads keeping one key and value per entry"
-                    .freeze
+      ORDERED_MAP = "the file must not use ordered maps (!!omap), which Psych loads keeping one key and value per " \
+                    "entry: write a plain map instead".freeze
       private_constant :EMPTY, :NOT_A_MAP, :MANY_DOCUMENTS, :REPEATED_KEYS, :NOT_A_LIST, :ENTRY_NOT_A_MAP, :UNLOADABLE,
                        :ORDERED_MAP
 
@@ -89,7 +89,7 @@ module Gempilot
           YAML.safe_load(yaml, permitted_classes: [Symbol], filename: path.to_s)
         rescue Psych::SyntaxError
           raise
-        rescue StandardError => e
+        rescue StandardError, SystemStackError => e
           refuse(UNLOADABLE, e.message)
         end
       end

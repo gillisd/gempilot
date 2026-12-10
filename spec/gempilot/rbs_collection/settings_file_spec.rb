@@ -151,13 +151,20 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
     context "with an ordered map" do
       let(:message) do
         "#{file}: the file must not use ordered maps (!!omap), which Psych loads keeping one key and value " \
-          "per entry, got [\"tag:yaml.org,2002:omap\"]"
+          "per entry: write a plain map instead, got [\"tag:yaml.org,2002:omap\"]"
       end
 
-      it "raises, since Psych loads it keeping one key and value per entry" do
+      it "raises, saying to write a plain map instead" do
         file.write("gems: []\nx: !!omap [{a: 1}]\n")
         expect { settings_file.gems }.to raise_error(Gempilot::RBSCollection::Invalid, message)
       end
+    end
+
+    it "raises for an ordered map under the local tag, nested in a gems entry" do
+      file.write("gems:\n  - name: json\n    x: [{y: !omap [{a: 1}, {a: 2}]}]\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, a_string_ending_with(%(write a plain map instead, got ["!omap"]))
+      )
     end
 
     it "raises naming the file for a value tagged as a type it can't hold" do
@@ -165,6 +172,14 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       expect { settings_file.gems }.to raise_error(
         Gempilot::RBSCollection::Invalid,
         a_string_starting_with("#{file}: the file holds YAML that rbs does not load, got"),
+      )
+    end
+
+    it "raises naming the file for YAML nested deeper than the loader's stack" do
+      file.write("gems: []\nx: #{"[" * 2_000}#{"]" * 2_000}\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid,
+        %(#{file}: the file holds YAML that rbs does not load, got "stack level too deep"),
       )
     end
 

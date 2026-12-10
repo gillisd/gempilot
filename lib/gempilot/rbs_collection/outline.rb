@@ -9,8 +9,9 @@ module Gempilot
     ##   outline = Gempilot::RBSCollection::Outline.new("gems: []\ngems: []\n", filename: "rbs_collection.yaml") do
     ##     YAML.safe_load(it)
     ##   end
-    ##   outline.document_count # => 1
-    ##   outline.repeated_keys  # => ["gems"]
+    ##   outline.document_count   # => 1
+    ##   outline.repeated_keys    # => ["gems"]
+    ##   outline.ordered_map_tags # => []
     class Outline
       STRING_TAG = "tag:yaml.org,2002:str".freeze
       ORDERED_MAP_TAGS = ["tag:yaml.org,2002:omap", "!omap"].freeze
@@ -29,7 +30,7 @@ module Gempilot
       def repeated_keys = nodes.grep(Psych::Nodes::Mapping).flat_map { repeats(keys_of(it)) }.uniq
 
       ## The ordered-map tags (+!!omap+) the first document uses.
-      def ordered_map_tags = nodes.map(&:tag).select { ORDERED_MAP_TAGS.include?(it) }.uniq
+      def ordered_map_tags = nodes.grep(Psych::Nodes::Sequence).map(&:tag).select { ORDERED_MAP_TAGS.include?(it) }.uniq
 
       private
 

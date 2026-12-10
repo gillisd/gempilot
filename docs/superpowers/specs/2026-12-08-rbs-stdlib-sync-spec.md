@@ -77,12 +77,15 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   gems entry not a map → 'each "gems" entry must be a map like "name: json"'
 #   empty, null or false → "the file is empty: delete it so rbs collection init writes a fresh one"
 #   YAML rbs does not load: anything other than a syntax error that its loader raises, such as an
-#                          alias, a class such as Date, !!float abc, or !!str on a map
+#                          alias, a class such as Date, !!float abc, !!str on a map, or nesting
+#                          deeper than its stack (a SystemStackError)
 #                          → "the file holds YAML that rbs does not load"   (value: Psych's message)
 #   several documents    → "the file must hold one YAML document"   (value: the count; counted
 #                          before loading, which reads only the first document)
 #   an ordered map (!!omap) → "the file must not use ordered maps (!!omap), which Psych loads keeping
-#                          one key and value per entry"              (value: the tags found)
+#                          one key and value per entry: write a plain map instead"
+#                          (value: the tags found on lists, at any depth; Psych loads a string
+#                          tagged !!omap as a string, so it is not counted)
 #   a key given twice in a map → "each setting must appear once"    (value: the repeated keys;
 #                          every map of the first document is checked, top level and nested, even
 #                          when nothing needs writing, so the result does not depend on the gem's
@@ -238,8 +241,12 @@ unit_specs:
       - "ratio: !!float abc\ngems: []\n" → '<path>: the file holds YAML that rbs does not load, got
           "invalid value for Float(): \"abc\""'
       - "gems: []\nx: !!str {a: 1}\n" → '<path>: the file holds YAML that rbs does not load, got …'
-      - "gems: []\nx: !!omap [{a: 1}]\n" → '<path>: the file must not use ordered maps (!!omap), …, got
+      - "gems: []\nx: !!omap [{a: 1}]\n" → '<path>: the file must not use ordered maps (!!omap), …: write a
+          plain map instead, got
           ["tag:yaml.org,2002:omap"]'
+      - an !omap list inside a gems entry → the same message, got ["!omap"]
+      - "x: " then 2,000 nested lists → '<path>: the file holds YAML that rbs does not load, got
+          "stack level too deep"'
       - "---\n---\ngems:\n- name: json\n" → "<path>: the file must hold one YAML document, got 2"
       - two merge keys (<<: {path: …} then <<: {sources: []}) → read, as rbs reads them
       - "gems:\n- name: steep\n<<: {gems: [{name: erb}]}\n" → '<path>: each setting must appear once, got ["gems"]'
@@ -267,7 +274,8 @@ unit_specs:
       map that itself merges a key, a binary key decoding to <<, and a merged list holding an ordered
       map count too; a symbol key spelled <<, !!str <<, << holding [1], or << holding a non-empty
       !!omap counts as a plain key; << holding an empty !!omap merges nothing
-    - ordered_map_tags lists the !!omap tags the first document uses
+    - ordered_map_tags: !!omap and the local !omap on a list, at any depth (also inside a gems entry)
+      → their tags; a string tagged !!omap, or none → []
     - built without a block that loads YAML → ArgumentError
     - a top-level list of distinct maps, no documents → []
     - "gems: [\n" → Psych::SyntaxError naming the file
