@@ -151,6 +151,13 @@ RSpec.describe Gempilot::GemRequires, :tmpdir do
       expect(requires.paths).to eq(["json"])
     end
 
+    it "skips a file one exclude glob, given as a string, matches" do
+      requires = described_class.new(root, exclude: "lib/my_gem/templates/**/*.rb")
+      write_source("lib/my_gem/templates/migration.rb", %(<%= name %>\nrequire "socket"\n))
+      write_source("lib/my_gem.rb", %(require "json"\n))
+      expect(requires.paths).to eq(["json"])
+    end
+
     context "with a brace glob in exclude" do
       subject(:gem_requires) { described_class.new(root, exclude: ["lib/my_gem/{templates,generators}/**/*.rb"]) }
 

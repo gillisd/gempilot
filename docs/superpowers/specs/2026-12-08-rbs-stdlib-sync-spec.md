@@ -82,7 +82,7 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #
 # A source Prism cannot parse → Gempilot::GemRequires::ParseError,
 #   message "<path relative to root>:<line>: <prism message>". Its requires are never dropped silently.
-# Excluding files: RBSTask.new(stdlib_exclude: glob or [globs]) → GemRequires.new(root, exclude: Array(globs)).
+# Excluding files: RBSTask.new(stdlib_exclude: glob or [globs]) → GemRequires.new(root, exclude: glob or [globs]).
 #   Globs are relative to root, matched with File.fnmatch?(glob, path, FNM_PATHNAME | FNM_EXTGLOB).
 #   An excluded file is never parsed, so it cannot raise ParseError (e.g. an ERB template saved as .rb).
 # If rbs is not in the bundle, the LoadError from require "rbs" propagates (rbs:collection:init
@@ -114,7 +114,7 @@ unit_specs:
       - "English", "ruby2_keywords", "rake", "my_gem/version" → nil
 
   Gempilot::GemRequires:
-    # new(root, exclude: []) — the paths the gem's own code requires; it knows nothing of stdlib.
+    # new(root, exclude: []) — exclude is one glob or a list. The paths the gem's own code requires; it knows nothing of stdlib.
     # Scans root/lib/**/*.{rb,rake} (files only) and root/exe/* files whose first line matches
     # /\A#!.*ruby/ (env ruby, /usr/bin/ruby -w, ruby3.4, jruby), minus files exclude matches.
     # Counts only `require "<literal>"` with no receiver, at ANY depth.

@@ -17,7 +17,7 @@ module Gempilot
 
     def initialize(root, exclude: [])
       @root = Pathname(root)
-      @exclude = exclude
+      @exclude = Array(exclude)
     end
 
     def paths

@@ -6,7 +6,7 @@ module Gempilot
     @root: Pathname
     @exclude: Array[String]
 
-    def initialize: (Pathname | String root, ?exclude: Array[String]) -> void
+    def initialize: (Pathname | String root, ?exclude: String | Array[String]) -> void
 
     def paths: () -> Array[String]
 

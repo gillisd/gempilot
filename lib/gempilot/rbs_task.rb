@@ -27,7 +27,7 @@ module Gempilot
     def initialize(root: Dir.pwd, stdlib_exclude: [])
       super()
       @root = Pathname(root)
-      @stdlib_exclude = Array(stdlib_exclude)
+      @stdlib_exclude = stdlib_exclude
       define_tasks
     end
 
