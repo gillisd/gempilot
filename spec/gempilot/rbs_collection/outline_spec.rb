@@ -5,6 +5,10 @@ RSpec.describe Gempilot::RBSCollection::Outline do
     described_class.new(text, filename: "rbs_collection.yaml") { YAML.safe_load(it, permitted_classes: [Symbol]) }
   end
 
+  it "needs a block that loads YAML" do
+    expect { described_class.new("a: 1\n", filename: "rbs_collection.yaml") }.to raise_error(ArgumentError)
+  end
+
   describe "#document_count" do
     context "with two documents" do
       let(:text) { "gems: []\n---\nfoo: 1\n" }
@@ -127,6 +131,54 @@ RSpec.describe Gempilot::RBSCollection::Outline do
 
       it "lists it" do
         expect(repeated_keys).to eq(["<<"])
+      end
+    end
+
+    context "with << tagged as a string, given twice" do
+      let(:text) { "!!str <<: {a: 1}\n!!str <<: {b: 2}\n" }
+
+      it "lists it, since Psych merges no string-tagged <<" do
+        expect(repeated_keys).to eq(["<<"])
+      end
+    end
+
+    context "with << holding a list with an item that is not a map, given twice" do
+      let(:text) { "<<: [1]\n<<: [2]\n" }
+
+      it "lists it, since Psych merges only lists of maps" do
+        expect(repeated_keys).to eq(["<<"])
+      end
+    end
+
+    context "with a merged map that itself merges a key the outer map repeats" do
+      let(:text) { "<<: {<<: {a: 1}}\na: 2\n" }
+
+      it "lists it" do
+        expect(repeated_keys).to eq(["a"])
+      end
+    end
+
+    context "with a binary key that decodes to <<" do
+      let(:text) { "!!binary PDw=: {a: 1}\na: 2\n" }
+
+      it "treats it as a merge, as Psych does" do
+        expect(repeated_keys).to eq(["a"])
+      end
+    end
+
+    context "with a merged list holding an ordered map that repeats a later key" do
+      let(:text) { "<<: [!!omap [{gems: [{name: lost}]}]]\ngems: [{name: kept}]\n" }
+
+      it "lists it" do
+        expect(repeated_keys).to eq(["gems"])
+      end
+    end
+
+    context "with << holding an empty ordered map, given twice" do
+      let(:text) { "<<: !!omap []\n<<: !!omap []\ngems: []\n" }
+
+      it "has none, since Psych merges nothing from either" do
+        expect(repeated_keys).to be_empty
       end
     end
 

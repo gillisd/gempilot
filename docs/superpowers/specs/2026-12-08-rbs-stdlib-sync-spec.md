@@ -76,20 +76,24 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   gems: not a list     → '"gems" must be a list of entries like "- name: json"'
 #   gems entry not a map → 'each "gems" entry must be a map like "name: json"'
 #   empty, null or false → "the file is empty: delete it so rbs collection init writes a fresh one"
-#   YAML rbs does not load (an alias, a class such as Date, a tagged value such as !!float abc that
-#                          can't convert) → "the file holds YAML that rbs does not load"
-#                                                                (value: Psych's message)
+#   YAML rbs does not load: anything other than a syntax error that its loader raises, such as an
+#                          alias, a class such as Date, !!float abc, or !!str on a map
+#                          → "the file holds YAML that rbs does not load"   (value: Psych's message)
 #   several documents    → "the file must hold one YAML document"   (value: the count; counted
 #                          before loading, which reads only the first document)
+#   an ordered map (!!omap) → "the file must not use ordered maps (!!omap), which Psych loads keeping
+#                          one key and value per entry"              (value: the tags found)
 #   a key given twice in a map → "each setting must appear once"    (value: the repeated keys;
 #                          every map of the first document is checked, top level and nested, even
 #                          when nothing needs writing, so the result does not depend on the gem's
 #                          requires; keys are compared as rbs loads them, so "1" and 1 differ,
 #                          'gems' and gems match, and a list key given twice is refused; a merge
-#                          key (<< with a map or a list of maps, as Psych reads one) counts the keys
-#                          it brings in, since Psych merges them over the keys before it)
-#   The last two would otherwise lose content on rewrite: rbs reads only the first document
-#   and the last of repeated keys.
+#                          key counts the keys of what it merges in, since Psych merges them over the
+#                          keys before it. A merge key is decided as Psych decides one: a key that
+#                          loads as "<<", not tagged !!str, whose value loads as a map or as a list
+#                          of maps; any other << is a plain key)
+#   The last three would otherwise lose content on rewrite: rbs reads only the first document,
+#   one key and value of each ordered-map entry, and the last of repeated keys.
 #   YAML that does not parse → Psych::SyntaxError, whose message names the file.
 #
 # A source Prism cannot parse → Gempilot::GemRequires::ParseError,
@@ -233,6 +237,9 @@ unit_specs:
           "Tried to load unspecified class: Date"'
       - "ratio: !!float abc\ngems: []\n" → '<path>: the file holds YAML that rbs does not load, got
           "invalid value for Float(): \"abc\""'
+      - "gems: []\nx: !!str {a: 1}\n" → '<path>: the file holds YAML that rbs does not load, got …'
+      - "gems: []\nx: !!omap [{a: 1}]\n" → '<path>: the file must not use ordered maps (!!omap), …, got
+          ["tag:yaml.org,2002:omap"]'
       - "---\n---\ngems:\n- name: json\n" → "<path>: the file must hold one YAML document, got 2"
       - two merge keys (<<: {path: …} then <<: {sources: []}) → read, as rbs reads them
       - "gems:\n- name: steep\n<<: {gems: [{name: erb}]}\n" → '<path>: each setting must appear once, got ["gems"]'
@@ -244,7 +251,8 @@ unit_specs:
       - "#gems" after a write is the list written
       - it keeps none of the objects it was given: changing the list afterwards does not reach "#gems"
       - it returns the file
-      - it writes in place: the file's inode stays, and a read-only file raises Errno::EACCES
+      - it writes in place: the file's inode stays, a hard link shares the new content, a symlink stays
+        and its target gets the new content, and a read-only file raises Errno::EACCES
       - "path: :collection" is written back as the Symbol :collection
     "#name": '"rbs_collection.yaml"'
 
@@ -255,8 +263,12 @@ unit_specs:
     - a list key given twice → [["a", "b"]]; a key repeated inside a gems entry → ["ignore"]
     - "'gems': []\ngems: []\n" → ["gems"]; '"1": a' then '1: b' → []
     - two merge keys with maps in one map → []; "<<: 1\n<<: 2\n" (not a merge) → ["<<"]
-    - a merged map (or list of maps) giving a key the map or another merge gives → that key; a symbol
-      key spelled <<, or << with a tagged list Psych does not merge, counts as a plain key
+    - a merged map (or list of maps) giving a key the map or another merge gives → that key; a merged
+      map that itself merges a key, a binary key decoding to <<, and a merged list holding an ordered
+      map count too; a symbol key spelled <<, !!str <<, << holding [1], or << holding a non-empty
+      !!omap counts as a plain key; << holding an empty !!omap merges nothing
+    - ordered_map_tags lists the !!omap tags the first document uses
+    - built without a block that loads YAML → ArgumentError
     - a top-level list of distinct maps, no documents → []
     - "gems: [\n" → Psych::SyntaxError naming the file
 

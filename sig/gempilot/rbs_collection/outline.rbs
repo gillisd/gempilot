@@ -1,6 +1,9 @@
 module Gempilot
   class RBSCollection
     class Outline
+      STRING_TAG: String
+      ORDERED_MAP_TAGS: Array[String]
+
       # A Psych::Nodes::Stream: rbs's psych signatures do not declare Psych::Nodes.
       @stream: untyped
       @load: ^(String yaml) -> untyped
@@ -11,21 +14,21 @@ module Gempilot
 
       def repeated_keys: () -> Array[untyped]
 
+      def ordered_map_tags: () -> Array[String]
+
       private
 
       attr_reader stream: untyped
 
       attr_reader load: ^(String yaml) -> untyped
 
-      def maps: () -> Array[untyped]
+      def nodes: () -> Array[untyped]
 
       def keys_of: (untyped map) -> Array[untyped]
 
-      def merged_keys: (untyped value) -> Array[untyped]
+      def keys_given: (untyped key, untyped value) -> Array[untyped]
 
-      def merge?: (untyped key, untyped value) -> bool
-
-      def mergeable?: (untyped value) -> bool
+      def merged_maps: (untyped name, untyped key, untyped value) -> Array[Hash[untyped, untyped]]?
 
       def repeats: (Array[untyped] keys) -> Array[untyped]
 

@@ -20,8 +20,8 @@ RSpec.describe "gempilot's signatures" do
       dir.mkpath
       (dir / "Gemfile").write(<<~GEMFILE)
         source "https://rubygems.org"
-        gem "rbs", "~> 3.9.0"
-        gem "tsort"
+        gem "rbs", "3.9.5"
+        gem "tsort" # rbs 3.9 requires it, and Ruby 4.1 drops it from the default gems
         gem "gempilot", path: "#{InstalledGempilot::ROOT}"
       GEMFILE
       next if Gempilot::Shell.capture("bundle", "check", env: bundle, unbundled: true).success?
@@ -30,7 +30,7 @@ RSpec.describe "gempilot's signatures" do
     end
 
     it "load with only rbs core and the stdlib sig/manifest.yaml declares" do
-      expect(validate(env: bundle, unbundled: true)).to be_success
+      expect(validate(env: bundle, chdir: dir, unbundled: true)).to be_success
     end
   end
 end

@@ -148,6 +148,26 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       )
     end
 
+    context "with an ordered map" do
+      let(:message) do
+        "#{file}: the file must not use ordered maps (!!omap), which Psych loads keeping one key and value " \
+          "per entry, got [\"tag:yaml.org,2002:omap\"]"
+      end
+
+      it "raises, since Psych loads it keeping one key and value per entry" do
+        file.write("gems: []\nx: !!omap [{a: 1}]\n")
+        expect { settings_file.gems }.to raise_error(Gempilot::RBSCollection::Invalid, message)
+      end
+    end
+
+    it "raises naming the file for a value tagged as a type it can't hold" do
+      file.write("gems: []\nx: !!str {a: 1}\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid,
+        a_string_starting_with("#{file}: the file holds YAML that rbs does not load, got"),
+      )
+    end
+
     it "raises for a gems list that is not a list" do
       file.write("gems: json\n")
       expect { settings_file.gems }.to raise_error(
@@ -201,6 +221,15 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       skip "root can write a read-only file" if Process.euid.zero?
       file.chmod(0o444)
       expect { settings_file.write("gems" => []) }.to raise_error(Errno::EACCES)
+    end
+
+    context "when the file has a hard link" do
+      before { File.link(file, "linked.yaml") }
+
+      it "writes the content the link shares" do
+        settings_file.write("gems" => [{ "name" => "json" }])
+        expect(YAML.load_file("linked.yaml")["gems"]).to eq([{ "name" => "json" }])
+      end
     end
 
     context "when the file is a symlink" do

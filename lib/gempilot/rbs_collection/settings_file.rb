@@ -20,7 +20,10 @@ module Gempilot
       NOT_A_LIST = '"gems" must be a list of entries like "- name: json"'.freeze
       ENTRY_NOT_A_MAP = 'each "gems" entry must be a map like "name: json"'.freeze
       UNLOADABLE = "the file holds YAML that rbs does not load".freeze
-      private_constant :EMPTY, :NOT_A_MAP, :MANY_DOCUMENTS, :REPEATED_KEYS, :NOT_A_LIST, :ENTRY_NOT_A_MAP, :UNLOADABLE
+      ORDERED_MAP = "the file must not use ordered maps (!!omap), which Psych loads keeping one key and value per entry"
+                    .freeze
+      private_constant :EMPTY, :NOT_A_MAP, :MANY_DOCUMENTS, :REPEATED_KEYS, :NOT_A_LIST, :ENTRY_NOT_A_MAP, :UNLOADABLE,
+                       :ORDERED_MAP
 
       def initialize(path)
         @path = Pathname(path)
@@ -62,10 +65,13 @@ module Gempilot
       # rest. Documents are counted before loading, since loading reads only the first.
       def read_settings
         refuse(MANY_DOCUMENTS, outline.document_count) if outline.document_count > 1
-        loaded_map.tap { refuse_repeated_keys }
+        loaded_map.tap { refuse_lossy_shapes }
       end
 
-      def refuse_repeated_keys
+      # Ordered maps first: the repeated-key check reads maps the way Psych revives plain ones.
+      def refuse_lossy_shapes
+        tags = outline.ordered_map_tags
+        refuse(ORDERED_MAP, tags) unless tags.empty?
         repeated = outline.repeated_keys
         refuse(REPEATED_KEYS, repeated) unless repeated.empty?
       end
@@ -81,7 +87,9 @@ module Gempilot
       def load_yaml(yaml)
         begin
           YAML.safe_load(yaml, permitted_classes: [Symbol], filename: path.to_s)
-        rescue Psych::BadAlias, Psych::DisallowedClass, ArgumentError => e
+        rescue Psych::SyntaxError
+          raise
+        rescue StandardError => e
           refuse(UNLOADABLE, e.message)
         end
       end

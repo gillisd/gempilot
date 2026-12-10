@@ -8,6 +8,7 @@ module Gempilot
       NOT_A_LIST: String
       ENTRY_NOT_A_MAP: String
       UNLOADABLE: String
+      ORDERED_MAP: String
 
       @path: Pathname
       @settings: Hash[String, untyped]
@@ -32,7 +33,7 @@ module Gempilot
 
       def read_settings: () -> Hash[String, untyped]
 
-      def refuse_repeated_keys: () -> void
+      def refuse_lossy_shapes: () -> void
 
       def loaded_map: () -> Hash[String, untyped]
 
