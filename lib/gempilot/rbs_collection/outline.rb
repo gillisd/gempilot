@@ -3,8 +3,9 @@ require "yaml"
 module Gempilot
   class RBSCollection
     ## The shape of a YAML text, from its parse tree: how many documents it holds, which keys a
-    ## map in its first document ends up with more than once, which ordered-map tags it uses, and
-    ## the nodes of a top-level setting. The block loads YAML the way the whole text is loaded.
+    ## map in its first document ends up with more than once, which ordered-map tags it uses, the
+    ## nodes of a top-level setting, and the settings' column. The block loads YAML the way the
+    ## whole text is loaded.
     ##
     ##   outline = Gempilot::RBSCollection::Outline.new("gems: []\ngems: []\n", filename: "rbs_collection.yaml") do
     ##     YAML.safe_load(it)
@@ -13,6 +14,7 @@ module Gempilot
     ##   outline.repeated_keys                       # => ["gems"]
     ##   outline.ordered_map_tags                    # => []
     ##   outline.find_setting("gems").map(&:to_ruby) # => ["gems", []]
+    ##   outline.settings_column                     # => 0
     class Outline
       STRING_TAG = "tag:yaml.org,2002:str".freeze
       ORDERED_MAP_TAGS = ["tag:yaml.org,2002:omap", "!omap"].freeze
@@ -22,6 +24,7 @@ module Gempilot
         raise ArgumentError, "Outline needs a block that loads YAML" unless load
 
         @stream = Psych.parse_stream(text, filename:)
+        @lines = TextLines.new(text)
         @load = load
       end
 
@@ -46,14 +49,17 @@ module Gempilot
       def settings_column
         return unless root.is_a?(Psych::Nodes::Mapping)
 
-        # A map starts at its first key, or at the "?" before it; a tag or anchor on the map moves
-        # its start onto them, leaving the first key to give the column.
-        root.tag || root.anchor ? root.children.first&.start_column : root.start_column
+        # A map starts at its first key, or at the "?" before it. A tag or anchor on the map moves its
+        # start onto them, on a line of their own; the first key's line then gives the column.
+        first = root.children.first
+        return root.start_column unless (root.tag || root.anchor) && first
+
+        lines[first.start_line][/\A[ \t]*/].length
       end
 
       private
 
-      attr_reader :stream, :load
+      attr_reader :stream, :lines, :load
 
       def root = stream.children.first&.root
 

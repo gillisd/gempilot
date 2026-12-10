@@ -68,12 +68,12 @@ module Gempilot
         [[inline_span, inline_replacement], *insertion(after, inner_comments + block_lines(to, list_indent))]
       end
 
-      # The text the new list replaces: the lines of a bracketed list that starts a line of its own,
-      # or else the value after its tag or anchor, with the blanks before it.
+      # The text the new list replaces: the lines of a value that starts a line of its own, or else
+      # the value, after a list's tag or anchor, with the blanks before it.
       def inline_span
         return own_lines if own_line?
 
-        start = properties_end(value)
+        start = value.is_a?(Psych::Nodes::Sequence) ? properties_end(value) : start_of(value)
         (start - text[...start][/[ \t]*\z/].length)...end_of(value)
       end
 
@@ -85,20 +85,21 @@ module Gempilot
         own_line? ? "#{indentation(value.start_line)}[]#{newline}" : " []"
       end
 
-      # Whether the value is a bracketed list, with no tag or anchor, that starts a line of its own.
-      def own_line?
-        value.is_a?(Psych::Nodes::Sequence) && text[line_start(value.start_line)...properties_end(value)].match?(BLANK)
-      end
+      # Whether the value has text, no tag or anchor, and starts a line of its own.
+      def own_line? = !empty?(value) && text[line_start(value.start_line)...properties_end(value)].match?(BLANK)
 
       def list_indent = (" " * key.start_column) + INDENT
 
       def inner_comments
-        return "" unless value.is_a?(Psych::Nodes::Sequence)
+        return "" unless value.is_a?(Psych::Nodes::Sequence) || own_line?
 
-        gaps.flat_map { TextLines.new(it).filter_map { |line| line[COMMENT] } }.map { "#{INDENT}#{it}#{newline}" }.join
+        gaps
+          .flat_map { TextLines.new(it).filter_map { |line| line[COMMENT] } }
+          .map { "#{list_indent}#{it}#{newline}" }
+          .join
       end
 
-      # A bracketed list's text outside its scalars: brackets, braces, commas, colons, blanks and comments.
+      # The replaced text outside its scalars: brackets, braces, commas, colons, blanks and comments.
       def gaps
         bounds = value.to_a.grep(Psych::Nodes::Scalar).flat_map { [start_of(it), end_of(it)] }
         [inline_span.begin, *bounds, inline_span.end].each_slice(2).map { |first, last| text[first...last] }
@@ -140,7 +141,11 @@ module Gempilot
 
       # Whether the edit replaces the text's last line: the line of a dropped last entry, or of a
       # bracketed list on lines of its own, when that line ends the text.
-      def last_line_replaced? = block?(value) ? !keeps.last : own_line?
+      def last_line_replaced?
+        return false unless value
+
+        block?(value) ? !keeps.last : own_line?
+      end
 
       def items = value.children
 

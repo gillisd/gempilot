@@ -3,7 +3,6 @@ module Gempilot
     class SettingsFile
       @path: Pathname
       @contents: SettingsText
-      @encoding: Encoding
 
       def initialize: (Pathname | String path) -> void
 
@@ -19,9 +18,7 @@ module Gempilot
 
       def contents: () -> SettingsText
 
-      def utf8: (String raw) -> String
-
-      def encoding: () -> Encoding
+      def utf8: (String bytes) -> String
     end
   end
 end

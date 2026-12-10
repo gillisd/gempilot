@@ -472,6 +472,75 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
     end
   end
 
+  context "with a tag on the map, an explicit key first, and no gems list" do
+    let(:text) { "# Keep this comment\n--- !!map\n? path\n: .gem_rbs_collection\n" }
+    let(:to) { entries("json") }
+
+    it "adds the list at the settings' column" do
+      expect(edit.to_s).to eq("#{text}gems:\n  - name: json\n")
+    end
+  end
+
+  context "with a null list tagged !!null" do
+    let(:text) { "gems: !!null # the list\npath: .gem_rbs_collection\n" }
+
+    context "when the new list has entries" do
+      let(:to) { entries("json") }
+
+      it "drops the tag, which no list can carry" do
+        expect(edit.to_s).to eq("gems: # the list\n  - name: json\npath: .gem_rbs_collection\n")
+      end
+    end
+
+    context "when the new list is empty" do
+      let(:to) { [] }
+
+      it "writes an empty list without the tag" do
+        expect(edit.to_s).to eq("gems: [] # the list\npath: .gem_rbs_collection\n")
+      end
+    end
+  end
+
+  context "with a comment inside a bracketed list under a key indented three columns" do
+    let(:text) { "   # Keep this comment\n   gems: [ # templates\n     {name: erb}]\n   path: .gem_rbs_collection\n" }
+    let(:to) { entries("erb", "json") }
+    let(:edited) do
+      [
+        "   # Keep this comment",
+        "   gems:",
+        "     # templates",
+        "     - name: erb",
+        "     - name: json",
+        "   path: .gem_rbs_collection",
+        "",
+      ].join("\n")
+    end
+
+    it "puts the comment at the list's column" do
+      expect(edit.to_s).to eq(edited)
+    end
+  end
+
+  context "with a null written out on a line of its own" do
+    let(:text) { "gems:\n  null # nothing yet\npath: .gem_rbs_collection\n" }
+
+    context "when the new list has entries" do
+      let(:to) { entries("json") }
+
+      it "writes the block list in its place, keeping its comment" do
+        expect(edit.to_s).to eq("gems:\n  # nothing yet\n  - name: json\npath: .gem_rbs_collection\n")
+      end
+    end
+
+    context "when the new list is empty" do
+      let(:to) { [] }
+
+      it "writes the empty list on that line, keeping its comment" do
+        expect(edit.to_s).to eq("gems:\n  []\n  # nothing yet\npath: .gem_rbs_collection\n")
+      end
+    end
+  end
+
   context "with a byte order mark before the only setting, and no gems list" do
     let(:text) { "#{char(0xFEFF)}path: .gem_rbs_collection\n" }
     let(:to) { entries("json") }

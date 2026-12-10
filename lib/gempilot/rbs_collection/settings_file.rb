@@ -1,8 +1,9 @@
 module Gempilot
   class RBSCollection
-    ## An +rbs_collection.yaml+, read the way rbs reads it and written in place. Reading raises
-    ## Invalid, naming the file, when rbs can't use the file as settings or a rewrite would lose
-    ## content from it; YAML that does not parse raises Psych::SyntaxError, which names the file too.
+    ## An +rbs_collection.yaml+, read the way rbs reads it and written in place, in UTF-8. Reading
+    ## raises Invalid, naming the file, when rbs can't use the file as settings or a rewrite would
+    ## lose content from it; YAML that does not parse raises Psych::SyntaxError, which names the
+    ## file too.
     ##
     ##   # rbs_collection.yaml
     ##   gems: # stdlib the gem requires
@@ -24,10 +25,10 @@ module Gempilot
       def gems = contents.gems
 
       ## Writes +gems+ as the file's +gems:+ list, keeping its comments and other settings as
-      ## SettingsText#with_gems does, in the encoding the file was read in, and returns the file.
+      ## SettingsText#with_gems does, in UTF-8, and returns the file.
       def write(gems:)
         written = contents.with_gems(gems)
-        path.write(written.to_s.encode(encoding))
+        path.binwrite(written.to_s)
         @contents = written
         self
       end
@@ -36,22 +37,21 @@ module Gempilot
 
       attr_reader :path
 
-      def contents = @contents ||= SettingsText.new(utf8(path.read), filename: path.to_s)
+      def contents = @contents ||= SettingsText.new(utf8(path.binread), filename: path.to_s)
 
-      # +raw+, read in the locale's encoding as rbs reads it, in UTF-8 the way Psych takes it:
-      # converted when it converts, else its bytes taken as UTF-8.
-      def utf8(raw)
-        return raw.dup.force_encoding(Encoding::UTF_8) if raw.ascii_only?
+      # The file's +bytes+ as UTF-8 text: as they are when they are UTF-8, YAML's encoding; else read
+      # in the locale's encoding, as rbs reads them, and converted as Psych converts them, taking
+      # bytes that don't convert as UTF-8.
+      def utf8(bytes)
+        text = bytes.dup.force_encoding(Encoding::UTF_8)
+        return text if text.valid_encoding?
 
         begin
-          raw.encode(Encoding::UTF_8).tap { @encoding = raw.encoding }
+          bytes.dup.force_encoding(Encoding.default_external).encode(Encoding::UTF_8)
         rescue EncodingError
-          raw.dup.force_encoding(Encoding::UTF_8)
+          text
         end
       end
-
-      # The encoding the file's text was converted from, or else UTF-8.
-      def encoding = @encoding || Encoding::UTF_8
     end
   end
 end

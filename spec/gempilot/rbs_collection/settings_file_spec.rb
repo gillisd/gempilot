@@ -9,6 +9,8 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
 
   def latin1(text) = text.encode(Encoding::ISO_8859_1).b
 
+  def utf8(path) = File.read(path, encoding: Encoding::UTF_8)
+
   describe "#gems" do
     it "lists the entries" do
       file.write("gems:\n  - name: erb\n")
@@ -292,6 +294,11 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
         expect(File.read(file, encoding: Encoding::UTF_8)).to eq("# Paquets réservés\ngems:\n  - name: json\n")
       end
 
+      it "raises naming the file for bytes that are neither UTF-8 nor ASCII, as rbs does" do
+        file.binwrite(latin1("# Paquets réservés\ngems: []\n"))
+        expect { settings_file.gems }.to raise_error(Psych::SyntaxError, a_string_including("(#{file})"))
+      end
+
       it "writes an entry outside ASCII in UTF-8, in a file all in ASCII" do
         file.write("path: .gem_rbs_collection\ngems: []\n")
         settings_file.write(gems: [{ "name" => "é" }])
@@ -312,9 +319,50 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
 
       before { file.binwrite(latin1("# Paquets réservés\npath: .gem_rbs_collection\ngems: []\n")) }
 
-      it "writes it back in that encoding, keeping the comment" do
+      it "writes it in UTF-8, YAML's encoding, keeping the comment" do
         settings_file.write(gems: [json])
-        expect(file.binread).to eq(latin1("# Paquets réservés\npath: .gem_rbs_collection\ngems:\n  - name: json\n"))
+        expect(utf8(file)).to eq("# Paquets réservés\npath: .gem_rbs_collection\ngems:\n  - name: json\n")
+      end
+    end
+
+    context "when Ruby reads files as ISO-8859-1, and the file is UTF-8" do
+      around do |example|
+        external = Encoding.default_external
+        begin
+          Encoding.default_external = Encoding::ISO_8859_1
+          example.run
+        ensure
+          Encoding.default_external = external
+        end
+      end
+
+      before { file.binwrite("# Édité par rake rbs:stdlib\ngems: []\n".b) }
+
+      it "reads it as UTF-8, keeping the comment" do
+        settings_file.write(gems: [json])
+        expect(utf8(file)).to eq("# Édité par rake rbs:stdlib\ngems:\n  - name: json\n")
+      end
+    end
+
+    context "when Ruby converts what it reads to UTF-8 under the C locale" do
+      around do |example|
+        external = Encoding.default_external
+        internal = Encoding.default_internal
+        begin
+          Encoding.default_external = Encoding::US_ASCII
+          Encoding.default_internal = Encoding::UTF_8
+          example.run
+        ensure
+          Encoding.default_external = external
+          Encoding.default_internal = internal
+        end
+      end
+
+      before { file.binwrite("# Paquets réservés\ngems: []\n".b) }
+
+      it "reads the file's bytes as they are" do
+        settings_file.write(gems: [json])
+        expect(file.binread).to eq("# Paquets réservés\ngems:\n  - name: json\n".b)
       end
     end
 

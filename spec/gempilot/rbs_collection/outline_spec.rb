@@ -350,6 +350,14 @@ RSpec.describe Gempilot::RBSCollection::Outline do
       end
     end
 
+    context "with a tag on the map, and an explicit key first" do
+      let(:text) { "--- !!map\n? path\n: .gem_rbs_collection\n" }
+
+      it "is the column of the key's question mark" do
+        expect(outline.settings_column).to eq(0)
+      end
+    end
+
     context "with an anchor on the map, on a line of its own" do
       let(:text) { "&settings\n  path: .gem_rbs_collection\n" }
 

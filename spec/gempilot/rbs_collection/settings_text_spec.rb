@@ -40,6 +40,14 @@ RSpec.describe Gempilot::RBSCollection::SettingsText do
       end
     end
 
+    context "when the text is an empty map with a tag" do
+      let(:text) { "!!map {}\n" }
+
+      it "writes the settings out whole" do
+        expect(settings_text.with_gems([json]).to_s).to eq(YAML.dump("gems" => [json]))
+      end
+    end
+
     context "when the edited text would not parse" do
       let(:text) { "{path: .gem_rbs_collection}\n" }
 
