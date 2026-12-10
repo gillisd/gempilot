@@ -15,19 +15,25 @@ module Gempilot
     ##   # => "gems:\n  # templates\n  - name: erb\n  - name: json\n"
     class GemsEdit
       INDENT = "  ".freeze
-      private_constant :INDENT
+      DASH = /\A[ \t]*-(?:[ \t]|\z)/
+      BLANK = /\A[ \t]*\z/
+      DOCUMENT_END = /\A\.\.\.(?:[ \t]|\z)/
+      COMMENT = /#.*/
+      private_constant :INDENT, :DASH, :BLANK, :DOCUMENT_END, :COMMENT
 
       def initialize(text, setting, from:, to:)
-        @newline = text[/\r?\n/] || "\n"
-        @text = text.end_with?("\n") ? text : "#{text}#{newline}"
+        @text = text
+        @lines = TextLines.new(text)
         @key, @value = setting
         @from = from
         @to = to
       end
 
-      ## The edited text. A block list loses the lines of the entries the new list drops and gains
-      ## the new entries after its last; a list written inline (<tt>gems: []</tt>) or left null
-      ## becomes a block list under its key; a text without +gems:+ gets the list at its end.
+      ## The edited text. A block list loses the lines of each entry the new list drops, from its
+      ## dash to its last line and the comment lines indented under it, and gains the new entries
+      ## after its last. A null or bracketed list becomes a block list under its key, with any
+      ## comments from inside its brackets above its entries. A text without +gems:+ gets the list
+      ## at the end of its document.
       def to_s
         splices
           .sort_by { |range, _insert| range.begin }
@@ -37,10 +43,10 @@ module Gempilot
 
       private
 
-      attr_reader :text, :newline, :key, :value, :from, :to
+      attr_reader :text, :lines, :key, :value, :from, :to
 
       def splices
-        return [setting_at_end] unless value
+        return setting_at_end unless value
         return block_list_splices if block?(value)
 
         inline_splices
@@ -48,14 +54,13 @@ module Gempilot
 
       def setting_at_end
         listing = to.empty? ? " []#{newline}" : newline + block_lines(to, INDENT)
-        [text.length...text.length, "gems:#{listing}"]
+        marker = lines.find_index { it.match?(DOCUMENT_END) }
+        insertion(marker ? line_start(marker) : text.length, "gems:#{listing}")
       end
 
       def inline_splices
-        return [[inline_span, " []"]] if to.empty?
-
         after = line_start(value.end_line + 1)
-        [[inline_span, ""], [after...after, block_lines(to, INDENT)]]
+        [[inline_span, to.empty? ? " []" : ""], *insertion(after, inner_comments + block_lines(to, INDENT))]
       end
 
       # The value and the blanks before it on its line.
@@ -65,13 +70,22 @@ module Gempilot
         start...offset(value.end_line, value.end_column)
       end
 
-      def block_list_splices = [*dropped_items.map { [lines_of(it), ""] }, *addition, *emptying]
+      def inner_comments
+        return "" unless value.is_a?(Psych::Nodes::Sequence)
+
+        gaps.flat_map { TextLines.new(it).filter_map { |line| line[COMMENT] } }.map { "#{INDENT}#{it}#{newline}" }.join
+      end
+
+      # A bracketed list's text outside its entries: brackets, commas, blanks and comments.
+      def gaps
+        bounds = items.flat_map { [offset(it.start_line, it.start_column), offset(it.end_line, it.end_column)] }
+        [inline_span.begin, *bounds, inline_span.end].each_slice(2).map { |first, last| text[first...last] }
+      end
+
+      def block_list_splices = [*dropped_items.map { [span_of(it), ""] }, *addition, *emptying]
 
       def addition
-        return [] if added.empty?
-
-        after = line_start(last_line(items.last) + 1)
-        [[after...after, block_lines(added, lines.fetch(items.first.start_line)[/\A[ \t]*/])]]
+        insertion(line_start(end_line(items.last) + 1), block_lines(added, indentation(dash_line(items.first))))
       end
 
       def emptying
@@ -79,6 +93,14 @@ module Gempilot
 
         colon = text.index(":", offset(key.end_line, key.end_column)) + 1
         [[colon...colon, " []"]]
+      end
+
+      # The splice that puts +insert+ at +at+, after a line break when +at+ ends a text whose last
+      # line has none; no splice for nothing to insert.
+      def insertion(at, insert)
+        return [] if insert.empty?
+
+        [[at...at, at == text.length && !lines.ends_with_break? ? newline + insert : insert]]
       end
 
       def items = value.children
@@ -90,7 +112,21 @@ module Gempilot
 
       def added = to.drop(keeps.count(true))
 
-      def lines_of(item) = line_start(item.start_line)...line_start(last_line(item) + 1)
+      def span_of(item) = line_start(dash_line(item))...line_start(end_line(item) + 1)
+
+      # The line of an entry's dash: its first line, or the nearest line above it that starts with one.
+      def dash_line(item) = item.start_line.downto(0).find { lines[it].match?(DASH) }
+
+      # An entry's last line: its last node's, or the last of the comment lines right after it
+      # that are indented deeper than its dash.
+      def end_line(item)
+        last = last_line(item)
+        depth = indentation(dash_line(item)).length
+        following = ((last + 1)...lines.size).take_while { lines[it].match?(BLANK) || comment_under?(it, depth) }
+        following.rfind { comment_under?(it, depth) } || last
+      end
+
+      def comment_under?(line, depth) = lines[line].match?(/\A[ \t]{#{depth + 1},}#/)
 
       # A block collection ends where the next token starts, so its last line is its last child's;
       # a node that ends at the start of a line ends on the line before.
@@ -108,17 +144,19 @@ module Gempilot
         end
       end
 
-      def block_lines(list, indent) = YAML.dump(list).delete_prefix("---\n").gsub(/^/, indent).gsub("\n", newline)
+      def block_lines(list, indent)
+        return "" if list.empty?
 
-      def offset(line, column) = line_start(line) + column
-
-      def line_start(line) = line_starts.fetch(line)
-
-      def line_starts
-        @line_starts ||= lines.each_with_object([0]) { |line, starts| starts << (starts.last + line.length) }
+        YAML.dump(list).delete_prefix("---\n").gsub(/^/, indent).gsub("\n", newline)
       end
 
-      def lines = @lines ||= text.lines
+      def indentation(line) = lines[line][/\A[ \t]*/]
+
+      def newline = lines.newline
+
+      def offset(line, column) = lines.offset(line, column)
+
+      def line_start(line) = lines.offset(line, 0)
     end
   end
 end

@@ -5,17 +5,19 @@ module Gempilot
       type splice = [Range[Integer], String]
 
       INDENT: String
+      DASH: Regexp
+      BLANK: Regexp
+      DOCUMENT_END: Regexp
+      COMMENT: Regexp
 
-      @newline: String
       @text: String
+      @lines: TextLines
       # Psych::Nodes::Node: rbs's psych signatures do not declare Psych::Nodes.
       @key: untyped
       @value: untyped
       @from: Array[Hash[untyped, untyped]]
       @to: Array[Hash[untyped, untyped]]
       @keeps: Array[bool]
-      @line_starts: Array[Integer]
-      @lines: Array[String]
 
       def initialize: (String text, [untyped, untyped]? setting, from: Array[Hash[untyped, untyped]],
                        to: Array[Hash[untyped, untyped]]) -> void
@@ -26,7 +28,7 @@ module Gempilot
 
       attr_reader text: String
 
-      attr_reader newline: String
+      attr_reader lines: TextLines
 
       attr_reader key: untyped
 
@@ -38,17 +40,23 @@ module Gempilot
 
       def splices: () -> Array[splice]
 
-      def setting_at_end: () -> splice
+      def setting_at_end: () -> Array[splice]
 
       def inline_splices: () -> Array[splice]
 
       def inline_span: () -> Range[Integer]
+
+      def inner_comments: () -> String
+
+      def gaps: () -> Array[String]
 
       def block_list_splices: () -> Array[splice]
 
       def addition: () -> Array[splice]
 
       def emptying: () -> Array[splice]
+
+      def insertion: (Integer at, String insert) -> Array[splice]
 
       def items: () -> Array[untyped]
 
@@ -58,7 +66,13 @@ module Gempilot
 
       def added: () -> Array[Hash[untyped, untyped]]
 
-      def lines_of: (untyped item) -> Range[Integer]
+      def span_of: (untyped item) -> Range[Integer]
+
+      def dash_line: (untyped item) -> Integer
+
+      def end_line: (untyped item) -> Integer
+
+      def comment_under?: (Integer line, Integer depth) -> bool
 
       def last_line: (untyped node) -> Integer
 
@@ -66,13 +80,13 @@ module Gempilot
 
       def block_lines: (Array[Hash[untyped, untyped]] list, String indent) -> String
 
+      def indentation: (Integer line) -> String
+
+      def newline: () -> String
+
       def offset: (Integer line, Integer column) -> Integer
 
       def line_start: (Integer line) -> Integer
-
-      def line_starts: () -> Array[Integer]
-
-      def lines: () -> Array[String]
     end
   end
 end

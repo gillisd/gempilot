@@ -49,13 +49,18 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # in the file (sources, path, ...) is written back unchanged. When the gems: list is
 # unchanged the file is not written, so its comments and formatting stay as they are.
 # When it is written, only the gems: list's text changes (RBSCollection::GemsEdit), so the file's
-# comments and other settings stay: each dropped entry's lines go, from its dash to its last line
-# (comment lines around it stay); new entries follow the last entry at its dash's column; an emptied
-# list becomes "gems: []"; a null or flow-style list becomes a block list under its key, two spaces
-# in; a file without gems: gets the list at its end. Added lines end the way the file's first line
-# does. The edited text must read back, through every check below, as exactly the new settings;
-# otherwise the settings are written whole with YAML.dump, which drops comments (as for gems: given
-# by a merge key, a flow-style top-level map, or an entry whose dash stands alone on its line).
+# comments and other settings stay. Each dropped entry's lines go, from its dash (even on a line of
+# its own) to its last line, with the comment lines indented under it; other comment lines stay. New
+# entries follow the last entry, after its indented comments, at the dashes' column. An emptied list
+# becomes "gems: []". A null or bracketed list becomes a block list under its key, two spaces in, with
+# any comments from inside its brackets above its entries. A file without gems: gets the list at the
+# end of its document, before a "..." marker if it has one. Lines are counted as libyaml counts them
+# (RBSCollection::TextLines: LF, CR LF, a lone CR, NEL, LS and PS); added lines end with the file's
+# first CR LF, CR or LF, and a line break is added before them only when they go after a last line
+# that has none. The edited text must read back, through every check below, as exactly the new
+# settings; otherwise the settings are written whole with YAML.dump, which drops comments. That
+# happens for gems: given by a merge key, a flow-style top-level map, and a file that ends in a block
+# scalar with no line break when gems: must be added after it (ending its line would change it).
 # It is written in place, as Bundler
 # writes Gemfile.lock and rbs its lockfile, so it keeps its inode, owner, group, permissions, hard
 # links and ACLs, and a read-only file raises Errno::EACCES. A write cut off between truncating and
@@ -285,8 +290,8 @@ unit_specs:
     - "#with_gems" on "# Keep this comment\npath: .gem_rbs_collection\ngems:\n  - name: erb\n" with
       [erb, json] → that text plus "  - name: json\n"; its own text stays as it was
     - it is YAML.dump of the new settings when the edited text would repeat a setting a merge key gives
-      ("<<: {gems: [{name: erb}]}"), would not parse ("{path: .gem_rbs_collection}"), or would read as
-      other settings ("gems:\n  -\n    name: erb\n")
+      ("<<: {gems: [{name: erb}]}"), would not parse ("{path: .gem_rbs_collection}"), or would
+      change another setting (no gems:, and the file ends in "note: |\n  text" with no line break)
     - "#with_gems" on "gems: json\n" raises Invalid
     - "#to_s" is the text
 
@@ -310,6 +315,26 @@ unit_specs:
     - no newline at the end → one is added before the new entry
     - CRLF line endings → the added lines end in CRLF
     - "# Ünïcödé" before "gems: [{name: é}]" → columns count characters
+    - NEL, LS and PS between comment lines, and CR line endings → lines counted as libyaml counts them;
+      the added lines end in CR
+    - a block scalar ending the text with no line break, the list before it → the text's end unchanged
+    - no gems:, then "...\n# after the document\n" → the list goes before the "..." line
+    - comments indented under entries (after a blank line, too): dropping the entry deletes them with
+      it; an entry added after it goes below them
+    - an entry whose dash stands alone ("-\n    name: erb") or carries only a comment ("- # cgi"):
+      dropping it deletes the dash's line too; an added entry takes the dashes' column
+    - a bracketed list over several lines with comments inside → those comments, as lines two spaces
+      in, above the block list it becomes; to [] → under "gems: [] # the list"; with CR LF line endings,
+      the comments come without their line breaks
+
+  Gempilot::RBSCollection::TextLines:
+    # A text's lines as libyaml splits them, so a mark's line and column give an offset.
+    - "a\nb\r\nc\rd" NEL "e" LS "f" PS "g" → to_a ["a", "b", "c", "d", "e", "f", "g"]
+    - "# note\r\ngems: []\n": [] and each give lines without their breaks; size 2; offset(1, 6) is the
+      index of "[]"; offset(2, 0) the text's length; newline "\r\n"; ends_with_break? true
+    - newline is "\r" with lone CRs and "\n" with no break; ends_with_break? is false without a final
+      break and true after a final LS
+    - each returns the lines; without a block, an Enumerator
 
   Gempilot::RBSCollection::Outline:
     - "gems: []\n---\nfoo: 1\n" → document_count 2; "gems: []\n...\n" → 1
@@ -439,9 +464,9 @@ docs:
   - RBSTask class RDoc says rake setup adds the stdlib the gem requires and removes plain entries for
     stdlib nothing requires or rbs has retired (logger, even when the gem requires it), that entries
     for other gems or with a key besides name stay, shows stdlib_exclude:, and shows a real rake setup run
-  - the RDoc examples of RBSCollection, SettingsFile, SettingsText, GemsEdit, Outline, Entry, Addition,
-    Removal, GemRequires and RBSStdlib run as written; Addition's and Removal's build their collection,
-    apply, save and print their line
+  - the RDoc examples of RBSCollection, SettingsFile, SettingsText, GemsEdit, TextLines, Outline, Entry,
+    Addition, Removal, GemRequires and RBSStdlib run as written; Addition's and Removal's build their
+    collection, apply, save and print their line
   - rake desc for rbs:setup: "Sync rbs_collection.yaml with the stdlib the gem requires, then install the collection"
   - GemRequires RDoc example is real: a lib/my_gem.rb requiring "io/console" and "json"
     and its actual output ["io/console", "json"]
@@ -450,8 +475,8 @@ docs:
 cleanup:
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
   - sig/ updated for RBSStdlib, GemRequires, StdlibSync, RBSCollection
-    (with the _Change interface) and its SettingsFile, SettingsText, GemsEdit, Outline, Entry,
-    Addition and Removal
+    (with the _Change interface) and its SettingsFile, SettingsText, GemsEdit, TextLines, Outline,
+    Entry, Addition and Removal
   - sig/ names nothing outside rbs core and the stdlib sig/manifest.yaml declares (pathname,
     outside core before rbs 4); other gems' types (Prism's and Psych's nodes) are untyped. So a gem
     that bundles gempilot can validate its own signatures with rbs 3 or 4, whatever signatures its

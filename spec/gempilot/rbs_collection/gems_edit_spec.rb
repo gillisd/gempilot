@@ -12,6 +12,8 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
 
   def entries(*names) = names.map { { "name" => it } }
 
+  def char(code) = code.chr(Encoding::UTF_8)
+
   context "with the file rbs collection init writes, which has no gems list" do
     let(:text) do
       <<~YAML
@@ -222,6 +224,120 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
 
     it "counts them as characters" do
       expect(edit.to_s).to eq("# Ünïcödé\ngems: # c\n  - name: é\n  - name: json\n")
+    end
+  end
+
+  context "with the other line breaks libyaml counts: NEL, LS, PS and a lone CR" do
+    let(:text) { "# NEL#{char(0x85)}# LS#{char(0x2028)}# PS#{char(0x2029)}gems:\r  - name: erb\r" }
+    let(:to) { entries("erb", "json") }
+
+    it "counts lines as libyaml does, ending the lines it adds with CR" do
+      expect(edit.to_s).to eq("#{text}  - name: json\r")
+    end
+  end
+
+  context "with a block scalar at the end and no newline after it" do
+    let(:text) { "gems:\n  - name: erb\nnote: |\n  text" }
+    let(:to) { entries("erb", "json") }
+
+    it "leaves the end of the text as it was" do
+      expect(edit.to_s).to eq("gems:\n  - name: erb\n  - name: json\nnote: |\n  text")
+    end
+  end
+
+  context "with a document end marker and no gems list" do
+    let(:text) { "path: .gem_rbs_collection\n...\n# after the document\n" }
+    let(:to) { entries("json") }
+
+    it "adds the list before the marker" do
+      expect(edit.to_s).to eq("path: .gem_rbs_collection\ngems:\n  - name: json\n...\n# after the document\n")
+    end
+  end
+
+  context "with comments indented under entries" do
+    let(:text) do
+      <<~YAML
+        gems:
+          - name: rbs
+            ignore: true
+
+            # rbs ships its own signatures
+          - name: erb
+            # templates
+
+        path: .gem_rbs_collection
+      YAML
+    end
+
+    context "when the new list drops one" do
+      let(:to) { entries("erb") }
+
+      it "deletes its comment with it" do
+        expect(edit.to_s).to eq(text.sub("  - name: rbs\n    ignore: true\n\n    # rbs ships its own signatures\n", ""))
+      end
+    end
+
+    context "when the new list adds an entry after one" do
+      let(:to) { from + entries("json") }
+
+      it "adds the entry after its comment" do
+        expect(edit.to_s).to eq(text.sub("    # templates\n", "    # templates\n  - name: json\n"))
+      end
+    end
+  end
+
+  context "with entries whose dash stands on a line of its own" do
+    let(:text) { "gems:\n  -\n    name: erb\n  - # cgi\n    name: cgi\n" }
+
+    context "when the new list drops one" do
+      let(:to) { entries("cgi") }
+
+      it "deletes its dash's line too" do
+        expect(edit.to_s).to eq("gems:\n  - # cgi\n    name: cgi\n")
+      end
+    end
+
+    context "when the new list adds an entry" do
+      let(:to) { from + entries("json") }
+
+      it "adds it at the dashes' column" do
+        expect(edit.to_s).to eq("#{text}  - name: json\n")
+      end
+    end
+  end
+
+  context "with a list in flow style over several lines, with comments inside" do
+    let(:text) do
+      "gems: [\n  {name: erb},   # templates\n  # the CLI\n  {name: json},\n] # the list\npath: .gem_rbs_collection\n"
+    end
+
+    context "when the new list has entries" do
+      let(:to) { entries("json", "cgi") }
+
+      it "keeps the comments, above the list it writes in block style" do
+        expect(edit.to_s).to eq(
+          "gems: # the list\n  # templates\n  # the CLI\n  - name: json\n  - name: cgi\npath: .gem_rbs_collection\n",
+        )
+      end
+    end
+
+    context "when the new list is empty" do
+      let(:to) { [] }
+
+      it "keeps the comments under the empty list" do
+        expect(edit.to_s).to eq("gems: [] # the list\n  # templates\n  # the CLI\npath: .gem_rbs_collection\n")
+      end
+    end
+  end
+
+  context "with a comment inside a bracketed list, and Windows line endings" do
+    let(:text) { "gems: [\r\n  {name: erb},   # templates\r\n] # the list\r\npath: .gem_rbs_collection\r\n" }
+    let(:to) { entries("erb", "json") }
+
+    it "keeps the comment without its line break" do
+      expect(edit.to_s).to eq(
+        "gems: # the list\r\n  # templates\r\n  - name: erb\r\n  - name: json\r\npath: .gem_rbs_collection\r\n",
+      )
     end
   end
 end

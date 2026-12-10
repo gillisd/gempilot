@@ -48,11 +48,13 @@ RSpec.describe Gempilot::RBSCollection::SettingsText do
       end
     end
 
-    context "when the edited text would read as other settings" do
-      let(:text) { "gems:\n  -\n    name: erb\n" }
+    context "when the edited text would change another setting" do
+      let(:text) { "# Keep this comment\npath: .gem_rbs_collection\nnote: |\n  text" }
 
       it "writes the settings out whole instead" do
-        expect(settings_text.with_gems([json]).to_s).to eq(YAML.dump("gems" => [json]))
+        expect(settings_text.with_gems([json]).to_s).to eq(
+          YAML.dump("path" => ".gem_rbs_collection", "note" => "text", "gems" => [json]),
+        )
       end
     end
 
