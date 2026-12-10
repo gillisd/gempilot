@@ -332,8 +332,10 @@ cleanup:
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
   - sig/ updated for RBSStdlib, GemRequires, StdlibSync, RBSCollection
     (with the _Change interface) and its SettingsFile, Outline, Entry, Addition and Removal
-  - sig/ loads with only rbs core and prism (spec/signatures_spec.rb): it names nothing outside them,
-    no stdlib library such as Forwardable, so a gem that bundles gempilot can validate its own signatures
+  - sig/ names nothing outside rbs core, prism and the stdlib sig/manifest.yaml declares (pathname,
+    outside core before rbs 4), so a gem that bundles gempilot can validate its own signatures with
+    rbs 3 or 4. spec/signatures_spec.rb validates sig/ with only gempilot and prism loaded; with
+    rbs 3.9.5 the same command fails on Pathname without the manifest.
 
 # Out of scope
 #   - requires computed at runtime, autoload, Kernel.require with a receiver
