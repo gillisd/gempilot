@@ -43,7 +43,7 @@ module Gempilot
     end
 
     def save
-      document.write("gems" => map(&:to_h))
+      document.write("gems" => map(&:settings))
     end
 
     private

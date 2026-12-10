@@ -1,20 +1,17 @@
 require "spec_helper"
 
-RSpec.describe Gempilot::RBSCollection do
+RSpec.describe Gempilot::RBSCollection, :tmpdir do
   include FileHelpers
 
   subject(:collection) { described_class.new(file) }
 
-  let(:dir) { Pathname(Dir.mktmpdir("rbs_collection_spec")) }
-  let(:file) { dir / "rbs_collection.yaml" }
+  let(:file) { Pathname("rbs_collection.yaml") }
 
   before { file.write("path: .gem_rbs_collection\ngems:\n  - name: erb\n  - name: tsort\n    ignore: true\n") }
 
-  after { FileUtils.rm_r(dir) }
-
   describe "#each" do
     it "yields each entry of the gems list" do
-      expect(collection.map(&:to_h)).to eq([{ "name" => "erb" }, { "name" => "tsort", "ignore" => true }])
+      expect(collection.map(&:settings)).to eq([{ "name" => "erb" }, { "name" => "tsort", "ignore" => true }])
     end
   end
 
@@ -27,7 +24,7 @@ RSpec.describe Gempilot::RBSCollection do
   describe "#add" do
     it "adds a plain entry after the others" do
       collection.add("json")
-      expect(collection.map(&:to_h).last).to eq("name" => "json")
+      expect(collection.map(&:settings).last).to eq("name" => "json")
     end
 
     it "leaves the file as it is" do
