@@ -26,12 +26,6 @@ module Gempilot
 
       attr_reader path: Pathname
 
-      def replace: (String content) -> void
-
-      def target: () -> Pathname
-
-      def mode: () -> Integer
-
       def refuse: (String problem, untyped value) -> bot
 
       def settings: () -> Hash[String, untyped]
