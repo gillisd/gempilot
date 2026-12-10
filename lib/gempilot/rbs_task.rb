@@ -4,8 +4,8 @@ require_relative "../gempilot"
 
 module Gempilot
   ## Defines rake tasks that install and validate a gem's RBS collection. +rake setup+
-  ## adds the stdlib the gem's +lib/+ and +exe/+ code requires to +rbs_collection.yaml+,
-  ## and removes plain entries for stdlib that nothing requires or that rbs has retired
+  ## lists the stdlib the gem's +lib/+ and +exe/+ code requires in +rbs_collection.yaml+, once
+  ## each, and removes plain entries for stdlib that nothing requires or that rbs has retired
   ## (such as +logger+, even when the gem requires it); entries for other gems, or with a
   ## key besides +name+, stay.
   ##

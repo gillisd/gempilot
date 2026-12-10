@@ -1,6 +1,6 @@
 module Gempilot
   ## How +rake rbs:stdlib+ brings an RBSCollection in line with the stdlib a gem requires:
-  ## it lists each library the gem's code requires and drops plain entries for stdlib
+  ## it lists each library the gem's code requires, once, and drops plain entries for stdlib
   ## nothing requires or rbs retired.
   ##
   ##   # rbs_collection.yaml lists erb; lib/my_gem.rb requires json
@@ -14,6 +14,7 @@ module Gempilot
       @collection = collection
       @requires = requires
       @stdlib = stdlib
+      @required = []
     end
 
     ## Applies the changes, saves the collection, and returns the changes. Each call reads the

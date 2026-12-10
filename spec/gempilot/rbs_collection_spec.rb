@@ -90,6 +90,10 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
     it "returns the collection" do
       expect(collection.delete_repeats(described_class::Entry.named("json"))).to be(collection)
     end
+
+    it "changes nothing for an entry the list does not hold" do
+      expect { collection.delete_repeats(described_class::Entry.named("socket")) }.not_to(change { collection.names })
+    end
   end
 
   describe "#save" do
