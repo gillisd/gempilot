@@ -20,10 +20,11 @@ module Gempilot
 
     def ruby_script?: (Pathname file) -> bool
 
-    def parse: (Pathname file) -> Prism::ProgramNode
+    # Prism nodes are untyped, so gempilot's signatures need no other gem's signatures.
+    def parse: (Pathname file) -> untyped
 
-    def requires_in: (Prism::Node node) -> Array[String]
+    def requires_in: (untyped node) -> Array[String]
 
-    def literal_require: (Prism::Node node) -> String?
+    def literal_require: (untyped node) -> String?
   end
 end

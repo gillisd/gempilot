@@ -374,10 +374,12 @@ cleanup:
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
   - sig/ updated for RBSStdlib, GemRequires, StdlibSync, RBSCollection
     (with the _Change interface) and its SettingsFile, Outline, Entry, Addition and Removal
-  - sig/ names nothing outside rbs core, prism and the stdlib sig/manifest.yaml declares (pathname,
-    outside core before rbs 4), so a gem that bundles gempilot can validate its own signatures with
-    rbs 3 or 4. spec/signatures_spec.rb validates sig/ with only gempilot and prism loaded; with
-    rbs 3.9.5 the same command fails on Pathname without the manifest.
+  - sig/ names nothing outside rbs core and the stdlib sig/manifest.yaml declares (pathname,
+    outside core before rbs 4); other gems' types (Prism's and Psych's nodes) are untyped. So a gem
+    that bundles gempilot can validate its own signatures with rbs 3 or 4, whatever signatures its
+    bundle has for prism. spec/signatures_spec.rb runs `rbs --no-collection -r gempilot validate`
+    under the bundle's rbs and under rbs ~> 3.9.0 (a bundle built in tmp/rbs3); without the
+    manifest the rbs 3 run fails on Pathname.
 
 # Out of scope
 #   - requires computed at runtime, autoload, Kernel.require with a receiver

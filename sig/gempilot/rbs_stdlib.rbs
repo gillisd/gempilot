@@ -12,7 +12,7 @@ module Gempilot
 
     private
 
-    # An RBS::Collection::Sources::Stdlib: gempilot's signatures name nothing outside rbs core and prism.
+    # An RBS::Collection::Sources::Stdlib, untyped so gempilot's signatures need no other gem's signatures.
     def stdlib_source: () -> untyped
 
     def retired_names: () -> Array[String]
