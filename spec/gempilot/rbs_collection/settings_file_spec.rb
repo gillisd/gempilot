@@ -1,6 +1,8 @@
 require "spec_helper"
 
 RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
+  include FileHelpers
+
   subject(:settings_file) { described_class.new(file) }
 
   let(:file) { Pathname("rbs_collection.yaml") }
@@ -199,6 +201,24 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       skip "root can write a read-only file" if Process.euid.zero?
       file.chmod(0o444)
       expect { settings_file.write("gems" => []) }.to raise_error(Errno::EACCES)
+    end
+
+    context "when the file is a symlink" do
+      before do
+        Pathname("real.yaml").write(read(file))
+        file.delete
+        file.make_symlink("real.yaml")
+      end
+
+      it "keeps the symlink" do
+        settings_file.write("gems" => [])
+        expect(file).to be_symlink
+      end
+
+      it "writes the file the symlink points to" do
+        settings_file.write("gems" => [{ "name" => "json" }])
+        expect(YAML.load_file("real.yaml")["gems"]).to eq([{ "name" => "json" }])
+      end
     end
 
     context "when a setting is a symbol" do
