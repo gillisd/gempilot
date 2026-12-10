@@ -12,18 +12,21 @@ RSpec.describe "gempilot's signatures" do
     expect(validate(chdir: InstalledGempilot::ROOT)).to be_success
   end
 
-  context "with rbs 3, which keeps Pathname outside core", :tmpdir do
-    let(:bundle) do
-      { "BUNDLE_GEMFILE" => File.expand_path("Gemfile"), "BUNDLE_PATH" => (InstalledGempilot::ROOT / "tmp/rbs3").to_s }
-    end
+  context "with rbs 3, which keeps Pathname outside core" do
+    let(:dir) { InstalledGempilot::ROOT / "tmp/rbs3" }
+    let(:bundle) { { "BUNDLE_GEMFILE" => (dir / "Gemfile").to_s, "BUNDLE_PATH" => (dir / "bundle").to_s } }
 
     before do
-      Pathname("Gemfile").write(<<~GEMFILE)
+      dir.mkpath
+      (dir / "Gemfile").write(<<~GEMFILE)
         source "https://rubygems.org"
         gem "rbs", "~> 3.9.0"
+        gem "tsort"
         gem "gempilot", path: "#{InstalledGempilot::ROOT}"
       GEMFILE
-      Gempilot::Shell.run("bundle", "install", "--quiet", "--prefer-local", env: bundle, unbundled: true)
+      next if Gempilot::Shell.capture("bundle", "check", env: bundle, unbundled: true).success?
+
+      Gempilot::Shell.run("bundle", "install", "--quiet", env: bundle, unbundled: true)
     end
 
     it "load with only rbs core and the stdlib sig/manifest.yaml declares" do
