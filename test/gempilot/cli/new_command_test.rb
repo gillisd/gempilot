@@ -13,6 +13,13 @@ module Gempilot
 
         Dir.chdir(@tmpdir)
         mkdir_p("lib/my_gem")
+        File.write("lib/my_gem/version.rb", %(module MyGem\n  VERSION = "0.0.1".freeze\nend\n))
+        File.write("lib/my_gem.rb", <<~RUBY)
+          require "zeitwerk"
+          module MyGem
+            Zeitwerk::Loader.for_gem.tap { |l| l.inflector.inflect("cli" => "CLI") }.setup
+          end
+        RUBY
         mkdir_p("test")
         File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
       end

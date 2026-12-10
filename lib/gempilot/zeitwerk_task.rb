@@ -2,14 +2,33 @@ require "rake/tasklib"
 require_relative "../gempilot"
 
 module Gempilot
-  ## Rake tasks for validating and inspecting a gem's Zeitwerk loader.
+  ## Rake tasks that check and list what a gem's Zeitwerk loaders manage.
+  ## +zeitwerk:validate+ loads every file and fails if one doesn't define the
+  ## constant its name promises; +zeitwerk:all+ lists each constant and its file.
   ##
-  ## Owned by gempilot and consumed by generated gems via
-  ## <tt>require "gempilot/zeitwerk_task"; Gempilot::ZeitwerkTask.new</tt>, so
-  ## the logic rolls forward on a gempilot bump instead of being copied into
-  ## every gem's Rakefile. Each task boots a clean child process so eager
-  ## loading surfaces naming errors without polluting the Rake process.
+  ##   # Rakefile
+  ##   require "gempilot/zeitwerk_task"
+  ##   Gempilot::ZeitwerkTask.new
+  ##
+  ##   $ rake zeitwerk:all
+  ##   MyGem           /home/ada/my_gem/lib/my_gem
+  ##   MyGem           /home/ada/my_gem/lib/my_gem.rb
+  ##   MyGem::VERSION  /home/ada/my_gem/lib/my_gem/version.rb
+  ##   Object          /home/ada/my_gem/lib
   class ZeitwerkTask < Rake::TaskLib
+    VALIDATE_SCRIPT = <<~RUBY.freeze
+      loaders.each { |loader| loader.eager_load(force: true) }
+      puts 'Zeitwerk: All files loaded successfully.'
+    RUBY
+
+    ALL_SCRIPT = <<~'RUBY'.freeze
+      rows = loaders.flat_map { |loader| loader.all_expected_cpaths.to_a }.sort_by(&:last)
+      width = rows.map { |_path, cpath| cpath.length }.max || 0
+      rows.each { |path, cpath| puts format("%-#{width}s  %s", cpath, path) }
+    RUBY
+
+    private_constant :VALIDATE_SCRIPT, :ALL_SCRIPT
+
     attr_reader :project
 
     def initialize(root: Dir.pwd)
@@ -29,33 +48,21 @@ module Gempilot
 
     def define_validate_task
       desc "Verify all files follow Zeitwerk naming conventions"
-      task(:validate) { Shell.run(RbConfig.ruby, "-Ilib", "-e", validate_script) }
+      task(:validate) { |task| run_with_loaders(task, VALIDATE_SCRIPT) }
     end
 
     def define_all_task
       desc "List every constant Zeitwerk manages and the file it expects"
-      task(:all) { Shell.run(RbConfig.ruby, "-Ilib", "-e", all_script) }
+      task(:all) { |task| run_with_loaders(task, ALL_SCRIPT) }
     end
 
-    def loader
-      "#{project.module_name}::LOADER"
-    end
-
-    def validate_script
-      <<~RUBY
-        require '#{project.require_path}'
-        #{loader}.eager_load(force: true)
-        puts 'Zeitwerk: All files loaded successfully.'
-      RUBY
-    end
-
-    def all_script
-      <<~RUBY
-        require '#{project.require_path}'
-        rows = #{loader}.all_expected_cpaths.sort_by(&:last)
-        width = rows.map { |_path, cpath| cpath.length }.max || 0
-        rows.each { |path, cpath| puts format("%-\#{width}s  %s", cpath, path) }
-      RUBY
+    # The child prints Zeitwerk's own error; a failure here only needs to say which task failed.
+    def run_with_loaders(task, script)
+      begin
+        GemLoaders.new(project).run(script)
+      rescue Shell::CommandFailed
+        abort "#{task.name} failed: see Zeitwerk's error above."
+      end
     end
   end
 end

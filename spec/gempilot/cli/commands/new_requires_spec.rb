@@ -4,11 +4,13 @@ require "stringio"
 RSpec.describe Gempilot::CLI::Commands::New do
   include FileUtils
   include FileHelpers
+  include GemLayout
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
   def use_gem(name)
-    File.write("#{name}.gemspec", "Gem::Specification.new { |s| s.name = #{name.dump} }")
+    modules = { "my_gem" => %w[MyGem], "my-gem" => %w[My Gem] }.fetch(name)
+    write_gem(name, *modules, configuration: inflect("cli" => "CLI"))
   end
 
   def use_rspec
