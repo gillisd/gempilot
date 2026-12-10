@@ -1,19 +1,8 @@
 module Gempilot
   class RBSCollection
     class SettingsFile
-      EMPTY: String
-      NOT_A_MAP: String
-      MANY_DOCUMENTS: String
-      REPEATED_KEYS: String
-      NOT_A_LIST: String
-      ENTRY_NOT_A_MAP: String
-      UNLOADABLE: String
-      ORDERED_MAP: String
-
       @path: Pathname
-      @settings: Hash[String, untyped]
-      @outline: Outline
-      @text: String
+      @contents: SettingsText
 
       def initialize: (Pathname | String path) -> void
 
@@ -21,27 +10,13 @@ module Gempilot
 
       def gems: () -> Array[Hash[String, untyped]]
 
-      def write: (Hash[String, untyped] updates) -> self
+      def write: (gems: Array[Hash[String, untyped]]) -> self
 
       private
 
       attr_reader path: Pathname
 
-      def refuse: (String problem, untyped value) -> bot
-
-      def settings: () -> Hash[String, untyped]
-
-      def read_settings: () -> Hash[String, untyped]
-
-      def refuse_lossy_shapes: () -> void
-
-      def loaded_map: () -> Hash[String, untyped]
-
-      def load_yaml: (String yaml) -> untyped
-
-      def outline: () -> Outline
-
-      def text: () -> String
+      def contents: () -> SettingsText
     end
   end
 end

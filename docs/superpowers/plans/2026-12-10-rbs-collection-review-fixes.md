@@ -7,6 +7,8 @@
 > - gempilot's signatures need no prism signatures, so the check is `rbs --no-collection -r gempilot validate`, run under the bundle's rbs and under rbs 3.9.
 > - `sig/manifest.yaml` declares `pathname`.
 > - Writes stay in place.
+> - A write edits only the `gems:` list in the file's text (`RBSCollection::GemsEdit`), so comments stay; `RBSCollection::SettingsText` holds the reading checks and falls back to `YAML.dump` when the edit would not read back as the new settings. `SettingsFile#write` takes `gems:`.
+> - An empty file's message says to restore it, or delete it.
 
 **Goal:** Fix the findings of the PR #32 review at commit 4c86f5b:
 - gempilot's signatures must load in any gem that bundles it;

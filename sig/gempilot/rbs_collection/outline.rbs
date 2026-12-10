@@ -16,11 +16,15 @@ module Gempilot
 
       def ordered_map_tags: () -> Array[String]
 
+      def find_setting: (untyped name) -> [untyped, untyped]?
+
       private
 
       attr_reader stream: untyped
 
       attr_reader load: ^(String yaml) -> untyped
+
+      def root: () -> untyped
 
       def nodes: () -> Array[untyped]
 

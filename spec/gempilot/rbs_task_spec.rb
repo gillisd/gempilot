@@ -254,6 +254,13 @@ RSpec.describe Gempilot::RBSTask do
         invoke("rbs:collection:init")
         expect { invoke("rbs:stdlib") }.not_to(change { YAML.load_file(collection).except("gems") })
       end
+
+      it "keeps every line init wrote, comments included, and lists the stdlib after them" do
+        invoke("rbs:collection:init")
+        written = read(collection)
+        invoke("rbs:stdlib")
+        expect(read(collection)).to eq("#{written}gems:\n  - name: json\n")
+      end
     end
 
     context "when the gem excludes a template that is not Ruby" do

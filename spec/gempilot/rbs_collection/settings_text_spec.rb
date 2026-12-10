@@ -1,0 +1,73 @@
+require "spec_helper"
+
+RSpec.describe Gempilot::RBSCollection::SettingsText do
+  subject(:settings_text) { described_class.new(text, filename: "config/rbs_collection.yaml") }
+
+  let(:text) { "# Keep this comment\npath: .gem_rbs_collection\ngems:\n  - name: erb\n" }
+  let(:erb) { { "name" => "erb" } }
+  let(:json) { { "name" => "json" } }
+
+  describe "#gems" do
+    it "lists the entries" do
+      expect(settings_text.gems).to eq([erb])
+    end
+
+    context "with a gems list that is not a list" do
+      let(:text) { "gems: json\n" }
+
+      it "raises naming the file it was given" do
+        expect { settings_text.gems }.to raise_error(
+          Gempilot::RBSCollection::Invalid, a_string_starting_with("config/rbs_collection.yaml: ")
+        )
+      end
+    end
+  end
+
+  describe "#with_gems" do
+    it "edits the list in place, keeping the comment and the other settings" do
+      expect(settings_text.with_gems([erb, json]).to_s).to eq("#{text}  - name: json\n")
+    end
+
+    it "leaves its own text as it was" do
+      expect { settings_text.with_gems([json]) }.not_to(change { settings_text.to_s })
+    end
+
+    context "when the edited text would repeat a setting a merge key gives" do
+      let(:text) { "<<: {gems: [{name: erb}]}\npath: .gem_rbs_collection\n" }
+
+      it "writes the settings out whole instead" do
+        expect(settings_text.with_gems([json]).to_s).to eq(YAML.dump("gems" => [json], "path" => ".gem_rbs_collection"))
+      end
+    end
+
+    context "when the edited text would not parse" do
+      let(:text) { "{path: .gem_rbs_collection}\n" }
+
+      it "writes the settings out whole instead" do
+        expect(settings_text.with_gems([json]).to_s).to eq(YAML.dump("path" => ".gem_rbs_collection", "gems" => [json]))
+      end
+    end
+
+    context "when the edited text would read as other settings" do
+      let(:text) { "gems:\n  -\n    name: erb\n" }
+
+      it "writes the settings out whole instead" do
+        expect(settings_text.with_gems([json]).to_s).to eq(YAML.dump("gems" => [json]))
+      end
+    end
+
+    context "with a gems list that is not a list" do
+      let(:text) { "gems: json\n" }
+
+      it "raises" do
+        expect { settings_text.with_gems([json]) }.to raise_error(Gempilot::RBSCollection::Invalid)
+      end
+    end
+  end
+
+  describe "#to_s" do
+    it "is the text" do
+      expect(settings_text.to_s).to eq(text)
+    end
+  end
+end

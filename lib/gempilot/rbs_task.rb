@@ -7,7 +7,7 @@ module Gempilot
   ## lists the stdlib the gem's +lib/+ and +exe/+ code requires in +rbs_collection.yaml+, once
   ## each, and removes plain entries for stdlib that nothing requires or that rbs has retired
   ## (such as +logger+, even when the gem requires it); entries for other gems, or with a
-  ## key besides +name+, stay.
+  ## key besides +name+, stay, and so do the file's comments.
   ##
   ##   # Rakefile
   ##   require "gempilot/rbs_task"

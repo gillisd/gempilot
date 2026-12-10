@@ -1,0 +1,78 @@
+module Gempilot
+  class RBSCollection
+    class GemsEdit
+      # A splice: the range of the text it replaces and the text it puts there.
+      type splice = [Range[Integer], String]
+
+      INDENT: String
+
+      @newline: String
+      @text: String
+      # Psych::Nodes::Node: rbs's psych signatures do not declare Psych::Nodes.
+      @key: untyped
+      @value: untyped
+      @from: Array[Hash[untyped, untyped]]
+      @to: Array[Hash[untyped, untyped]]
+      @keeps: Array[bool]
+      @line_starts: Array[Integer]
+      @lines: Array[String]
+
+      def initialize: (String text, [untyped, untyped]? setting, from: Array[Hash[untyped, untyped]],
+                       to: Array[Hash[untyped, untyped]]) -> void
+
+      def to_s: () -> String
+
+      private
+
+      attr_reader text: String
+
+      attr_reader newline: String
+
+      attr_reader key: untyped
+
+      attr_reader value: untyped
+
+      attr_reader from: Array[Hash[untyped, untyped]]
+
+      attr_reader to: Array[Hash[untyped, untyped]]
+
+      def splices: () -> Array[splice]
+
+      def setting_at_end: () -> splice
+
+      def inline_splices: () -> Array[splice]
+
+      def inline_span: () -> Range[Integer]
+
+      def block_list_splices: () -> Array[splice]
+
+      def addition: () -> Array[splice]
+
+      def emptying: () -> Array[splice]
+
+      def items: () -> Array[untyped]
+
+      def keeps: () -> Array[bool]
+
+      def dropped_items: () -> Array[untyped]
+
+      def added: () -> Array[Hash[untyped, untyped]]
+
+      def lines_of: (untyped item) -> Range[Integer]
+
+      def last_line: (untyped node) -> Integer
+
+      def block?: (untyped node) -> bool
+
+      def block_lines: (Array[Hash[untyped, untyped]] list, String indent) -> String
+
+      def offset: (Integer line, Integer column) -> Integer
+
+      def line_start: (Integer line) -> Integer
+
+      def line_starts: () -> Array[Integer]
+
+      def lines: () -> Array[String]
+    end
+  end
+end

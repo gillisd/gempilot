@@ -199,51 +199,58 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
   end
 
   describe "#write" do
-    before { file.write("path: .gem_rbs_collection\ngems: []\n") }
+    let(:json) { { "name" => "json" } }
 
-    it "replaces the settings it is given and keeps the others" do
-      settings_file.write("gems" => [{ "name" => "json" }])
-      expect(YAML.load_file(file)).to eq("path" => ".gem_rbs_collection", "gems" => [{ "name" => "json" }])
+    before { file.write("# Keep this comment\npath: .gem_rbs_collection\ngems: []\n") }
+
+    it "replaces the gems list and keeps the other settings" do
+      settings_file.write(gems: [json])
+      expect(YAML.load_file(file)).to eq("path" => ".gem_rbs_collection", "gems" => [json])
     end
 
-    it "keeps the settings an earlier write gave" do
-      settings_file.write("path" => "elsewhere")
-      settings_file.write("gems" => [{ "name" => "json" }])
-      expect(YAML.load_file(file)).to eq("path" => "elsewhere", "gems" => [{ "name" => "json" }])
+    it "keeps the file's comments" do
+      settings_file.write(gems: [json])
+      expect(read(file)).to eq("# Keep this comment\npath: .gem_rbs_collection\ngems:\n  - name: json\n")
     end
 
     it "leaves later reads the gems list it wrote" do
-      settings_file.write("gems" => [{ "name" => "json" }])
-      expect(settings_file.gems).to eq([{ "name" => "json" }])
+      settings_file.write(gems: [json])
+      expect(settings_file.gems).to eq([json])
     end
 
     it "keeps none of the objects it was given" do
       list = [{ "name" => "json" }]
-      settings_file.write("gems" => list)
+      settings_file.write(gems: list)
       list << "junk"
-      expect(settings_file.gems).to eq([{ "name" => "json" }])
+      expect(settings_file.gems).to eq([json])
     end
 
     it "returns the file" do
-      expect(settings_file.write("gems" => [])).to be(settings_file)
+      expect(settings_file.write(gems: [])).to be(settings_file)
     end
 
     it "writes the file in place, keeping its inode" do
-      expect { settings_file.write("gems" => []) }.not_to(change { file.stat.ino })
+      expect { settings_file.write(gems: [json]) }.not_to(change { file.stat.ino })
     end
 
-    it "raises for a file made read-only" do
-      skip "root can write a read-only file" if Process.euid.zero?
-      file.chmod(0o444)
-      expect { settings_file.write("gems" => []) }.to raise_error(Errno::EACCES)
+    context "when the file is read-only" do
+      before do
+        skip "root can write a read-only file" if Process.euid.zero?
+        file.chmod(0o444)
+      end
+
+      it "raises, leaving later reads the gems list the file holds", :aggregate_failures do
+        expect { settings_file.write(gems: [json]) }.to raise_error(Errno::EACCES)
+        expect(settings_file.gems).to be_empty
+      end
     end
 
     context "when the file has a hard link" do
       before { File.link(file, "linked.yaml") }
 
       it "writes the content the link shares" do
-        settings_file.write("gems" => [{ "name" => "json" }])
-        expect(YAML.load_file("linked.yaml")["gems"]).to eq([{ "name" => "json" }])
+        settings_file.write(gems: [json])
+        expect(YAML.load_file("linked.yaml")["gems"]).to eq([json])
       end
     end
 
@@ -255,21 +262,40 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       end
 
       it "keeps the symlink" do
-        settings_file.write("gems" => [])
+        settings_file.write(gems: [json])
         expect(file).to be_symlink
       end
 
       it "writes the file the symlink points to" do
-        settings_file.write("gems" => [{ "name" => "json" }])
-        expect(YAML.load_file("real.yaml")["gems"]).to eq([{ "name" => "json" }])
+        settings_file.write(gems: [json])
+        expect(YAML.load_file("real.yaml")["gems"]).to eq([json])
+      end
+    end
+
+    context "when Ruby reads files as US-ASCII, as under the C locale" do
+      around do |example|
+        external = Encoding.default_external
+        begin
+          Encoding.default_external = Encoding::US_ASCII
+          example.run
+        ensure
+          Encoding.default_external = external
+        end
+      end
+
+      before { file.write("# Paquets réservés\ngems: []\n") }
+
+      it "keeps a comment outside ASCII" do
+        settings_file.write(gems: [json])
+        expect(File.read(file, encoding: Encoding::UTF_8)).to eq("# Paquets réservés\ngems:\n  - name: json\n")
       end
     end
 
     context "when a setting is a symbol" do
       before { file.write("path: :collection\ngems: []\n") }
 
-      it "writes the symbol back" do
-        settings_file.write("gems" => [])
+      it "keeps the symbol" do
+        settings_file.write(gems: [json])
         expect(YAML.load_file(file, permitted_classes: [Symbol])["path"]).to eq(:collection)
       end
     end

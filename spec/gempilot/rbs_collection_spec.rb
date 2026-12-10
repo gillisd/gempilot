@@ -7,9 +7,8 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
 
   let(:file) { Pathname("rbs_collection.yaml") }
   let(:tsort) { { "name" => "tsort", "ignore" => true, "source" => { "type" => "stdlib" } } }
-
-  before do
-    file.write(<<~YAML)
+  let(:listing) do
+    <<~YAML
       # Keep this comment
       path: .gem_rbs_collection
       gems:
@@ -20,6 +19,8 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
             type: stdlib
     YAML
   end
+
+  before { file.write(listing) }
 
   describe "#each" do
     it "yields each entry of the gems list" do
@@ -123,6 +124,10 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
           "path" => ".gem_rbs_collection",
           "gems" => [{ "name" => "erb" }, tsort, { "name" => "json" }],
         )
+      end
+
+      it "adds the entry after the others, keeping the file's comment and lines" do
+        expect(read(file)).to eq("#{listing}  - name: json\n")
       end
     end
   end

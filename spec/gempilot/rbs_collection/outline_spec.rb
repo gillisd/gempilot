@@ -249,6 +249,66 @@ RSpec.describe Gempilot::RBSCollection::Outline do
     end
   end
 
+  describe "#find_setting" do
+    def value_of(setting) = setting.last.to_ruby
+
+    context "with the setting" do
+      let(:text) { "path: .gem_rbs_collection\ngems: [{name: json}]\n" }
+
+      it "gives its key and value nodes" do
+        expect(outline.find_setting("gems").map(&:to_ruby)).to eq(["gems", [{ "name" => "json" }]])
+      end
+    end
+
+    context "with a key written another way that loads as the name" do
+      let(:text) { "!!binary Z2Vtcw==: [{name: json}]\n" }
+
+      it "finds it, as the key loads" do
+        expect(value_of(outline.find_setting("gems"))).to eq([{ "name" => "json" }])
+      end
+    end
+
+    context "with a symbol key spelled like the name" do
+      let(:text) { "!ruby/symbol gems: []\n" }
+
+      it "has none, since the key loads as a symbol" do
+        expect(outline.find_setting("gems")).to be_nil
+      end
+    end
+
+    context "with the name only inside a nested map" do
+      let(:text) { "sources:\n  - gems: []\n" }
+
+      it "has none" do
+        expect(outline.find_setting("gems")).to be_nil
+      end
+    end
+
+    context "with the setting brought in by a merge key" do
+      let(:text) { "<<: {gems: []}\n" }
+
+      it "has none, since the text gives no key of its own" do
+        expect(outline.find_setting("gems")).to be_nil
+      end
+    end
+
+    context "with a list at the top" do
+      let(:text) { "- gems\n- []\n" }
+
+      it "has none" do
+        expect(outline.find_setting("gems")).to be_nil
+      end
+    end
+
+    context "with no documents" do
+      let(:text) { "" }
+
+      it "has none" do
+        expect(outline.find_setting("gems")).to be_nil
+      end
+    end
+  end
+
   context "with text that is not YAML" do
     let(:text) { "gems: [\n" }
 

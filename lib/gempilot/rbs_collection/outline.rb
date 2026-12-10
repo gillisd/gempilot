@@ -3,15 +3,16 @@ require "yaml"
 module Gempilot
   class RBSCollection
     ## The shape of a YAML text, from its parse tree: how many documents it holds, which keys a
-    ## map in its first document ends up with more than once, and which ordered-map tags it uses.
-    ## The block loads YAML the way the whole text is loaded.
+    ## map in its first document ends up with more than once, which ordered-map tags it uses, and
+    ## the nodes of a top-level setting. The block loads YAML the way the whole text is loaded.
     ##
     ##   outline = Gempilot::RBSCollection::Outline.new("gems: []\ngems: []\n", filename: "rbs_collection.yaml") do
     ##     YAML.safe_load(it)
     ##   end
-    ##   outline.document_count   # => 1
-    ##   outline.repeated_keys    # => ["gems"]
-    ##   outline.ordered_map_tags # => []
+    ##   outline.document_count                      # => 1
+    ##   outline.repeated_keys                       # => ["gems"]
+    ##   outline.ordered_map_tags                    # => []
+    ##   outline.find_setting("gems").map(&:to_ruby) # => ["gems", []]
     class Outline
       STRING_TAG = "tag:yaml.org,2002:str".freeze
       ORDERED_MAP_TAGS = ["tag:yaml.org,2002:omap", "!omap"].freeze
@@ -32,14 +33,21 @@ module Gempilot
       ## The ordered-map tags (+!!omap+) the first document uses.
       def ordered_map_tags = nodes.grep(Psych::Nodes::Sequence).map(&:tag).select { ORDERED_MAP_TAGS.include?(it) }.uniq
 
+      ## The key and value nodes of the top-level setting whose key loads as +name+, or nil when
+      ## the first document gives no such key of its own.
+      def find_setting(name)
+        return unless root.is_a?(Psych::Nodes::Mapping)
+
+        root.children.each_slice(2).find { |key, _value| loaded(key) == name }
+      end
+
       private
 
       attr_reader :stream, :load
 
-      def nodes
-        root = stream.children.first&.root
-        root ? root.to_a : []
-      end
+      def root = stream.children.first&.root
+
+      def nodes = root ? root.to_a : []
 
       def keys_of(map) = map.children.each_slice(2).flat_map { |key, value| keys_given(key, value) }
 

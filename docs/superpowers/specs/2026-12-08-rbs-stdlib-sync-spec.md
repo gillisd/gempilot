@@ -48,15 +48,25 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # a list of maps. A "plain" entry is exactly { "name" => <string> }. Every other key
 # in the file (sources, path, ...) is written back unchanged. When the gems: list is
 # unchanged the file is not written, so its comments and formatting stay as they are.
-# When it is written, YAML.dump drops comments (a known limit). It is written in place, as Bundler
+# When it is written, only the gems: list's text changes (RBSCollection::GemsEdit), so the file's
+# comments and other settings stay: each dropped entry's lines go, from its dash to its last line
+# (comment lines around it stay); new entries follow the last entry at its dash's column; an emptied
+# list becomes "gems: []"; a null or flow-style list becomes a block list under its key, two spaces
+# in; a file without gems: gets the list at its end. Added lines end the way the file's first line
+# does. The edited text must read back, through every check below, as exactly the new settings;
+# otherwise the settings are written whole with YAML.dump, which drops comments (as for gems: given
+# by a merge key, a flow-style top-level map, or an entry whose dash stands alone on its line).
+# It is written in place, as Bundler
 # writes Gemfile.lock and rbs its lockfile, so it keeps its inode, owner, group, permissions, hard
 # links and ACLs, and a read-only file raises Errno::EACCES. A write cut off between truncating and
 # writing leaves the file empty, which the next run refuses as empty.
 # Owners: Gempilot::StdlibSync.new(collection, requires:, stdlib:).call → its changes, applied, then the
 # collection saved (RBSCollection::Addition / Removal / Deduplication; each #to_s is an output line).
 # Gempilot::RBSCollection is the gems: list (RBSCollection::Entry values, equal by settings); its #save
-# writes only a list that differs from the file's. RBSCollection::SettingsFile reads and writes the
-# settings and raises Invalid; RBSCollection::Outline inspects the YAML's shape.
+# writes only a list that differs from the file's. RBSCollection::SettingsFile reads the file and
+# writes it in place; RBSCollection::SettingsText reads the settings from its text, raises Invalid
+# and gives the text with a new gems: list; RBSCollection::GemsEdit edits that list in the text;
+# RBSCollection::Outline inspects the YAML's shape and finds a top-level setting's nodes.
 #
 # Output (stdout, plain text, one line per change: additions, then removals, then deduplications):
 #   "Added json to rbs_collection.yaml"
@@ -70,7 +80,7 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # permitting Symbol, and gempilot calls YAML.safe_load(text, permitted_classes: [Symbol]).
 # No change → no output.
 #
-# Invalid file → RBSCollection::SettingsFile raises Gempilot::RBSCollection::Invalid,
+# Invalid file → RBSCollection::SettingsText raises Gempilot::RBSCollection::Invalid,
 #   message "<path>: <problem>, got <value.inspect>":
 #   top level not a map  → "the file must be a map of settings"
 #   gems: not a list     → '"gems" must be a list of entries like "- name: json"'
@@ -214,7 +224,8 @@ unit_specs:
       - after deleting an entry the list does not hold → file bytes unchanged
       - returns the collection
       - after add("json") the file loads to {path: .gem_rbs_collection, gems: [{name: erb},
-        {name: tsort, ignore: true, source: {type: stdlib}}, {name: json}]}
+        {name: tsort, ignore: true, source: {type: stdlib}}, {name: json}]}, and its text is the
+        fixture's, comment included, plus "  - name: json\n" after the tsort entry
     "#to_s": '"rbs_collection.yaml"'
     "#inspect": '"#<Gempilot::RBSCollection rbs_collection.yaml>"'
     a null gems: list, or none:
@@ -253,15 +264,52 @@ unit_specs:
       - "gems: json\n" → '<path>: "gems" must be a list of entries like "- name: json", got "json"'
       - "gems:\n  - json\n" → '<path>: each "gems" entry must be a map like "name: json", got "json"'
     "#write":
-      - replaces the settings it is given and keeps the others
-      - write("path" => "elsewhere") then write("gems" => [{name: json}]) → the file keeps both
+      # write(gems:) on "# Keep this comment\npath: .gem_rbs_collection\ngems: []\n"
+      - write(gems: [{name: json}]) → the file loads to {path: .gem_rbs_collection, gems: [{name: json}]}
+        and reads "# Keep this comment\npath: .gem_rbs_collection\ngems:\n  - name: json\n"
       - "#gems" after a write is the list written
       - it keeps none of the objects it was given: changing the list afterwards does not reach "#gems"
       - it returns the file
       - it writes in place: the file's inode stays, a hard link shares the new content, a symlink stays
-        and its target gets the new content, and a read-only file raises Errno::EACCES
-      - "path: :collection" is written back as the Symbol :collection
+        and its target gets the new content, and a read-only file raises Errno::EACCES, after which
+        "#gems" is still the list the file holds
+      - "path: :collection" stays the Symbol :collection
+      - with Ruby reading files as US-ASCII (the C locale), "# Paquets réservés" is kept: the file is
+        read as UTF-8, YAML's encoding
     "#name": '"rbs_collection.yaml"'
+
+  Gempilot::RBSCollection::SettingsText:
+    # The text of the file and the settings rbs reads from it (the checks listed under SettingsFile
+    # "#gems" run here). Built with the text and the filename its messages name.
+    - "#gems" lists the entries; "gems: json\n" raises naming the filename it was given
+    - "#with_gems" on "# Keep this comment\npath: .gem_rbs_collection\ngems:\n  - name: erb\n" with
+      [erb, json] → that text plus "  - name: json\n"; its own text stays as it was
+    - it is YAML.dump of the new settings when the edited text would repeat a setting a merge key gives
+      ("<<: {gems: [{name: erb}]}"), would not parse ("{path: .gem_rbs_collection}"), or would read as
+      other settings ("gems:\n  -\n    name: erb\n")
+    - "#with_gems" on "gems: json\n" raises Invalid
+    - "#to_s" is the text
+
+  Gempilot::RBSCollection::GemsEdit:
+    # Text in, text out. Built with the text, Outline#find_setting("gems"), the list the text gives
+    # (from:) and the new list (to:); "#to_s" is the edited text.
+    - the file rbs collection init writes (no gems:), to [json, erb] → its text plus
+      "gems:\n  - name: json\n  - name: erb\n"; to [] → its text plus "gems: []\n"
+    - a block list with comments ("gems: # the list", comments above entries and after the list):
+      adding json → "  - name: json\n" after the last entry, before the comment after the list;
+      dropping erb → only its line goes; dropping rbs (ignore: true, a trailing comment) → both its lines
+      go; json in place of the last → written where the last was; to [] → "gems: [] # the list", every
+      comment kept
+    - json, erb, json to [json, erb] → the later json line goes
+    - "gems:\n- name: erb\n" (YAML.dump's column) → the new entry at column 0
+    - entries over several lines (a nested map, a flow map closing on its own line, a |- block scalar)
+      → every line of each dropped entry goes
+    - "gems: [{name: erb}] # the list" to [erb, json] → "gems: # the list\n  - name: erb\n  - name: json\n";
+      to [] → "gems: [] # the list"
+    - "gems: # the list" (null) to [json] → "gems: # the list\n  - name: json\n"; to [] → "gems: [] # the list"
+    - no newline at the end → one is added before the new entry
+    - CRLF line endings → the added lines end in CRLF
+    - "# Ünïcödé" before "gems: [{name: é}]" → columns count characters
 
   Gempilot::RBSCollection::Outline:
     - "gems: []\n---\nfoo: 1\n" → document_count 2; "gems: []\n...\n" → 1
@@ -276,6 +324,9 @@ unit_specs:
       !!omap counts as a plain key; << holding an empty !!omap merges nothing
     - ordered_map_tags: !!omap and the local !omap on a list, at any depth (also inside a gems entry)
       → their tags; a string tagged !!omap, or none → []
+    - find_setting(name): the key and value nodes of the top-level key that loads as name, so a !!binary
+      key decoding to "gems" counts; a !ruby/symbol gems key, a key only in a nested map or brought in
+      by a merge key, a top-level list ("- gems\n- []\n"), or no documents → nil
     - built without a block that loads YAML → ArgumentError
     - a top-level list of distinct maps, no documents → []
     - "gems: [\n" → Psych::SyntaxError naming the file
@@ -315,6 +366,8 @@ integration_specs:
       - leaves out "tsort" (in Gemfile.lock, not required)
       - leaves out "ruby2_keywords" (default gem, not required, not stdlib library)
       - keeps every non-"gems" key init wrote, unchanged
+      - keeps every line init wrote, comments included: the file is init's text plus
+        "gems:\n  - name: json\n"
       - prints "Added json to rbs_collection.yaml"
     lib requires io/console and net/http:
       - gem_names includes "io-console" and "net-http"
@@ -386,8 +439,9 @@ docs:
   - RBSTask class RDoc says rake setup adds the stdlib the gem requires and removes plain entries for
     stdlib nothing requires or rbs has retired (logger, even when the gem requires it), that entries
     for other gems or with a key besides name stay, shows stdlib_exclude:, and shows a real rake setup run
-  - the RDoc examples of RBSCollection, SettingsFile, Entry, Addition, Removal, GemRequires and RBSStdlib
-    run as written; Addition's and Removal's build their collection, apply, save and print their line
+  - the RDoc examples of RBSCollection, SettingsFile, SettingsText, GemsEdit, Outline, Entry, Addition,
+    Removal, GemRequires and RBSStdlib run as written; Addition's and Removal's build their collection,
+    apply, save and print their line
   - rake desc for rbs:setup: "Sync rbs_collection.yaml with the stdlib the gem requires, then install the collection"
   - GemRequires RDoc example is real: a lib/my_gem.rb requiring "io/console" and "json"
     and its actual output ["io/console", "json"]
@@ -396,7 +450,8 @@ docs:
 cleanup:
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
   - sig/ updated for RBSStdlib, GemRequires, StdlibSync, RBSCollection
-    (with the _Change interface) and its SettingsFile, Outline, Entry, Addition and Removal
+    (with the _Change interface) and its SettingsFile, SettingsText, GemsEdit, Outline, Entry,
+    Addition and Removal
   - sig/ names nothing outside rbs core and the stdlib sig/manifest.yaml declares (pathname,
     outside core before rbs 4); other gems' types (Prism's and Psych's nodes) are untyped. So a gem
     that bundles gempilot can validate its own signatures with rbs 3 or 4, whatever signatures its
@@ -408,7 +463,6 @@ cleanup:
 #   - requires computed at runtime, autoload, Kernel.require with a receiver
 #   - stdlib needed only by spec/, test/ or sig/: such an entry is removed unless it has a
 #     key besides name (the documented way to keep it)
-#   - keeping YAML comments when the file does change
 #   - an exe/ script without a shebang (not recognized as Ruby; use a ruby shebang)
 #   - prefix over-match: require "net/http/persistent" adds net-http
 ```
