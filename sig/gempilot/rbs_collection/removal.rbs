@@ -1,14 +1,21 @@
 module Gempilot
   class RBSCollection
-    class Removal < Data
+    class Removal
       include _Change
 
-      attr_reader collection: RBSCollection
-      attr_reader entry: Entry
-      attr_reader reason: String
+      @collection: RBSCollection
+      @entry: Entry
+      @reason: String
 
-      def self.new: (RBSCollection collection, Entry entry, String reason) -> instance
-                  | (collection: RBSCollection, entry: Entry, reason: String) -> instance
+      def initialize: (RBSCollection collection, Entry entry, String reason) -> void
+
+      private
+
+      attr_reader collection: RBSCollection
+
+      attr_reader entry: Entry
+
+      attr_reader reason: String
     end
   end
 end
