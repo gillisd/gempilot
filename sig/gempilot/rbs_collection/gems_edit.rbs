@@ -9,6 +9,8 @@ module Gempilot
       BLANK: Regexp
       DOCUMENT_END: Regexp
       COMMENT: Regexp
+      PROPERTY: Regexp
+      TRAILER: Regexp
 
       @text: String
       @lines: TextLines
@@ -56,7 +58,13 @@ module Gempilot
 
       def emptying: () -> Array[splice]
 
+      def empty_list_at: () -> Integer
+
+      def properties: (untyped node) -> String
+
       def insertion: (Integer at, String insert) -> Array[splice]
+
+      def break_before?: (Integer at) -> bool
 
       def items: () -> Array[untyped]
 
@@ -76,6 +84,8 @@ module Gempilot
 
       def last_line: (untyped node) -> Integer
 
+      def empty?: (untyped node) -> bool
+
       def block?: (untyped node) -> bool
 
       def block_lines: (Array[Hash[untyped, untyped]] list, String indent) -> String
@@ -84,7 +94,9 @@ module Gempilot
 
       def newline: () -> String
 
-      def offset: (Integer line, Integer column) -> Integer
+      def start_of: (untyped node) -> Integer
+
+      def end_of: (untyped node) -> Integer
 
       def line_start: (Integer line) -> Integer
     end

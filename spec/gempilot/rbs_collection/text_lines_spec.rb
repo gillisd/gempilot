@@ -51,6 +51,10 @@ RSpec.describe Gempilot::RBSCollection::TextLines do
     it "puts the line after the last at the text's end" do
       expect(lines.offset(2, 0)).to eq(text.length)
     end
+
+    it "puts a mark past that at the text's end too" do
+      expect(lines.offset(3, 2)).to eq(text.length)
+    end
   end
 
   describe "#newline" do

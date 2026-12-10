@@ -19,7 +19,9 @@ module Gempilot
       BLANK = /\A[ \t]*\z/
       DOCUMENT_END = /\A\.\.\.(?:[ \t]|\z)/
       COMMENT = /#.*/
-      private_constant :INDENT, :DASH, :BLANK, :DOCUMENT_END, :COMMENT
+      PROPERTY = /\A[!&]/
+      TRAILER = /[ \t]*(?:#.*)?\z/
+      private_constant :INDENT, :DASH, :BLANK, :DOCUMENT_END, :COMMENT, :PROPERTY, :TRAILER
 
       def initialize(text, setting, from:, to:)
         @text = text
@@ -29,11 +31,7 @@ module Gempilot
         @to = to
       end
 
-      ## The edited text. A block list loses the lines of each entry the new list drops, from its
-      ## dash to its last line and the comment lines indented under it, and gains the new entries
-      ## after its last. A null or bracketed list becomes a block list under its key, with any
-      ## comments from inside its brackets above its entries. A text without +gems:+ gets the list
-      ## at the end of its document.
+      ## The edited text.
       def to_s
         splices
           .sort_by { |range, _insert| range.begin }
@@ -65,9 +63,8 @@ module Gempilot
 
       # The value and the blanks before it on its line.
       def inline_span
-        start = offset(value.start_line, value.start_column)
-        start -= text[...start][/[ \t]*\z/].length
-        start...offset(value.end_line, value.end_column)
+        start = start_of(value)
+        (start - text[...start][/[ \t]*\z/].length)...end_of(value)
       end
 
       def inner_comments
@@ -76,9 +73,9 @@ module Gempilot
         gaps.flat_map { TextLines.new(it).filter_map { |line| line[COMMENT] } }.map { "#{INDENT}#{it}#{newline}" }.join
       end
 
-      # A bracketed list's text outside its entries: brackets, commas, blanks and comments.
+      # A bracketed list's text outside its scalars: brackets, braces, commas, colons, blanks and comments.
       def gaps
-        bounds = items.flat_map { [offset(it.start_line, it.start_column), offset(it.end_line, it.end_column)] }
+        bounds = value.to_a.grep(Psych::Nodes::Scalar).flat_map { [start_of(it), end_of(it)] }
         [inline_span.begin, *bounds, inline_span.end].each_slice(2).map { |first, last| text[first...last] }
       end
 
@@ -89,19 +86,30 @@ module Gempilot
       end
 
       def emptying
-        return [] unless to.empty?
-
-        colon = text.index(":", offset(key.end_line, key.end_column)) + 1
-        [[colon...colon, " []"]]
+        at = empty_list_at if to.empty?
+        at ? [[at...at, " []"]] : []
       end
 
-      # The splice that puts +insert+ at +at+, after a line break when +at+ ends a text whose last
-      # line has none; no splice for nothing to insert.
+      # Where an emptied block list's "[]" goes: after its tag or anchor, or else after the key's colon.
+      def empty_list_at
+        return start_of(value) + properties(value).length if text[start_of(value)..].match?(PROPERTY)
+
+        text.index(":", end_of(key)) + 1
+      end
+
+      # The tags and anchors that start +node+'s text, without the blanks and comment after them.
+      def properties(node) = lines[node.start_line][node.start_column..].sub(TRAILER, "")
+
+      # The splice that puts +insert+ at +at+; no splice for nothing to insert.
       def insertion(at, insert)
         return [] if insert.empty?
 
-        [[at...at, at == text.length && !lines.ends_with_break? ? newline + insert : insert]]
+        [[at...at, break_before?(at) ? newline + insert : insert]]
       end
+
+      # Whether text put at +at+ needs a line break before it: at the end of a text whose last line
+      # has none, unless that line goes with a dropped entry.
+      def break_before?(at) = at == text.length && !lines.ends_with_break? && !(block?(value) && !keeps.last)
 
       def items = value.children
 
@@ -114,8 +122,9 @@ module Gempilot
 
       def span_of(item) = line_start(dash_line(item))...line_start(end_line(item) + 1)
 
-      # The line of an entry's dash: its first line, or the nearest line above it that starts with one.
-      def dash_line(item) = item.start_line.downto(0).find { lines[it].match?(DASH) }
+      # The line of an entry's dash: its first line, or the nearest line above it that starts with
+      # one; its first line when none does, as after an explicit key's colon.
+      def dash_line(item) = item.start_line.downto(0).find { lines[it].match?(DASH) } || item.start_line
 
       # An entry's last line: its last node's, or the last of the comment lines right after it
       # that are indented deeper than its dash.
@@ -128,13 +137,17 @@ module Gempilot
 
       def comment_under?(line, depth) = lines[line].match?(/\A[ \t]{#{depth + 1},}#/)
 
-      # A block collection ends where the next token starts, so its last line is its last child's;
-      # a node that ends at the start of a line ends on the line before.
+      # A block collection ends where the next token starts, so its last line is that of its last
+      # child with text: libyaml puts a value the text leaves out at the next token. A node that ends
+      # at the start of a line ends on the line before.
       def last_line(node)
-        return last_line(node.children.last) if block?(node)
+        return node.end_column.zero? ? node.end_line - 1 : node.end_line unless block?(node)
 
-        node.end_column.zero? ? node.end_line - 1 : node.end_line
+        child = node.children.rfind { !empty?(it) }
+        child ? last_line(child) : node.start_line
       end
+
+      def empty?(node) = node.is_a?(Psych::Nodes::Scalar) && start_of(node) == end_of(node)
 
       def block?(node)
         case node
@@ -154,7 +167,9 @@ module Gempilot
 
       def newline = lines.newline
 
-      def offset(line, column) = lines.offset(line, column)
+      def start_of(node) = lines.offset(node.start_line, node.start_column)
+
+      def end_of(node) = lines.offset(node.end_line, node.end_column)
 
       def line_start(line) = lines.offset(line, 0)
     end

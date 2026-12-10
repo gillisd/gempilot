@@ -58,6 +58,24 @@ RSpec.describe Gempilot::RBSCollection::SettingsText do
       end
     end
 
+    context "when an explicit gems key has its list on the value's line" do
+      let(:text) { "? gems\n: - name: erb\npath: .gem_rbs_collection\n" }
+
+      it "writes the settings out whole" do
+        expect(settings_text.with_gems([erb, json]).to_s).to eq(
+          YAML.dump("gems" => [erb, json], "path" => ".gem_rbs_collection"),
+        )
+      end
+    end
+
+    context "when an explicit gems key ends the text without a value" do
+      let(:text) { "path: .gem_rbs_collection\n? gems\n" }
+
+      it "writes the settings out whole" do
+        expect(settings_text.with_gems([json]).to_s).to eq(YAML.dump("path" => ".gem_rbs_collection", "gems" => [json]))
+      end
+    end
+
     context "with a gems list that is not a list" do
       let(:text) { "gems: json\n" }
 

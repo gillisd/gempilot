@@ -255,25 +255,14 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
   end
 
   context "with comments indented under entries" do
-    let(:text) do
-      <<~YAML
-        gems:
-          - name: rbs
-            ignore: true
-
-            # rbs ships its own signatures
-          - name: erb
-            # templates
-
-        path: .gem_rbs_collection
-      YAML
-    end
+    let(:rbs_entry) { "  - name: rbs\n    ignore: true\n  \n    # rbs ships its own signatures\n" }
+    let(:text) { "gems:\n#{rbs_entry}  - name: erb\n    # templates\n\npath: .gem_rbs_collection\n" }
 
     context "when the new list drops one" do
       let(:to) { entries("erb") }
 
-      it "deletes its comment with it" do
-        expect(edit.to_s).to eq(text.sub("  - name: rbs\n    ignore: true\n\n    # rbs ships its own signatures\n", ""))
+      it "deletes its comment with it, and the blank line between" do
+        expect(edit.to_s).to eq(text.sub(rbs_entry, ""))
       end
     end
 
@@ -308,7 +297,8 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
 
   context "with a list in flow style over several lines, with comments inside" do
     let(:text) do
-      "gems: [\n  {name: erb},   # templates\n  # the CLI\n  {name: json},\n] # the list\npath: .gem_rbs_collection\n"
+      "gems: [ # the gems\n  {name: erb},   # templates\n  # the CLI\n  {name: json},\n] # the list\n" \
+        "path: .gem_rbs_collection\n"
     end
 
     context "when the new list has entries" do
@@ -316,7 +306,8 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
 
       it "keeps the comments, above the list it writes in block style" do
         expect(edit.to_s).to eq(
-          "gems: # the list\n  # templates\n  # the CLI\n  - name: json\n  - name: cgi\npath: .gem_rbs_collection\n",
+          "gems: # the list\n  # the gems\n  # templates\n  # the CLI\n  - name: json\n  - name: cgi\n" \
+          "path: .gem_rbs_collection\n",
         )
       end
     end
@@ -325,7 +316,9 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
       let(:to) { [] }
 
       it "keeps the comments under the empty list" do
-        expect(edit.to_s).to eq("gems: [] # the list\n  # templates\n  # the CLI\npath: .gem_rbs_collection\n")
+        expect(edit.to_s).to eq(
+          "gems: [] # the list\n  # the gems\n  # templates\n  # the CLI\npath: .gem_rbs_collection\n",
+        )
       end
     end
   end
@@ -338,6 +331,57 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
       expect(edit.to_s).to eq(
         "gems: # the list\r\n  # templates\r\n  - name: erb\r\n  - name: json\r\npath: .gem_rbs_collection\r\n",
       )
+    end
+  end
+
+  context "with comments inside the entries of a bracketed list" do
+    let(:text) do
+      "gems: [\n  {name: erb, # templates\n   ignore: true},\n  name: cgi # the CGI\n]\npath: .gem_rbs_collection\n"
+    end
+    let(:to) { from.take(1) }
+
+    it "keeps them too" do
+      expect(edit.to_s).to eq(
+        "gems:\n  # templates\n  # the CGI\n  - name: erb\n    ignore: true\npath: .gem_rbs_collection\n",
+      )
+    end
+  end
+
+  context "without a line break at the end, when the new list puts an entry in place of the last" do
+    let(:text) { "gems:\n  - name: erb\n  - name: logger" }
+    let(:to) { entries("erb", "json") }
+
+    it "writes the new entry where the last one was" do
+      expect(edit.to_s).to eq("gems:\n  - name: erb\n  - name: json\n")
+    end
+  end
+
+  context "with an entry whose last key has no value" do
+    let(:text) do
+      "gems:\n  - name: cgi\n  - name: erb\n    ? ignore\n\n# Keep this comment\npath: .gem_rbs_collection\n"
+    end
+    let(:to) { entries("cgi") }
+
+    it "ends the entry at that key, keeping the comment after it" do
+      expect(edit.to_s).to eq("gems:\n  - name: cgi\n\n# Keep this comment\npath: .gem_rbs_collection\n")
+    end
+  end
+
+  context "with an entry whose last value is a list of one empty item" do
+    let(:text) { "gems:\n  - name: erb\n    list:\n      -\n  - name: cgi\n" }
+    let(:to) { entries("cgi") }
+
+    it "ends the entry at that list's dash" do
+      expect(edit.to_s).to eq("gems:\n  - name: cgi\n")
+    end
+  end
+
+  context "with a tag on the key's line, when the new list is empty" do
+    let(:text) { "# Keep this comment\ngems: !!seq # the list\n  - name: erb\npath: .gem_rbs_collection\n" }
+    let(:to) { [] }
+
+    it "writes the empty list after the tag" do
+      expect(edit.to_s).to eq("# Keep this comment\ngems: !!seq [] # the list\npath: .gem_rbs_collection\n")
     end
   end
 end

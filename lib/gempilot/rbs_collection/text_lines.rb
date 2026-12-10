@@ -34,9 +34,9 @@ module Gempilot
       ## How many lines the text has.
       def size = lines.size
 
-      ## The offset in the text of the mark at +line+ and +column+. The line after the last
-      ## starts at the text's end.
-      def offset(line, column) = starts.fetch(line) + column
+      ## The offset in the text of the mark at +line+ and +column+. A mark past the last line, where
+      ## libyaml puts a value the text leaves out, is at the text's end.
+      def offset(line, column) = [starts.fetch(line, text.length) + column, text.length].min
 
       ## The line break the text uses: its first CR LF, CR or LF, or LF when it has none.
       def newline = text[/\r\n?|\n/] || "\n"

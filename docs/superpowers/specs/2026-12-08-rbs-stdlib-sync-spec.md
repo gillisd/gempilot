@@ -50,17 +50,21 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # unchanged the file is not written, so its comments and formatting stay as they are.
 # When it is written, only the gems: list's text changes (RBSCollection::GemsEdit), so the file's
 # comments and other settings stay. Each dropped entry's lines go, from its dash (even on a line of
-# its own) to its last line, with the comment lines indented under it; other comment lines stay. New
-# entries follow the last entry, after its indented comments, at the dashes' column. An emptied list
-# becomes "gems: []". A null or bracketed list becomes a block list under its key, two spaces in, with
-# any comments from inside its brackets above its entries. A file without gems: gets the list at the
-# end of its document, before a "..." marker if it has one. Lines are counted as libyaml counts them
+# its own) to its last line, with the comment lines indented under it; other comment lines stay. An
+# entry's last line is that of its last key or value with text: a value the text leaves out has none.
+# New entries follow the last entry, after its indented comments, at the dashes' column. An emptied
+# list becomes "gems: []", after the list's tag or anchor if it has one. A null or bracketed list
+# becomes a block list under its key, two spaces in, with every comment from inside its brackets
+# (between and within its entries) above its entries. A file without gems: gets the list at the end
+# of its document, before a "..." marker if it has one. Lines are counted as libyaml counts them
 # (RBSCollection::TextLines: LF, CR LF, a lone CR, NEL, LS and PS); added lines end with the file's
 # first CR LF, CR or LF, and a line break is added before them only when they go after a last line
-# that has none. The edited text must read back, through every check below, as exactly the new
-# settings; otherwise the settings are written whole with YAML.dump, which drops comments. That
-# happens for gems: given by a merge key, a flow-style top-level map, and a file that ends in a block
-# scalar with no line break when gems: must be added after it (ending its line would change it).
+# that has none and stays. The edited text must read back, through every check below, as exactly the
+# new settings; otherwise the settings are written whole with YAML.dump, which drops comments. That
+# happens for gems: given by a merge key or written as an explicit "? gems" key, a flow-style
+# top-level map, a file that ends in a block scalar with no line break when lines must be added after
+# it (ending its line would change the scalar), and a "|+" block scalar in an entry when the lines
+# after it change (it keeps the blank lines that follow it).
 # It is written in place, as Bundler
 # writes Gemfile.lock and rbs its lockfile, so it keeps its inode, owner, group, permissions, hard
 # links and ACLs, and a read-only file raises Errno::EACCES. A write cut off between truncating and
@@ -292,6 +296,8 @@ unit_specs:
     - it is YAML.dump of the new settings when the edited text would repeat a setting a merge key gives
       ("<<: {gems: [{name: erb}]}"), would not parse ("{path: .gem_rbs_collection}"), or would
       change another setting (no gems:, and the file ends in "note: |\n  text" with no line break)
+    - it is YAML.dump of the new settings, raising nothing, for an explicit gems key with its list on
+      the value's line ("? gems\n: - name: erb\n") or ending the text without a value ("? gems\n")
     - "#with_gems" on "gems: json\n" raises Invalid
     - "#to_s" is the text
 
@@ -323,15 +329,23 @@ unit_specs:
       it; an entry added after it goes below them
     - an entry whose dash stands alone ("-\n    name: erb") or carries only a comment ("- # cgi"):
       dropping it deletes the dash's line too; an added entry takes the dashes' column
-    - a bracketed list over several lines with comments inside → those comments, as lines two spaces
-      in, above the block list it becomes; to [] → under "gems: [] # the list"; with CR LF line endings,
-      the comments come without their line breaks
+    - a bracketed list over several lines with comments inside, one right after "[" → those comments,
+      as lines two spaces in, above the block list it becomes; to [] → under "gems: [] # the list";
+      with CR LF line endings, the comments come without their line breaks
+    - comments within a bracketed list's entries ("{name: erb, # templates", "name: cgi # the CGI")
+      → kept above the block list too
+    - no final line break, json in place of the last entry → written where the last was, with no
+      blank line before it
+    - an entry whose last key has no value ("? ignore"), then a blank line and a column-0 comment:
+      dropping it keeps the blank line and the comment
+    - an entry whose last value is a list of one empty item: dropping it deletes the list's dash too
+    - "gems: !!seq # the list" emptied → "gems: !!seq [] # the list"
 
   Gempilot::RBSCollection::TextLines:
     # A text's lines as libyaml splits them, so a mark's line and column give an offset.
     - "a\nb\r\nc\rd" NEL "e" LS "f" PS "g" → to_a ["a", "b", "c", "d", "e", "f", "g"]
     - "# note\r\ngems: []\n": [] and each give lines without their breaks; size 2; offset(1, 6) is the
-      index of "[]"; offset(2, 0) the text's length; newline "\r\n"; ends_with_break? true
+      index of "[]"; offset(2, 0) and offset(3, 2) the text's length; newline "\r\n"; ends_with_break? true
     - newline is "\r" with lone CRs and "\n" with no break; ends_with_break? is false without a final
       break and true after a final LS
     - each returns the lines; without a block, an Enumerator
