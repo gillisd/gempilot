@@ -2,6 +2,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Status:** executed in 057fedb..1d9d3f9, then revised by later review rounds. Where this plan and the code differ, the code, `CLAUDE.md` and the spec doc are current. In particular:
+> - `RBSStdlib#resolve` replaced `#library_for`.
+> - gempilot's signatures need no prism signatures, so the check is `rbs --no-collection -r gempilot validate`, run under the bundle's rbs and under rbs 3.9.
+> - `sig/manifest.yaml` declares `pathname`.
+> - Writes stay in place.
+
 **Goal:** Fix the findings of the PR #32 review at commit 4c86f5b:
 - gempilot's signatures must load in any gem that bundles it;
 - the collection objects must keep their state to themselves and compare the way their roles require;
