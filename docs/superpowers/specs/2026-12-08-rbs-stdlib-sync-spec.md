@@ -45,37 +45,43 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #
 # Storage: rbs_collection.yaml at the task root, YAML, top-level key "gems:" holding
 # a list of maps. A "plain" entry is exactly { "name" => <string> }. Every other key
-# in the file (sources, path, ...) is written back unchanged. When nothing is added or
-# removed the file is not written, so its comments and formatting stay as they are.
+# in the file (sources, path, ...) is written back unchanged. When the gems: list is
+# unchanged the file is not written, so its comments and formatting stay as they are.
 # When it is written, YAML.dump drops comments (a known limit).
-# Owners: Gempilot::StdlibSync.new(collection, requires:, stdlib:).call → its changes, applied and saved
-# (RBSCollection::Addition / RBSCollection::Removal; each #to_s is an output line).
-# Gempilot::RBSCollection is the gems: list (RBSCollection::Entry objects); RBSCollection::Document
-# reads and writes the settings and raises Invalid; RBSCollection::Outline inspects the YAML's shape.
+# Owners: Gempilot::StdlibSync.new(collection, requires:, stdlib:).call → its changes, applied, then the
+# collection saved (RBSCollection::Addition / RBSCollection::Removal; each #to_s is an output line).
+# Gempilot::RBSCollection is the gems: list (RBSCollection::Entry values, equal by settings); its #save
+# writes only a list that differs from the file's. RBSCollection::SettingsFile reads and writes the
+# settings and raises Invalid; RBSCollection::Outline inspects the YAML's shape.
 #
 # Output (stdout, plain text, one line per change, added first):
 #   "Added json to rbs_collection.yaml"
 #   "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it"
 #   "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"
-#   with stdlib_exclude set, the unrequired reason reads
-#   "no Ruby file in lib/ or exe/ outside stdlib_exclude requires it"
-# YAML is read like rbs reads it, plus safety: YAML.safe_load permitting Symbol.
+#   with stdlib_exclude set, StdlibRequires#to_s is "lib/ or exe/ outside stdlib_exclude", so the
+#   unrequired reason reads "no Ruby file in lib/ or exe/ outside stdlib_exclude requires it"
+# YAML is read the way rbs reads it: rbs calls YAML.load, which Psych makes YAML.safe_load
+# permitting Symbol, and gempilot calls YAML.safe_load(text, permitted_classes: [Symbol]).
 # No change → no output.
 #
-# Invalid file → Gempilot::RBSCollection::Invalid, message "<path>: <problem>, got <value.inspect>":
+# Invalid file → RBSCollection::SettingsFile raises Gempilot::RBSCollection::Invalid,
+#   message "<path>: <problem>, got <value.inspect>":
 #   top level not a map  → "the file must be a map of settings"
 #   gems: not a list     → '"gems" must be a list of entries like "- name: json"'
 #   gems entry not a map → 'each "gems" entry must be a map like "name: json"'
 #   empty, null or false → "the file is empty: delete it so rbs collection init writes a fresh one"
 #   several documents    → "the file must hold one YAML document"   (value: the count)
 #   a repeated top-level key → "each setting must appear once"      (value: the repeated keys;
-#                          only string keys are compared, nested maps are not checked)
+#                          top-level scalar keys are compared by their text, so "1: a" then
+#                          "1: b" is refused; list or map keys, and keys inside nested maps,
+#                          are not compared)
 #   The last two would otherwise lose content on rewrite: rbs reads only the first document
 #   and the last of repeated keys.
+#   YAML that does not parse → Psych::SyntaxError, whose message names the file.
 #
 # A source Prism cannot parse → Gempilot::StdlibRequires::ParseError,
 #   message "<path relative to root>:<line>: <prism message>". Its requires are never dropped silently.
-# Excluding files: RBSTask.new(stdlib_exclude: [globs]) → StdlibRequires.new(root, stdlib:, exclude: globs).
+# Excluding files: RBSTask.new(stdlib_exclude: glob or [globs]) → StdlibRequires.new(root, stdlib:, exclude: Array(globs)).
 #   Globs are relative to root, matched with File.fnmatch?(glob, path, FNM_PATHNAME | FNM_EXTGLOB).
 #   An excluded file is never parsed, so it cannot raise ParseError (e.g. an ERB template saved as .rb).
 # If rbs is not in the bundle, the LoadError from require "rbs" propagates (rbs:collection:init
@@ -138,9 +144,99 @@ unit_specs:
       - exe/my_gem that is a binary (starts "\x7FELF") → []      # skipped, not parsed
       - exe/support/ directory beside exe/my_gem → ["optparse"]
       - spec/my_gem_spec.rb requiring json, nothing in lib/ → []
+      - exclude: ["lib/my_gem/{templates,generators}/**/*.rb"] with socket required under both
+          folders and json in lib/my_gem.rb → ["json"]   # brace globs
+    "#to_s":
+      # where it read, for StdlibSync's removal reason
+      - no exclude globs → "lib/ or exe/"
+      - exclude globs given → "lib/ or exe/ outside stdlib_exclude"
+
+  Gempilot::StdlibSync:
+    # new(collection, requires:, stdlib:).call → its changes (additions, then removals), applied;
+    # then the collection saved, on every call. lib/my_gem.rb requires json unless a case says otherwise.
+    "#call":
+      - "gems: []" → ["Added json to rbs_collection.yaml"]; the file lists json
+      - json and erb listed → ["Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it"]
+      - the same with exclude globs → "... no Ruby file in lib/ or exe/ outside stdlib_exclude requires it"
+      - json and logger listed, lib requires both
+          → ["Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"]
+      - json, {name: logger, ignore: true} and {name: erb, ignore: true} listed → file bytes unchanged
+      - {name: json, ignore: false} listed → no changes   # a required library's entry with its own settings
+      - json and steep listed → no changes                # steep is not stdlib
+      - "# Keep this comment" then json listed → file bytes unchanged
+      - json, erb and erb listed → the file lists only json   # both copies go
+      - erb and steep listed, lib requires socket, json and io/console
+          → "Added io-console ...", "Added json ...", "Added socket ...", then "Removed erb ...";
+            the file lists steep, io-console, json, socket in that order
+      - the first call's save fails (the file is a directory) → the next call writes json
+
+  Gempilot::RBSCollection:
+    # The gems: list as Entry values. Fixture: "# Keep this comment", path: .gem_rbs_collection,
+    # gems: [{name: erb}, {name: tsort, ignore: true, source: {type: stdlib}}].
+    "#each":
+      - yields each entry and returns the collection; without a block, an Enumerator
+    "#entries":
+      - a copy: clearing it leaves names ["erb", "tsort"]
+    "#add":
+      - add("json") appends {name: json}, returns the collection, and leaves the file's bytes
+    "#delete":
+      - removes the given entry, finds an equal entry that is not first, and returns the collection
+    "#save":
+      - an unchanged list → file bytes unchanged
+      - after deleting an entry the list does not hold → file bytes unchanged
+      - returns the collection
+      - after add("json") the file loads to {path: .gem_rbs_collection, gems: [{name: erb},
+        {name: tsort, ignore: true, source: {type: stdlib}}, {name: json}]}
+    "#to_s": '"rbs_collection.yaml"'
+    "#inspect": '"#<Gempilot::RBSCollection rbs_collection.yaml>"'
+    a null gems: list, or none:
+      - no entries
+
+  Gempilot::RBSCollection::SettingsFile:
+    # The file's settings, read the way rbs reads them; raises Invalid naming the file.
+    "#gems":
+      - "gems:\n  - name: erb\n" → [{"name" => "erb"}], its entries frozen
+      - "gems:\n" and "path: .gem_rbs_collection\n" → []
+      - "gems:\n  - name: erb\n    source: :stdlib\n" → the Symbol :stdlib
+      - "? [a, b]\n: 1\ngems: []\n" → []   # a key that is not a string
+      - "gems: [\n" → Psych::SyntaxError including "(rbs_collection.yaml)"
+      - "", "--- null\n", "--- false\n" → the empty-file message, got nil / nil / false
+      - "- name: json\n" → '<path>: the file must be a map of settings, got [{"name" => "json"}]'
+      - "gems: []\n---\nfoo: 1\n" → "<path>: the file must hold one YAML document, got 2"
+      - "gems:\n- name: steep\ngems:\n- name: erb\n" → '<path>: each setting must appear once, got ["gems"]'
+      - "gems: json\n" → '<path>: "gems" must be a list of entries like "- name: json", got "json"'
+      - "gems:\n  - json\n" → '<path>: each "gems" entry must be a map like "name: json", got "json"'
+    "#write":
+      - replaces the settings it is given and keeps the others
+      - write("path" => "elsewhere") then write("gems" => [{name: json}]) → the file keeps both
+      - "#gems" after a write is the list written
+      - "path: :collection" is written back as the Symbol :collection
+    "#name": '"rbs_collection.yaml"'
+
+  Gempilot::RBSCollection::Outline:
+    - "gems: []\n---\nfoo: 1\n" → document_count 2; "gems: []\n...\n" → 1
+    - "gems:\n- name: steep\ngems:\n- name: erb\n" → repeated_keys ["gems"]
+    - a repeated list key, a key repeated inside a gems entry, a top-level list, no documents → []
+    - "gems: [\n" → Psych::SyntaxError naming the file
+
+  Gempilot::RBSCollection::Entry:
+    # A Data value: its settings are a deep-frozen copy, and entries with equal settings are equal.
+    - .named("json") → settings {"name" => "json"}, plain
+    - plain? is false with ignore: true, ignore: false, version:, source:, a null name, or name 123
+    - named("erb") == new({"name" => "erb"})
+    - its settings are frozen all the way down; the hash it was given stays unfrozen
+
+  Gempilot::RBSCollection::Addition and Removal:
+    # Commands, equal only to themselves. Fixtures: gems [erb] and [erb, json].
+    - Addition.new(collection, "json").apply → names ["erb", "json"];
+      to_s "Added json to rbs_collection.yaml"
+    - Removal.new(collection, the json entry, "nothing requires it").apply → names ["erb"];
+      to_s "Removed json from rbs_collection.yaml: nothing requires it"
+    - neither equals another change built from the same parts
 
 integration_specs:
-  # Harness: Pathname.pwd is a fresh tmpdir (spec_helper isolation). Each example
+  # Harness: rbs_task_spec's own around hook gives each example a fresh tmpdir as Pathname.pwd,
+  # an unbundled env and a fresh Rake.application. Each example
   # writes a Gemfile with rbs, runs `bundle lock --local`, writes lib/my_gem.rb,
   # then invokes real rake tasks via Gempilot::RBSTask.new(root: Pathname.pwd)
   # declared as subject(:rbs_task). No stubs. Assertions re-read rbs_collection.yaml
@@ -171,14 +267,9 @@ integration_specs:
     collection lists json and logger, lib requires json and logger:
       - gem_names == ["json"]
       - prints "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"
-    collection lists {name: logger, ignore: true} (unit-tested in spec/gempilot/stdlib_sync_spec.rb):
-      - keeps the entry; file bytes unchanged   # its own settings protect it
     collection lists cgi-escape, lib requires cgi/escape:
       - gem_names == ["cgi-escape"]
-    invalid file (also unit-tested in spec/gempilot/rbs_collection/document_spec.rb and rbs_collection_spec.rb):
-      - "--- null\n" / "--- false\n" → raises the empty-file message, got nil / got false
-      - "gems: []\n---\nfoo: 1\n" → raises "<path>: the file must hold one YAML document, got 2"
-      - "gems:\n- name: steep\ngems:\n- name: erb\n" → raises '<path>: each setting must appear once, got ["gems"]'
+    invalid file (also unit-tested in spec/gempilot/rbs_collection/settings_file_spec.rb):
       - "gems: json"     → raises RBSCollection::Invalid naming the file and "json"
       - "gems:\n  - json" → raises RBSCollection::Invalid naming the file and "json"
       - "- name: json"   → raises RBSCollection::Invalid naming the file
@@ -205,6 +296,10 @@ integration_specs:
         writes a fresh one, got nil"
     stdlib_exclude: ["lib/my_gem/templates/**/*.rb"], with an ERB template there requiring socket:
       - does not raise; gem_names == ["json"]
+      - with socket listed, prints "Added json to rbs_collection.yaml" then "Removed socket from
+        rbs_collection.yaml: no Ruby file in lib/ or exe/ outside stdlib_exclude requires it"
+    stdlib_exclude: "lib/my_gem/templates/**/*.rb" (one String), with the same template:
+      - does not raise; gem_names == ["json"]
     nested project:
       # outer dir has lib/outer.rb requiring erb; task root is outer/my_gem whose lib requires json
       - nested gem_names includes "json"
@@ -220,9 +315,11 @@ integration_specs:
 docs:
   - CLAUDE.md Architecture and Generated Gem Features mention rbs:stdlib, not rbs:default_gems,
     and describe membership as "the stdlib rbs ships signatures for"
-  - RBSTask class RDoc says rake setup adds the stdlib the gem requires and removes plain stdlib
-    entries nothing requires, that entries for other gems or with a key besides name stay, shows
-    stdlib_exclude:, and shows a real rake setup run
+  - RBSTask class RDoc says rake setup adds the stdlib the gem requires and removes plain entries for
+    stdlib nothing requires or rbs has retired (logger, even when the gem requires it), that entries
+    for other gems or with a key besides name stay, shows stdlib_exclude:, and shows a real rake setup run
+  - the RDoc examples of RBSCollection, SettingsFile, Entry, Addition, Removal and StdlibRequires#to_s
+    run as written; Addition's and Removal's build their collection, apply, save and print their line
   - rake desc for rbs:setup: "Sync rbs_collection.yaml with the stdlib the gem requires, then install the collection"
   - StdlibRequires RDoc example is real: a lib/my_gem.rb requiring "io/console" and "json"
     and its actual output ["io-console", "json"]
@@ -231,7 +328,9 @@ docs:
 cleanup:
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
   - sig/ updated for RBSStdlib (with the _Membership interface), StdlibRequires, StdlibSync, RBSCollection
-    (with the _Change interface) and its Document, Outline, Entry, Addition and Removal
+    (with the _Change interface) and its SettingsFile, Outline, Entry, Addition and Removal
+  - sig/ loads with only core and prism (spec/signatures_spec.rb): it names no stdlib library such as
+    Forwardable, so a gem that bundles gempilot can validate its own signatures
 
 # Out of scope
 #   - requires computed at runtime, autoload, Kernel.require with a receiver
