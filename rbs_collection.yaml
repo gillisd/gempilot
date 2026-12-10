@@ -15,3 +15,5 @@ gems:
 - name: shellwords
 - name: strscan
 - name: yaml
+- name: json
+- name: tempfile
