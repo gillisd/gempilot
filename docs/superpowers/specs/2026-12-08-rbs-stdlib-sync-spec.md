@@ -62,7 +62,7 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   "Added json to rbs_collection.yaml"
 #   "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it"
 #   "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"
-#   "Listed json once in rbs_collection.yaml: it was listed 2 times"   (a required library's plain
+#   "Removed 1 repeated json entry from rbs_collection.yaml"   (a required library's plain
 #   entry repeated; plain entries for gems that are not stdlib are left as they are)
 #   with stdlib_exclude set, GemRequires#to_s is "lib/ or exe/ outside stdlib_exclude", so the
 #   unrequired reason reads "no Ruby file in lib/ or exe/ outside stdlib_exclude requires it"
@@ -178,7 +178,9 @@ unit_specs:
       - "# Keep this comment" then json listed → file bytes unchanged
       - json, erb and erb listed → the file lists only json, and one "Removed erb ..." line   # both copies go
       - json, steep and json listed → the file lists json, steep, and the only line is
-          "Listed json once in rbs_collection.yaml: it was listed 2 times"
+          "Removed 1 repeated json entry from rbs_collection.yaml"
+      - json, {json, ignore: true}, json, {json, ignore: true} listed → one plain json and both ignore
+          entries stay; the only line is "Removed 1 repeated json entry from rbs_collection.yaml"
       - json, steep and steep listed → file bytes unchanged   # steep is not stdlib
       - json, a null name and name 123 listed → file bytes unchanged   # not plain, so never passed to RBSStdlib
       - erb and steep listed, lib requires socket, json and io/console
@@ -269,7 +271,8 @@ unit_specs:
     - Removal.new(collection, the json entry, "nothing requires it").apply → names ["erb"];
       to_s "Removed json from rbs_collection.yaml: nothing requires it"
     - Deduplication.new(collection, the first json entry).apply → names ["json", "erb"];
-      to_s "Listed json once in rbs_collection.yaml: it was listed 2 times", before and after apply
+      to_s "Removed 1 repeated json entry from rbs_collection.yaml", before and after apply;
+      with json listed three times, "Removed 2 repeated json entries from rbs_collection.yaml"
     - none equals another change built from the same parts
 
 integration_specs:
@@ -330,7 +333,7 @@ integration_specs:
     existing list naming the required gem twice:
       # gems: [{name: json}, {name: json}]; lib requires json
       - gem_names == ["json"]
-      - prints "Listed json once in rbs_collection.yaml: it was listed 2 times"
+      - prints "Removed 1 repeated json entry from rbs_collection.yaml"
     rbs_collection.yaml whose "gems:" is null:
       - writes gems: [{name: json}]
     rbs_collection.yaml that is empty:

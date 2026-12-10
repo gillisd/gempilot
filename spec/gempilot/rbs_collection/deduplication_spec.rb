@@ -15,13 +15,21 @@ RSpec.describe Gempilot::RBSCollection::Deduplication, :tmpdir do
   end
 
   describe "#to_s" do
-    it "says what it listed once in which file, and how often it was listed" do
-      expect(deduplication.to_s).to eq("Listed json once in rbs_collection.yaml: it was listed 2 times")
+    it "says how many repeats of the entry it removes from which file" do
+      expect(deduplication.to_s).to eq("Removed 1 repeated json entry from rbs_collection.yaml")
     end
 
-    it "says how often it was listed after it applies" do
+    it "says the same after it applies" do
       deduplication.apply
-      expect(deduplication.to_s).to eq("Listed json once in rbs_collection.yaml: it was listed 2 times")
+      expect(deduplication.to_s).to eq("Removed 1 repeated json entry from rbs_collection.yaml")
+    end
+
+    context "when the entry repeats more than once" do
+      before { Pathname("rbs_collection.yaml").write("gems:\n  - name: json\n  - name: json\n  - name: json\n") }
+
+      it "counts the repeats" do
+        expect(deduplication.to_s).to eq("Removed 2 repeated json entries from rbs_collection.yaml")
+      end
     end
   end
 

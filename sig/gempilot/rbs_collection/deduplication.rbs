@@ -5,7 +5,7 @@ module Gempilot
 
       @collection: RBSCollection
       @entry: Entry
-      @count: Integer
+      @repeats: Integer
 
       def initialize: (RBSCollection collection, Entry entry) -> void
 
@@ -15,7 +15,9 @@ module Gempilot
 
       attr_reader entry: Entry
 
-      attr_reader count: Integer
+      attr_reader repeats: Integer
+
+      def noun: () -> String
     end
   end
 end

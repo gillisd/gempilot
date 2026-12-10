@@ -1,7 +1,7 @@
 module Gempilot
   class RBSCollection
     ## An entry an RBSCollection lists more than once. #apply keeps its first listing and removes
-    ## the others, and #to_s is the line +rake rbs:stdlib+ prints for it.
+    ## the repeats, and #to_s is the line +rake rbs:stdlib+ prints for it.
     ##
     ##   # rbs_collection.yaml lists json, erb and json
     ##   collection = Gempilot::RBSCollection.new("rbs_collection.yaml")
@@ -9,21 +9,23 @@ module Gempilot
     ##   deduplication.apply
     ##   collection.save
     ##   puts deduplication
-    ##   # Listed json once in rbs_collection.yaml: it was listed 2 times
+    ##   # Removed 1 repeated json entry from rbs_collection.yaml
     class Deduplication
       def initialize(collection, entry)
         @collection = collection
         @entry = entry
-        @count = collection.count(entry)
+        @repeats = collection.count(entry) - 1
       end
 
       def apply = collection.delete_repeats(entry)
 
-      def to_s = "Listed #{entry.name} once in #{collection}: it was listed #{count} times"
+      def to_s = "Removed #{repeats} repeated #{entry.name} #{noun} from #{collection}"
 
       private
 
-      attr_reader :collection, :entry, :count
+      attr_reader :collection, :entry, :repeats
+
+      def noun = repeats == 1 ? "entry" : "entries"
     end
   end
 end

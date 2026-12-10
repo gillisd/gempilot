@@ -436,9 +436,9 @@ RSpec.describe Gempilot::RBSTask do
         expect(gem_names(collection)).to eq(["json"])
       end
 
-      it "says it listed it once" do
+      it "says it removed the repeat" do
         expect { invoke("rbs:stdlib") }.to output(
-          "Listed json once in rbs_collection.yaml: it was listed 2 times\n",
+          "Removed 1 repeated json entry from rbs_collection.yaml\n",
         ).to_stdout
       end
     end

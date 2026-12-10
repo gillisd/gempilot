@@ -144,8 +144,33 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
         expect(listed_names).to eq(%w[json steep])
       end
 
-      it "says it listed the library once" do
-        expect(sync.call.map(&:to_s)).to eq(["Listed json once in rbs_collection.yaml: it was listed 2 times"])
+      it "says it removed the repeat" do
+        expect(sync.call.map(&:to_s)).to eq(["Removed 1 repeated json entry from rbs_collection.yaml"])
+      end
+    end
+
+    context "when a required library's plain entry repeats beside entries with their own settings" do
+      before do
+        file.write(<<~YAML)
+          gems:
+            - name: json
+            - name: json
+              ignore: true
+            - name: json
+            - name: json
+              ignore: true
+        YAML
+      end
+
+      it "removes only the repeated plain entry" do
+        sync.call
+        expect(YAML.load_file(file)["gems"]).to eq(
+          [{ "name" => "json" }, { "name" => "json", "ignore" => true }, { "name" => "json", "ignore" => true }],
+        )
+      end
+
+      it "says it removed the repeat" do
+        expect(sync.call.map(&:to_s)).to eq(["Removed 1 repeated json entry from rbs_collection.yaml"])
       end
     end
 
