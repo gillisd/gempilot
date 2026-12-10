@@ -14,7 +14,9 @@ RSpec.describe "gempilot's signatures" do
 
   context "with rbs 3, which keeps Pathname outside core" do
     let(:dir) { InstalledGempilot::ROOT / "tmp/rbs3" }
-    let(:bundle) { { "BUNDLE_GEMFILE" => (dir / "Gemfile").to_s, "BUNDLE_PATH" => (dir / "bundle").to_s } }
+    let(:bundle) do
+      { "BUNDLE_GEMFILE" => (dir / "Gemfile").to_s, "BUNDLE_PATH" => (dir / "bundle").to_s }.merge(SpecEnv::VARS)
+    end
 
     before do
       dir.mkpath
