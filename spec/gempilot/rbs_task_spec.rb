@@ -275,6 +275,22 @@ RSpec.describe Gempilot::RBSTask do
       end
     end
 
+    context "when the gem excludes one glob given as a string" do
+      subject(:rbs_task) do
+        described_class.new(root: Pathname.pwd, stdlib_exclude: "lib/my_gem/templates/**/*.rb")
+      end
+
+      before do
+        Pathname("lib/my_gem/templates").mkpath
+        Pathname("lib/my_gem/templates/migration.rb").write(%(<%= name %>\nrequire "socket"\n))
+      end
+
+      it "lists only what the gem's Ruby requires" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["json"])
+      end
+    end
+
     context "when the collection already lists what the gem requires" do
       before { collection.write("# Keep this comment\npath: .gem_rbs_collection\ngems:\n  - name: json\n") }
 
