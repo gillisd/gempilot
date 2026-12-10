@@ -22,13 +22,15 @@ module Gempilot
 
     def to_s: () -> String
 
+    def inspect: () -> String
+
     def names: () -> Array[untyped]
 
-    def add: (String name) -> void
+    def add: (String name) -> self
 
-    def delete: (Entry entry) -> void
+    def delete: (Entry entry) -> self
 
-    def save: () -> void
+    def save: () -> self
 
     private
 

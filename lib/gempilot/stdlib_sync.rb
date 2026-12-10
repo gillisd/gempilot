@@ -17,11 +17,12 @@ module Gempilot
       @stdlib = stdlib
     end
 
-    ## Applies the changes, saves the collection when there are any, and returns them.
+    ## Applies the changes, saves the collection, and returns the changes. The collection writes
+    ## the file only when its list changed.
     def call
       changes = additions + removals
       changes.each(&:apply)
-      collection.save unless changes.empty?
+      collection.save
       changes
     end
 

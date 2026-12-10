@@ -34,18 +34,29 @@ module Gempilot
     ## The file's name, without its directory.
     def to_s = settings_file.name
 
+    ## The class and the file's name.
+    def inspect = "#<#{self.class} #{self}>"
+
     def names = map(&:name)
 
+    ## Adds a plain entry for +name+ after the others, and returns the collection.
     def add(name)
       gems << Entry.named(name)
+      self
     end
 
+    ## Removes every entry equal to +entry+, and returns the collection.
     def delete(entry)
       gems.delete(entry)
+      self
     end
 
+    ## Writes the list back beside the file's other settings when it differs from the file's,
+    ## and returns the collection. A rewrite drops the file's comments.
     def save
-      settings_file.write("gems" => map(&:settings))
+      list = map(&:settings)
+      settings_file.write("gems" => list) unless list == settings_file.gems
+      self
     end
 
     private

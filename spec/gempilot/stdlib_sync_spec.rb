@@ -1,11 +1,11 @@
 require "spec_helper"
 
-RSpec.describe Gempilot::StdlibSync do
+RSpec.describe Gempilot::StdlibSync, :tmpdir do
   include FileHelpers
 
   subject(:sync) { described_class.new(collection, requires:, stdlib:) }
 
-  let(:root) { Pathname(Dir.mktmpdir("stdlib_sync_spec")) }
+  let(:root) { Pathname.pwd }
   let(:collection) { Gempilot::RBSCollection.new(file) }
   let(:stdlib) { Gempilot::RBSStdlib.new }
   let(:requires) { Gempilot::StdlibRequires.new(root, stdlib:) }
@@ -21,9 +21,18 @@ RSpec.describe Gempilot::StdlibSync do
     YAML.load_file(file)["gems"].map { it["name"] }
   end
 
-  before { write_lib(%(require "json"\n)) }
+  def call_while_file_is_a_directory
+    collection.names
+    file.delete
+    file.mkdir
+    begin
+      sync.call
+    rescue Errno::EISDIR
+      file.rmdir
+    end
+  end
 
-  after { FileUtils.rm_r(root) }
+  before { write_lib(%(require "json"\n)) }
 
   describe "#call" do
     context "when the collection lacks stdlib the gem requires" do
@@ -134,6 +143,18 @@ RSpec.describe Gempilot::StdlibSync do
       it "keeps the remaining entries' order and lists the additions after them" do
         sync.call
         expect(listed_names).to eq(%w[steep io-console json socket])
+      end
+    end
+
+    context "when a save fails" do
+      before do
+        file.write("gems: []\n")
+        call_while_file_is_a_directory
+      end
+
+      it "writes the changes on the next call" do
+        sync.call
+        expect(listed_names).to eq(["json"])
       end
     end
   end

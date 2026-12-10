@@ -6,12 +6,24 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
   subject(:collection) { described_class.new(file) }
 
   let(:file) { Pathname("rbs_collection.yaml") }
+  let(:tsort) { { "name" => "tsort", "ignore" => true, "source" => { "type" => "stdlib" } } }
 
-  before { file.write("path: .gem_rbs_collection\ngems:\n  - name: erb\n  - name: tsort\n    ignore: true\n") }
+  before do
+    file.write(<<~YAML)
+      # Keep this comment
+      path: .gem_rbs_collection
+      gems:
+        - name: erb
+        - name: tsort
+          ignore: true
+          source:
+            type: stdlib
+    YAML
+  end
 
   describe "#each" do
     it "yields each entry of the gems list" do
-      expect(collection.map(&:settings)).to eq([{ "name" => "erb" }, { "name" => "tsort", "ignore" => true }])
+      expect(collection.map(&:settings)).to eq([{ "name" => "erb" }, tsort])
     end
 
     it "returns the collection" do
@@ -42,6 +54,10 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
       expect(collection.map(&:settings).last).to eq("name" => "json")
     end
 
+    it "returns the collection" do
+      expect(collection.add("json")).to be(collection)
+    end
+
     it "leaves the file as it is" do
       expect { collection.add("json") }.not_to(change { read(file) })
     end
@@ -52,25 +68,57 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
       collection.delete(collection.first)
       expect(collection.names).to eq(["tsort"])
     end
+
+    it "removes an equal entry that is not first" do
+      collection.delete(described_class::Entry.new(tsort))
+      expect(collection.names).to eq(["erb"])
+    end
+
+    it "returns the collection" do
+      expect(collection.delete(collection.first)).to be(collection)
+    end
   end
 
   describe "#save" do
-    before do
-      collection.add("json")
-      collection.save
+    it "leaves an unchanged file as it is" do
+      expect { collection.save }.not_to(change { read(file) })
     end
 
-    it "writes the gems list beside the file's other settings" do
-      expect(YAML.load_file(file)).to eq(
-        "path" => ".gem_rbs_collection",
-        "gems" => [{ "name" => "erb" }, { "name" => "tsort", "ignore" => true }, { "name" => "json" }],
-      )
+    it "leaves the file as it is after deleting an entry the list does not hold" do
+      expect do
+        collection.delete(described_class::Entry.named("json"))
+        collection.save
+      end.not_to(change { read(file) })
+    end
+
+    it "returns the collection" do
+      expect(collection.save).to be(collection)
+    end
+
+    context "when the list changed" do
+      before do
+        collection.add("json")
+        collection.save
+      end
+
+      it "writes every setting of the entries it keeps, beside the file's other settings" do
+        expect(YAML.load_file(file)).to eq(
+          "path" => ".gem_rbs_collection",
+          "gems" => [{ "name" => "erb" }, tsort, { "name" => "json" }],
+        )
+      end
     end
   end
 
   describe "#to_s" do
     it "is the file's name" do
       expect(collection.to_s).to eq("rbs_collection.yaml")
+    end
+  end
+
+  describe "#inspect" do
+    it "names the class and the file" do
+      expect(collection.inspect).to eq("#<Gempilot::RBSCollection rbs_collection.yaml>")
     end
   end
 
