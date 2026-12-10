@@ -47,7 +47,7 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       file.write("")
       expect { settings_file.gems }.to raise_error(
         Gempilot::RBSCollection::Invalid,
-        "#{file}: the file is empty: delete it so rbs collection init writes a fresh one, got nil",
+        "#{file}: the file is empty: restore it, or delete it so rbs collection init writes a fresh one, got nil",
       )
     end
 

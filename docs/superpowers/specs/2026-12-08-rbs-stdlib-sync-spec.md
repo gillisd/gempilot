@@ -75,7 +75,7 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   top level not a map  → "the file must be a map of settings"
 #   gems: not a list     → '"gems" must be a list of entries like "- name: json"'
 #   gems entry not a map → 'each "gems" entry must be a map like "name: json"'
-#   empty, null or false → "the file is empty: delete it so rbs collection init writes a fresh one"
+#   empty, null or false → "the file is empty: restore it, or delete it so rbs collection init writes a fresh one"
 #   YAML rbs does not load: anything other than a syntax error that its loader raises, such as an
 #                          alias, a class such as Date, !!float abc, !!str on a map, or nesting
 #                          deeper than its stack (a SystemStackError)
@@ -360,8 +360,8 @@ integration_specs:
     rbs_collection.yaml whose "gems:" is null:
       - writes gems: [{name: json}]
     rbs_collection.yaml that is empty:
-      - raises RBSCollection::Invalid "<path>: the file is empty: delete it so rbs collection init
-        writes a fresh one, got nil"
+      - raises RBSCollection::Invalid "<path>: the file is empty: restore it, or delete it so rbs
+        collection init writes a fresh one, got nil"
     stdlib_exclude: ["lib/my_gem/templates/**/*.rb"], with an ERB template there requiring socket:
       - does not raise; gem_names == ["json"]
       - with socket listed, prints "Added json to rbs_collection.yaml" then "Removed socket from

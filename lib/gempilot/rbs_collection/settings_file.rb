@@ -13,7 +13,7 @@ module Gempilot
     ##   settings_file = Gempilot::RBSCollection::SettingsFile.new("rbs_collection.yaml")
     ##   settings_file.gems # => [{"name" => "erb"}]
     class SettingsFile
-      EMPTY = "the file is empty: delete it so rbs collection init writes a fresh one".freeze
+      EMPTY = "the file is empty: restore it, or delete it so rbs collection init writes a fresh one".freeze
       NOT_A_MAP = "the file must be a map of settings".freeze
       MANY_DOCUMENTS = "the file must hold one YAML document".freeze
       REPEATED_KEYS = "each setting must appear once".freeze

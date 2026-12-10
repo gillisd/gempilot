@@ -419,7 +419,7 @@ RSpec.describe Gempilot::RBSTask do
         expect { invoke("rbs:stdlib") }.to raise_error(
           Gempilot::RBSCollection::Invalid,
           "#{rbs_task.collection_yaml}: the file is empty: " \
-          "delete it so rbs collection init writes a fresh one, got nil",
+          "restore it, or delete it so rbs collection init writes a fresh one, got nil",
         )
       end
     end
