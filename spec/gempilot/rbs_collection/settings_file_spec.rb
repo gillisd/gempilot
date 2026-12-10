@@ -77,6 +77,13 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       )
     end
 
+    it "raises for a second YAML document even when the first is empty" do
+      file.write("---\n---\ngems:\n- name: json\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, "#{file}: the file must hold one YAML document, got 2"
+      )
+    end
+
     it "raises for a setting given twice" do
       file.write("gems:\n- name: steep\ngems:\n- name: erb\n")
       expect { settings_file.gems }.to raise_error(

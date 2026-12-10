@@ -30,7 +30,9 @@ module Gempilot
 
       def settings: () -> Hash[String, untyped]
 
-      def refuse_lossy_rewrite: () -> void
+      def read_settings: () -> Hash[String, untyped]
+
+      def refuse_repeated_keys: () -> void
 
       def loaded_map: () -> Hash[String, untyped]
 

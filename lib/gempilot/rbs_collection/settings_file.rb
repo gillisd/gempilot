@@ -55,12 +55,17 @@ module Gempilot
       end
 
       def settings
-        @settings ||= loaded_map.tap { refuse_lossy_rewrite }
+        @settings ||= read_settings
       end
 
-      # rbs reads only the first document and the last of a repeated key; a rewrite would lose the rest.
-      def refuse_lossy_rewrite
+      # rbs reads only the first document and the last of a repeated key; a rewrite would lose the
+      # rest. Documents are counted before loading, since loading reads only the first.
+      def read_settings
         refuse(MANY_DOCUMENTS, outline.document_count) if outline.document_count > 1
+        loaded_map.tap { refuse_repeated_keys }
+      end
+
+      def refuse_repeated_keys
         repeated = outline.repeated_keys { load_yaml(it) }
         refuse(REPEATED_KEYS, repeated) unless repeated.empty?
       end
