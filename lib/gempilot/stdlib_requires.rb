@@ -25,8 +25,10 @@ module Gempilot
       required_paths.filter_map { library_name(it) }.uniq.sort
     end
 
-    ## Whether it skips files the +exclude+ globs match.
-    def excluding? = !@exclude.empty?
+    ## Where it reads requires, the way +rake rbs:stdlib+ names it in a removal.
+    ##
+    ##   Gempilot::StdlibRequires.new("my_gem", stdlib: Gempilot::RBSStdlib.new).to_s # => "lib/ or exe/"
+    def to_s = @exclude.empty? ? "lib/ or exe/" : "lib/ or exe/ outside stdlib_exclude"
 
     private
 

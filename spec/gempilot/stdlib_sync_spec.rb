@@ -113,6 +113,23 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
       end
     end
 
+    context "when a required library's entry carries its own settings" do
+      before { file.write("gems:\n  - name: json\n    ignore: false\n") }
+
+      it "changes nothing" do
+        expect(sync.call).to be_empty
+      end
+    end
+
+    context "when a plain entry appears twice" do
+      before { file.write("gems:\n  - name: json\n  - name: erb\n  - name: erb\n") }
+
+      it "removes both" do
+        sync.call
+        expect(listed_names).to eq(["json"])
+      end
+    end
+
     context "when the collection already lists what the gem requires" do
       before { file.write("# Keep this comment\ngems:\n  - name: json\n") }
 

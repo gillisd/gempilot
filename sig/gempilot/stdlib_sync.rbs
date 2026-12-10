@@ -23,9 +23,7 @@ module Gempilot
 
     def removal: (RBSCollection::Entry entry) -> RBSCollection::Removal?
 
-    def reason_to_remove: (String? name) -> String?
-
-    def searched: () -> String
+    def reason_to_remove: (String name) -> String?
 
     def required: () -> Array[String]
   end

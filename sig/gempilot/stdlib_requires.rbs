@@ -11,7 +11,7 @@ module Gempilot
 
     def names: () -> Array[String]
 
-    def excluding?: () -> bool
+    def to_s: () -> String
 
     private
 

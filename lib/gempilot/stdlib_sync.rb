@@ -47,11 +47,9 @@ module Gempilot
       if stdlib.retired?(name)
         "rbs no longer ships it as stdlib"
       elsif stdlib.include?(name) && !required.include?(name)
-        "no Ruby file in #{searched} requires it"
+        "no Ruby file in #{requires} requires it"
       end
     end
-
-    def searched = requires.excluding? ? "lib/ or exe/ outside stdlib_exclude" : "lib/ or exe/"
 
     def required = @required ||= requires.names
   end

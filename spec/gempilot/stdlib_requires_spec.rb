@@ -1,9 +1,9 @@
 require "spec_helper"
 
-RSpec.describe Gempilot::StdlibRequires do
+RSpec.describe Gempilot::StdlibRequires, :tmpdir do
   subject(:stdlib_requires) { described_class.new(root, stdlib: Gempilot::RBSStdlib.new) }
 
-  let(:root) { Pathname(Dir.mktmpdir("stdlib_requires_spec")) }
+  let(:root) { Pathname.pwd }
 
   def write_source(path, source)
     file = root / path
@@ -16,15 +16,14 @@ RSpec.describe Gempilot::StdlibRequires do
     stdlib_requires.names
   end
 
-  after { FileUtils.rm_r(root) }
-
-  describe "#excluding?" do
-    it "is false when given no exclude globs" do
-      expect(stdlib_requires).not_to be_excluding
+  describe "#to_s" do
+    it "names the folders it reads" do
+      expect(stdlib_requires.to_s).to eq("lib/ or exe/")
     end
 
-    it "is true when given exclude globs" do
-      expect(described_class.new(root, stdlib: [], exclude: ["lib/my_gem/templates/**/*.rb"])).to be_excluding
+    it "says it skips the files stdlib_exclude matches" do
+      expect(described_class.new(root, stdlib: [], exclude: ["lib/my_gem/templates/**/*.rb"]).to_s)
+        .to eq("lib/ or exe/ outside stdlib_exclude")
     end
   end
 
@@ -196,6 +195,25 @@ RSpec.describe Gempilot::StdlibRequires do
       write_source("lib/my_gem/templates/migration.rb", %(<%= name %>\nrequire "socket"\n))
       write_source("lib/my_gem.rb", %(require "json"\n))
       expect(requires.names).to eq(["json"])
+    end
+
+    context "with a brace glob in exclude" do
+      subject(:stdlib_requires) do
+        described_class.new(
+          root,
+          stdlib: Gempilot::RBSStdlib.new,
+          exclude: ["lib/my_gem/{templates,generators}/**/*.rb"],
+        )
+      end
+
+      before do
+        write_source("lib/my_gem/templates/a.rb", %(require "socket"\n))
+        write_source("lib/my_gem/generators/b.rb", %(require "socket"\n))
+      end
+
+      it "skips the files each alternative matches" do
+        expect(names_for(%(require "json"\n))).to eq(["json"])
+      end
     end
 
     it "names net/https as net-http, which only RubyGems knows" do
