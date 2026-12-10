@@ -14,7 +14,7 @@ RSpec.describe Gempilot::RBSTask do
       Dir.mktmpdir("rbs_task_spec") do |tmpdir|
         Dir.chdir(tmpdir) do
           Bundler.with_unbundled_env do
-            ENV.update(CacheHome.env)
+            ENV.update(SpecEnv::VARS)
             example.run
           end
         end
