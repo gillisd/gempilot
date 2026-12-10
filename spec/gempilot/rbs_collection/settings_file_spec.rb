@@ -7,6 +7,8 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
 
   let(:file) { Pathname("rbs_collection.yaml") }
 
+  def latin1(text) = text.encode(Encoding::ISO_8859_1).b
+
   describe "#gems" do
     it "lists the entries" do
       file.write("gems:\n  - name: erb\n")
@@ -288,6 +290,31 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       it "keeps a comment outside ASCII" do
         settings_file.write(gems: [json])
         expect(File.read(file, encoding: Encoding::UTF_8)).to eq("# Paquets réservés\ngems:\n  - name: json\n")
+      end
+
+      it "writes an entry outside ASCII in UTF-8, in a file all in ASCII" do
+        file.write("path: .gem_rbs_collection\ngems: []\n")
+        settings_file.write(gems: [{ "name" => "é" }])
+        expect(File.read(file, encoding: Encoding::UTF_8)).to eq("path: .gem_rbs_collection\ngems:\n  - name: é\n")
+      end
+    end
+
+    context "when Ruby reads files as ISO-8859-1, as under a Latin-1 locale, and the file is in it" do
+      around do |example|
+        external = Encoding.default_external
+        begin
+          Encoding.default_external = Encoding::ISO_8859_1
+          example.run
+        ensure
+          Encoding.default_external = external
+        end
+      end
+
+      before { file.binwrite(latin1("# Paquets réservés\npath: .gem_rbs_collection\ngems: []\n")) }
+
+      it "writes it back in that encoding, keeping the comment" do
+        settings_file.write(gems: [json])
+        expect(file.binread).to eq(latin1("# Paquets réservés\npath: .gem_rbs_collection\ngems:\n  - name: json\n"))
       end
     end
 

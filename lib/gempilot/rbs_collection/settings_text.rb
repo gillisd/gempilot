@@ -62,7 +62,7 @@ module Gempilot
 
       attr_reader :text, :filename
 
-      def edit_gems(list) = GemsEdit.new(text, outline.find_setting("gems"), from: gems, to: list).to_s
+      def edit_gems(list) = GemsEdit.new(text, outline, from: gems, to: list).to_s
 
       def refuse(problem, value)
         raise Invalid, "#{filename}: #{problem}, got #{value.inspect}"

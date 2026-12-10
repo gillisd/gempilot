@@ -41,6 +41,16 @@ module Gempilot
         root.children.each_slice(2).find { |key, _value| loaded(key) == name }
       end
 
+      ## The column at which the first document's top-level settings start, or nil when it holds no
+      ## map of settings.
+      def settings_column
+        return unless root.is_a?(Psych::Nodes::Mapping)
+
+        # A map starts at its first key, or at the "?" before it; a tag or anchor on the map moves
+        # its start onto them, leaving the first key to give the column.
+        root.tag || root.anchor ? root.children.first&.start_column : root.start_column
+      end
+
       private
 
       attr_reader :stream, :load

@@ -53,18 +53,21 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # its own) to its last line, with the comment lines indented under it; other comment lines stay. An
 # entry's last line is that of its last key or value with text: a value the text leaves out has none.
 # New entries follow the last entry, after its indented comments, at the dashes' column. An emptied
-# list becomes "gems: []", after the list's tag or anchor if it has one. A null or bracketed list
-# becomes a block list under its key, two spaces in, with every comment from inside its brackets
-# (between and within its entries) above its entries. A file without gems: gets the list at the end
-# of its document, before a "..." marker if it has one. Lines are counted as libyaml counts them
-# (RBSCollection::TextLines: LF, CR LF, a lone CR, NEL, LS and PS); added lines end with the file's
-# first CR LF, CR or LF, and a line break is added before them only when they go after a last line
-# that has none and stays. The edited text must read back, through every check below, as exactly the
-# new settings; otherwise the settings are written whole with YAML.dump, which drops comments. That
-# happens for gems: given by a merge key or written as an explicit "? gems" key, a flow-style
-# top-level map, a file that ends in a block scalar with no line break when lines must be added after
-# it (ending its line would change the scalar), and a "|+" block scalar in an entry when the lines
-# after it change (it keeps the blank lines that follow it).
+# list becomes "gems: []", keeping its tag or anchor. A null or bracketed list becomes a block list
+# two spaces past its key's column, with every comment from inside its brackets (between and within
+# its entries) above its entries; a bracketed list on lines of its own is replaced line for line. A
+# file without gems: gets the list at the end of its document, before a "..." marker if it has one,
+# at its settings' column. Lines are counted as libyaml counts them (RBSCollection::TextLines: LF,
+# CR LF, a lone CR, NEL, LS and PS); added lines end with the file's first CR LF, CR or LF, and a
+# line break is added before them only when they go after a last line that has none and stays. The
+# file is read as rbs reads it, in the locale's encoding, converted to UTF-8 as Psych converts it
+# (bytes that don't convert are taken as UTF-8), and written back in the encoding it was read in.
+# The edited text must read back, through every check below, as exactly the new settings; otherwise
+# the settings are written whole with YAML.dump, which drops comments. This happens, for example,
+# for gems: given by a merge key, an explicit "? gems" key whose list starts on its ":" line or that
+# has no value, a flow-style top-level map, a file that ends in a block scalar with no line break
+# when lines must be added after it (ending its line would change the scalar), and a "|+" block
+# scalar in an entry when the lines after it change (it keeps the blank lines that follow it).
 # It is written in place, as Bundler
 # writes Gemfile.lock and rbs its lockfile, so it keeps its inode, owner, group, permissions, hard
 # links and ACLs, and a read-only file raises Errno::EACCES. A write cut off between truncating and
@@ -283,8 +286,11 @@ unit_specs:
         and its target gets the new content, and a read-only file raises Errno::EACCES, after which
         "#gems" is still the list the file holds
       - "path: :collection" stays the Symbol :collection
-      - with Ruby reading files as US-ASCII (the C locale), "# Paquets réservés" is kept: the file is
-        read as UTF-8, YAML's encoding
+      - with Ruby reading files as US-ASCII (the C locale), "# Paquets réservés" is kept: bytes that
+        don't convert from the locale's encoding are taken as UTF-8, as Psych takes them; an entry
+        outside ASCII written to a file all in ASCII is written in UTF-8
+      - with Ruby reading files as ISO-8859-1 and the file in it, the file is written back in
+        ISO-8859-1, "# Paquets réservés" kept
     "#name": '"rbs_collection.yaml"'
 
   Gempilot::RBSCollection::SettingsText:
@@ -298,12 +304,14 @@ unit_specs:
       change another setting (no gems:, and the file ends in "note: |\n  text" with no line break)
     - it is YAML.dump of the new settings, raising nothing, for an explicit gems key with its list on
       the value's line ("? gems\n: - name: erb\n") or ending the text without a value ("? gems\n")
+    - it is YAML.dump of the new settings when dropping an entry would change the blank lines a "|+"
+      block scalar before it keeps
     - "#with_gems" on "gems: json\n" raises Invalid
     - "#to_s" is the text
 
   Gempilot::RBSCollection::GemsEdit:
-    # Text in, text out. Built with the text, Outline#find_setting("gems"), the list the text gives
-    # (from:) and the new list (to:); "#to_s" is the edited text.
+    # Text in, text out. Built with the text, its Outline, the list the text gives (from:) and the
+    # new list (to:); "#to_s" is the edited text.
     - the file rbs collection init writes (no gems:), to [json, erb] → its text plus
       "gems:\n  - name: json\n  - name: erb\n"; to [] → its text plus "gems: []\n"
     - a block list with comments ("gems: # the list", comments above entries and after the list):
@@ -339,7 +347,17 @@ unit_specs:
     - an entry whose last key has no value ("? ignore"), then a blank line and a column-0 comment:
       dropping it keeps the blank line and the comment
     - an entry whose last value is a list of one empty item: dropping it deletes the list's dash too
-    - "gems: !!seq # the list" emptied → "gems: !!seq [] # the list"
+    - "gems: !!seq # the list" emptied → "gems: !!seq [] # the list"; "gems: &list # the list" emptied
+      → "gems: &list [] # the list"
+    - "gems: !!seq [{name: erb}] # the list": emptied → "gems: !!seq [] # the list"; to [erb, json] →
+      "gems: !!seq # the list\n  - name: erb\n  - name: json\n"
+    - "gems: # the list\n  [{name: erb}] # templates\n": to [erb, json] → "gems: # the list\n  # templates\n
+      - name: erb\n  - name: json\n" (block lines two spaces in); emptied → "gems: # the list\n  []\n
+      # templates\n"; such a list on the last line with no line break → no blank line before the block
+    - a null list under a key indented three columns → the block list five columns in
+    - settings indented one column and no gems: → " gems:\n   - name: json\n" after them; the same
+      after a byte order mark before the only setting, which libyaml counts as a column; with an
+      explicit "? path" key first, "gems:" goes at column 0, the column of its question mark
 
   Gempilot::RBSCollection::TextLines:
     # A text's lines as libyaml splits them, so a mark's line and column give an offset.
@@ -348,7 +366,7 @@ unit_specs:
       index of "[]"; offset(2, 0) and offset(3, 2) the text's length; newline "\r\n"; ends_with_break? true
     - newline is "\r" with lone CRs and "\n" with no break; ends_with_break? is false without a final
       break and true after a final LS
-    - each returns the lines; without a block, an Enumerator
+    - each returns the lines; without a block, an Enumerator; [] past the last line is ""
 
   Gempilot::RBSCollection::Outline:
     - "gems: []\n---\nfoo: 1\n" → document_count 2; "gems: []\n...\n" → 1
@@ -366,6 +384,10 @@ unit_specs:
     - find_setting(name): the key and value nodes of the top-level key that loads as name, so a !!binary
       key decoding to "gems" counts; a !ruby/symbol gems key, a key only in a nested map or brought in
       by a merge key, a top-level list ("- gems\n- []\n"), or no documents → nil
+    - settings_column: 0 at the margin, 2 for settings indented two, 1 after a byte order mark
+      (libyaml counts it), 0 for an explicit "? path" key first (its question mark's column), the
+      settings' column under a tag or anchor on the map's own line ("!!map\n  path: …" → 2), nil for
+      a top-level list or no documents
     - built without a block that loads YAML → ArgumentError
     - a top-level list of distinct maps, no documents → []
     - "gems: [\n" → Psych::SyntaxError naming the file

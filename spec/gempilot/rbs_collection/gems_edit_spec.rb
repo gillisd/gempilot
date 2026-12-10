@@ -1,11 +1,9 @@
 require "spec_helper"
 
 RSpec.describe Gempilot::RBSCollection::GemsEdit do
-  subject(:edit) { described_class.new(text, setting, from:, to:) }
+  subject(:edit) { described_class.new(text, outline, from:, to:) }
 
-  let(:setting) do
-    Gempilot::RBSCollection::Outline.new(text, filename: "rbs_collection.yaml") { load_yaml(it) }.find_setting("gems")
-  end
+  let(:outline) { Gempilot::RBSCollection::Outline.new(text, filename: "rbs_collection.yaml") { load_yaml(it) } }
   let(:from) { load_yaml(text)["gems"] || [] }
 
   def load_yaml(yaml) = YAML.safe_load(yaml, permitted_classes: [Symbol])
@@ -382,6 +380,104 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
 
     it "writes the empty list after the tag" do
       expect(edit.to_s).to eq("# Keep this comment\ngems: !!seq [] # the list\npath: .gem_rbs_collection\n")
+    end
+  end
+
+  context "with an anchor on the key's line, when the new list is empty" do
+    let(:text) { "gems: &list # the list\n  - name: erb\npath: .gem_rbs_collection\n" }
+    let(:to) { [] }
+
+    it "writes the empty list after the anchor" do
+      expect(edit.to_s).to eq("gems: &list [] # the list\npath: .gem_rbs_collection\n")
+    end
+  end
+
+  context "with a tag on a bracketed list" do
+    let(:text) { "gems: !!seq [{name: erb}] # the list\npath: .gem_rbs_collection\n" }
+
+    context "when the new list is empty" do
+      let(:to) { [] }
+
+      it "keeps the tag" do
+        expect(edit.to_s).to eq("gems: !!seq [] # the list\npath: .gem_rbs_collection\n")
+      end
+    end
+
+    context "when the new list has entries" do
+      let(:to) { entries("erb", "json") }
+
+      it "keeps the tag on the key's line" do
+        expect(edit.to_s).to eq("gems: !!seq # the list\n  - name: erb\n  - name: json\npath: .gem_rbs_collection\n")
+      end
+    end
+  end
+
+  context "with a bracketed list on a line of its own" do
+    let(:text) { "gems: # the list\n  [{name: erb}] # templates\npath: .gem_rbs_collection\n" }
+
+    context "when the new list has entries" do
+      let(:to) { entries("erb", "json") }
+
+      it "writes the block list in its place" do
+        expect(edit.to_s).to eq(
+          "gems: # the list\n  # templates\n  - name: erb\n  - name: json\npath: .gem_rbs_collection\n",
+        )
+      end
+    end
+
+    context "when the new list is empty" do
+      let(:to) { [] }
+
+      it "writes the empty list on that line" do
+        expect(edit.to_s).to eq("gems: # the list\n  []\n  # templates\npath: .gem_rbs_collection\n")
+      end
+    end
+  end
+
+  context "with a bracketed list on the last line, with no line break after it" do
+    let(:text) { "gems:\n  [{name: erb}]" }
+    let(:to) { entries("erb", "json") }
+
+    it "writes the block list in its place, with no blank line before it" do
+      expect(edit.to_s).to eq("gems:\n  - name: erb\n  - name: json\n")
+    end
+  end
+
+  context "with a null list under a key indented three columns" do
+    let(:text) { "   # Keep this comment\n   gems: # the list\n   path: .gem_rbs_collection\n" }
+    let(:to) { entries("json") }
+
+    it "writes the list two columns past the key" do
+      expect(edit.to_s).to eq(
+        "   # Keep this comment\n   gems: # the list\n     - name: json\n   path: .gem_rbs_collection\n",
+      )
+    end
+  end
+
+  context "with the settings indented, and no gems list" do
+    let(:text) { " # Keep this comment\n path: .gem_rbs_collection\n" }
+    let(:to) { entries("json") }
+
+    it "adds the list at the settings' column" do
+      expect(edit.to_s).to eq("#{text} gems:\n   - name: json\n")
+    end
+  end
+
+  context "with an explicit key first, and no gems list" do
+    let(:text) { "? path\n: .gem_rbs_collection\n" }
+    let(:to) { entries("json") }
+
+    it "adds the list at the settings' column" do
+      expect(edit.to_s).to eq("#{text}gems:\n  - name: json\n")
+    end
+  end
+
+  context "with a byte order mark before the only setting, and no gems list" do
+    let(:text) { "#{char(0xFEFF)}path: .gem_rbs_collection\n" }
+    let(:to) { entries("json") }
+
+    it "adds the list at the column libyaml gives that setting" do
+      expect(edit.to_s).to eq("#{text} gems:\n   - name: json\n")
     end
   end
 end

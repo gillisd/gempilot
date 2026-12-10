@@ -28,8 +28,8 @@ module Gempilot
         self
       end
 
-      ## Line +number+, without its line break.
-      def [](number) = lines.fetch(number).sub(FINAL_BREAK, "")
+      ## Line +number+, without its line break; a line past the last is empty.
+      def [](number) = lines.fetch(number, "").sub(FINAL_BREAK, "")
 
       ## How many lines the text has.
       def size = lines.size

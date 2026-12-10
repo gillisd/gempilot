@@ -4,14 +4,13 @@ module Gempilot
   class RBSCollection
     ## The text of an +rbs_collection.yaml+ with a new +gems:+ list, edited in place: only the list's
     ## own text changes, so comments and other settings stay as they were. Built with the text, its
-    ## +gems+ setting as Outline#find_setting gives it, the list the text gives and the new list.
+    ## Outline, the list the text gives and the new list.
     ##
     ##   text = "gems:\n  # templates\n  - name: erb\n  - name: cgi\n"
-    ##   setting = Gempilot::RBSCollection::Outline.new(text, filename: "rbs_collection.yaml") { YAML.safe_load(it) }
-    ##                                              .find_setting("gems")
+    ##   outline = Gempilot::RBSCollection::Outline.new(text, filename: "rbs_collection.yaml") { YAML.safe_load(it) }
     ##   from = [{ "name" => "erb" }, { "name" => "cgi" }]
     ##   to = [{ "name" => "erb" }, { "name" => "json" }]
-    ##   Gempilot::RBSCollection::GemsEdit.new(text, setting, from:, to:).to_s
+    ##   Gempilot::RBSCollection::GemsEdit.new(text, outline, from:, to:).to_s
     ##   # => "gems:\n  # templates\n  - name: erb\n  - name: json\n"
     class GemsEdit
       INDENT = "  ".freeze
@@ -19,14 +18,14 @@ module Gempilot
       BLANK = /\A[ \t]*\z/
       DOCUMENT_END = /\A\.\.\.(?:[ \t]|\z)/
       COMMENT = /#.*/
-      PROPERTY = /\A[!&]/
-      TRAILER = /[ \t]*(?:#.*)?\z/
-      private_constant :INDENT, :DASH, :BLANK, :DOCUMENT_END, :COMMENT, :PROPERTY, :TRAILER
+      PROPERTIES = /\A(?:[!&]\S*(?:[ \t]+|\z))*/
+      private_constant :INDENT, :DASH, :BLANK, :DOCUMENT_END, :COMMENT, :PROPERTIES
 
-      def initialize(text, setting, from:, to:)
+      def initialize(text, outline, from:, to:)
         @text = text
         @lines = TextLines.new(text)
-        @key, @value = setting
+        @outline = outline
+        @key, @value = outline.find_setting("gems")
         @from = from
         @to = to
       end
@@ -41,7 +40,7 @@ module Gempilot
 
       private
 
-      attr_reader :text, :lines, :key, :value, :from, :to
+      attr_reader :text, :lines, :outline, :key, :value, :from, :to
 
       def splices
         return setting_at_end unless value
@@ -51,21 +50,47 @@ module Gempilot
       end
 
       def setting_at_end
-        listing = to.empty? ? " []#{newline}" : newline + block_lines(to, INDENT)
+        listing = to.empty? ? " []#{newline}" : newline + block_lines(to, margin + INDENT)
+        insertion(document_end, "#{margin}gems:#{listing}")
+      end
+
+      # The blanks before the top-level settings, where a new gems: key goes.
+      def margin = " " * (outline.settings_column || 0)
+
+      # Where the document ends: before a "..." marker, or at the end of the text.
+      def document_end
         marker = lines.find_index { it.match?(DOCUMENT_END) }
-        insertion(marker ? line_start(marker) : text.length, "gems:#{listing}")
+        marker ? line_start(marker) : text.length
       end
 
       def inline_splices
         after = line_start(value.end_line + 1)
-        [[inline_span, to.empty? ? " []" : ""], *insertion(after, inner_comments + block_lines(to, INDENT))]
+        [[inline_span, inline_replacement], *insertion(after, inner_comments + block_lines(to, list_indent))]
       end
 
-      # The value and the blanks before it on its line.
+      # The text the new list replaces: the lines of a bracketed list that starts a line of its own,
+      # or else the value after its tag or anchor, with the blanks before it.
       def inline_span
-        start = start_of(value)
+        return own_lines if own_line?
+
+        start = properties_end(value)
         (start - text[...start][/[ \t]*\z/].length)...end_of(value)
       end
+
+      def own_lines = line_start(value.start_line)...line_start(value.end_line + 1)
+
+      def inline_replacement
+        return "" unless to.empty?
+
+        own_line? ? "#{indentation(value.start_line)}[]#{newline}" : " []"
+      end
+
+      # Whether the value is a bracketed list, with no tag or anchor, that starts a line of its own.
+      def own_line?
+        value.is_a?(Psych::Nodes::Sequence) && text[line_start(value.start_line)...properties_end(value)].match?(BLANK)
+      end
+
+      def list_indent = (" " * key.start_column) + INDENT
 
       def inner_comments
         return "" unless value.is_a?(Psych::Nodes::Sequence)
@@ -92,13 +117,15 @@ module Gempilot
 
       # Where an emptied block list's "[]" goes: after its tag or anchor, or else after the key's colon.
       def empty_list_at
-        return start_of(value) + properties(value).length if text[start_of(value)..].match?(PROPERTY)
+        return properties_end(value) if properties_end(value) > start_of(value)
 
         text.index(":", end_of(key)) + 1
       end
 
-      # The tags and anchors that start +node+'s text, without the blanks and comment after them.
-      def properties(node) = lines[node.start_line][node.start_column..].sub(TRAILER, "")
+      # Where the tags and anchors that start +node+'s text end.
+      def properties_end(node)
+        start_of(node) + lines[node.start_line][node.start_column..].to_s[PROPERTIES].rstrip.length
+      end
 
       # The splice that puts +insert+ at +at+; no splice for nothing to insert.
       def insertion(at, insert)
@@ -108,8 +135,12 @@ module Gempilot
       end
 
       # Whether text put at +at+ needs a line break before it: at the end of a text whose last line
-      # has none, unless that line goes with a dropped entry.
-      def break_before?(at) = at == text.length && !lines.ends_with_break? && !(block?(value) && !keeps.last)
+      # has none, unless the edit replaces that line.
+      def break_before?(at) = at == text.length && !lines.ends_with_break? && !last_line_replaced?
+
+      # Whether the edit replaces the text's last line: the line of a dropped last entry, or of a
+      # bracketed list on lines of its own, when that line ends the text.
+      def last_line_replaced? = block?(value) ? !keeps.last : own_line?
 
       def items = value.children
 

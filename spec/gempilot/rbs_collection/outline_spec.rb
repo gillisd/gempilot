@@ -309,6 +309,72 @@ RSpec.describe Gempilot::RBSCollection::Outline do
     end
   end
 
+  describe "#settings_column" do
+    context "with settings at the margin" do
+      let(:text) { "path: .gem_rbs_collection\n" }
+
+      it "is 0" do
+        expect(outline.settings_column).to eq(0)
+      end
+    end
+
+    context "with the settings indented" do
+      let(:text) { "# Keep this comment\n  path: .gem_rbs_collection\n" }
+
+      it "is their column" do
+        expect(outline.settings_column).to eq(2)
+      end
+    end
+
+    context "with a byte order mark before the first setting" do
+      let(:text) { "#{0xFEFF.chr(Encoding::UTF_8)}path: .gem_rbs_collection\n" }
+
+      it "counts the mark as a column, as libyaml does" do
+        expect(outline.settings_column).to eq(1)
+      end
+    end
+
+    context "with an explicit key first" do
+      let(:text) { "? path\n: .gem_rbs_collection\n" }
+
+      it "is the column of its question mark" do
+        expect(outline.settings_column).to eq(0)
+      end
+    end
+
+    context "with a tag on the map, on a line of its own" do
+      let(:text) { "!!map\n  path: .gem_rbs_collection\n" }
+
+      it "is the column of the settings under it" do
+        expect(outline.settings_column).to eq(2)
+      end
+    end
+
+    context "with an anchor on the map, on a line of its own" do
+      let(:text) { "&settings\n  path: .gem_rbs_collection\n" }
+
+      it "is the column of the settings under it" do
+        expect(outline.settings_column).to eq(2)
+      end
+    end
+
+    context "with a list at the top" do
+      let(:text) { "- name: json\n" }
+
+      it "is nil" do
+        expect(outline.settings_column).to be_nil
+      end
+    end
+
+    context "with no documents" do
+      let(:text) { "" }
+
+      it "is nil" do
+        expect(outline.settings_column).to be_nil
+      end
+    end
+  end
+
   context "with text that is not YAML" do
     let(:text) { "gems: [\n" }
 

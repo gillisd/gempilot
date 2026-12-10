@@ -18,6 +18,8 @@ module Gempilot
 
       def find_setting: (untyped name) -> [untyped, untyped]?
 
+      def settings_column: () -> Integer?
+
       private
 
       attr_reader stream: untyped

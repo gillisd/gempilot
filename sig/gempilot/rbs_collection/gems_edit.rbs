@@ -9,11 +9,11 @@ module Gempilot
       BLANK: Regexp
       DOCUMENT_END: Regexp
       COMMENT: Regexp
-      PROPERTY: Regexp
-      TRAILER: Regexp
+      PROPERTIES: Regexp
 
       @text: String
       @lines: TextLines
+      @outline: Outline
       # Psych::Nodes::Node: rbs's psych signatures do not declare Psych::Nodes.
       @key: untyped
       @value: untyped
@@ -21,7 +21,7 @@ module Gempilot
       @to: Array[Hash[untyped, untyped]]
       @keeps: Array[bool]
 
-      def initialize: (String text, [untyped, untyped]? setting, from: Array[Hash[untyped, untyped]],
+      def initialize: (String text, Outline outline, from: Array[Hash[untyped, untyped]],
                        to: Array[Hash[untyped, untyped]]) -> void
 
       def to_s: () -> String
@@ -31,6 +31,8 @@ module Gempilot
       attr_reader text: String
 
       attr_reader lines: TextLines
+
+      attr_reader outline: Outline
 
       attr_reader key: untyped
 
@@ -44,9 +46,21 @@ module Gempilot
 
       def setting_at_end: () -> Array[splice]
 
+      def margin: () -> String
+
+      def document_end: () -> Integer
+
       def inline_splices: () -> Array[splice]
 
       def inline_span: () -> Range[Integer]
+
+      def own_lines: () -> Range[Integer]
+
+      def inline_replacement: () -> String
+
+      def own_line?: () -> bool
+
+      def list_indent: () -> String
 
       def inner_comments: () -> String
 
@@ -60,11 +74,13 @@ module Gempilot
 
       def empty_list_at: () -> Integer
 
-      def properties: (untyped node) -> String
+      def properties_end: (untyped node) -> Integer
 
       def insertion: (Integer at, String insert) -> Array[splice]
 
       def break_before?: (Integer at) -> bool
+
+      def last_line_replaced?: () -> bool
 
       def items: () -> Array[untyped]
 

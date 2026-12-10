@@ -58,6 +58,17 @@ RSpec.describe Gempilot::RBSCollection::SettingsText do
       end
     end
 
+    context "when the edit would change the blank lines a |+ block scalar keeps" do
+      let(:text) { "gems:\n  - name: erb\n    note: |+\n      text\n\n  - name: cgi\n\npath: .gem_rbs_collection\n" }
+      let(:noted) { { "name" => "erb", "note" => "text\n\n" } }
+
+      it "writes the settings out whole instead" do
+        expect(settings_text.with_gems([noted]).to_s).to eq(
+          YAML.dump("gems" => [noted], "path" => ".gem_rbs_collection"),
+        )
+      end
+    end
+
     context "when an explicit gems key has its list on the value's line" do
       let(:text) { "? gems\n: - name: erb\npath: .gem_rbs_collection\n" }
 

@@ -35,6 +35,10 @@ RSpec.describe Gempilot::RBSCollection::TextLines do
     it "is a line without its line break" do
       expect(lines[0]).to eq("# note")
     end
+
+    it "is empty past the last line" do
+      expect(lines[5]).to eq("")
+    end
   end
 
   describe "#size" do
