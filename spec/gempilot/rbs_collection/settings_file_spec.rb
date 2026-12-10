@@ -139,6 +139,13 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       expect(settings_file.gems).to be_empty
     end
 
+    it "raises for a merged map that repeats a setting, which the merge would override" do
+      file.write("gems:\n- name: steep\n<<: {gems: [{name: erb}]}\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, %(#{file}: each setting must appear once, got ["gems"])
+      )
+    end
+
     it "raises for a gems list that is not a list" do
       file.write("gems: json\n")
       expect { settings_file.gems }.to raise_error(

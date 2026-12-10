@@ -85,9 +85,9 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #                          every map of the first document is checked, top level and nested, even
 #                          when nothing needs writing, so the result does not depend on the gem's
 #                          requires; keys are compared as rbs loads them, so "1" and 1 differ,
-#                          'gems' and gems match, and a list key given twice is refused; merge keys
-#                          (<< with a map or a list of maps, as Psych reads them) merge, so they
-#                          may repeat)
+#                          'gems' and gems match, and a list key given twice is refused; a merge
+#                          key (<< with a map or a list of maps, as Psych reads one) counts the keys
+#                          it brings in, since Psych merges them over the keys before it)
 #   The last two would otherwise lose content on rewrite: rbs reads only the first document
 #   and the last of repeated keys.
 #   YAML that does not parse → Psych::SyntaxError, whose message names the file.
@@ -235,6 +235,7 @@ unit_specs:
           "invalid value for Float(): \"abc\""'
       - "---\n---\ngems:\n- name: json\n" → "<path>: the file must hold one YAML document, got 2"
       - two merge keys (<<: {path: …} then <<: {sources: []}) → read, as rbs reads them
+      - "gems:\n- name: steep\n<<: {gems: [{name: erb}]}\n" → '<path>: each setting must appear once, got ["gems"]'
       - "gems: json\n" → '<path>: "gems" must be a list of entries like "- name: json", got "json"'
       - "gems:\n  - json\n" → '<path>: each "gems" entry must be a map like "name: json", got "json"'
     "#write":
@@ -254,6 +255,8 @@ unit_specs:
     - a list key given twice → [["a", "b"]]; a key repeated inside a gems entry → ["ignore"]
     - "'gems': []\ngems: []\n" → ["gems"]; '"1": a' then '1: b' → []
     - two merge keys with maps in one map → []; "<<: 1\n<<: 2\n" (not a merge) → ["<<"]
+    - a merged map (or list of maps) giving a key the map or another merge gives → that key; a symbol
+      key spelled <<, or << with a tagged list Psych does not merge, counts as a plain key
     - a top-level list of distinct maps, no documents → []
     - "gems: [\n" → Psych::SyntaxError naming the file
 

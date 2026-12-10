@@ -66,7 +66,7 @@ module Gempilot
       end
 
       def refuse_repeated_keys
-        repeated = outline.repeated_keys { load_yaml(it) }
+        repeated = outline.repeated_keys
         refuse(REPEATED_KEYS, repeated) unless repeated.empty?
       end
 
@@ -86,7 +86,7 @@ module Gempilot
         end
       end
 
-      def outline = @outline ||= Outline.new(text, filename: path.to_s)
+      def outline = @outline ||= Outline.new(text, filename: path.to_s) { load_yaml(it) }
 
       def text = @text ||= path.read
     end

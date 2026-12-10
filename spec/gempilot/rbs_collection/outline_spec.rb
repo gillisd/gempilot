@@ -1,7 +1,9 @@
 require "spec_helper"
 
 RSpec.describe Gempilot::RBSCollection::Outline do
-  subject(:outline) { described_class.new(text, filename: "rbs_collection.yaml") }
+  subject(:outline) do
+    described_class.new(text, filename: "rbs_collection.yaml") { YAML.safe_load(it, permitted_classes: [Symbol]) }
+  end
 
   describe "#document_count" do
     context "with two documents" do
@@ -22,7 +24,7 @@ RSpec.describe Gempilot::RBSCollection::Outline do
   end
 
   describe "#repeated_keys" do
-    def repeated_keys = outline.repeated_keys { YAML.safe_load(it) }
+    def repeated_keys = outline.repeated_keys
 
     context "with a top-level key given twice" do
       let(:text) { "gems:\n- name: steep\ngems:\n- name: erb\n" }
@@ -69,6 +71,54 @@ RSpec.describe Gempilot::RBSCollection::Outline do
 
       it "has none, since each merges its map in" do
         expect(repeated_keys).to be_empty
+      end
+    end
+
+    context "with a merged map that gives a key the map gave before it" do
+      let(:text) { "gems:\n- name: steep\n<<: {gems: [{name: erb}]}\n" }
+
+      it "lists it, since the merge overrides it" do
+        expect(repeated_keys).to eq(["gems"])
+      end
+    end
+
+    context "with two merged maps that give the same key" do
+      let(:text) { "<<: {gems: [{name: a}]}\n<<: {gems: [{name: b}]}\n" }
+
+      it "lists it" do
+        expect(repeated_keys).to eq(["gems"])
+      end
+    end
+
+    context "with a merged map and a later key that repeats it" do
+      let(:text) { "<<: {gems: [{name: a}]}\ngems: [{name: b}]\n" }
+
+      it "lists it" do
+        expect(repeated_keys).to eq(["gems"])
+      end
+    end
+
+    context "with a merged list of maps that give the same key" do
+      let(:text) { "<<: [{gems: [{name: a}]}, {gems: [{name: b}]}]\n" }
+
+      it "lists it" do
+        expect(repeated_keys).to eq(["gems"])
+      end
+    end
+
+    context "with a symbol key spelled <<, given twice" do
+      let(:text) { %(? !ruby/symbol "<<"\n: {path: x}\n? !ruby/symbol "<<"\n: {sources: []}\n) }
+
+      it "lists it, since Psych merges only the string <<" do
+        expect(repeated_keys).to eq([:<<])
+      end
+    end
+
+    context "with << given twice with a tagged list Psych does not merge" do
+      let(:text) { "<<: !!omap [{a: 1}]\n<<: !!omap [{a: 2}]\n" }
+
+      it "lists it" do
+        expect(repeated_keys).to eq(["<<"])
       end
     end
 
