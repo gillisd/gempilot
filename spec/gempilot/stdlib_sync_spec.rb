@@ -136,6 +136,27 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
       end
     end
 
+    context "when a required library's plain entry appears twice" do
+      before { file.write("gems:\n  - name: json\n  - name: steep\n  - name: json\n") }
+
+      it "lists it once" do
+        sync.call
+        expect(listed_names).to eq(%w[json steep])
+      end
+
+      it "says it listed the library once" do
+        expect(sync.call.map(&:to_s)).to eq(["Listed json once in rbs_collection.yaml: it was listed 2 times"])
+      end
+    end
+
+    context "when a plain entry for a gem that is not stdlib appears twice" do
+      before { file.write("gems:\n  - name: json\n  - name: steep\n  - name: steep\n") }
+
+      it "leaves the file as it is" do
+        expect { sync.call }.not_to(change { read(file) })
+      end
+    end
+
     context "when an entry's name is null or not a string" do
       before { file.write("gems:\n  - name: json\n  - name:\n  - name: 123\n") }
 

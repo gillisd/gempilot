@@ -1,0 +1,21 @@
+module Gempilot
+  class RBSCollection
+    class Deduplication
+      include _Change
+
+      @collection: RBSCollection
+      @entry: Entry
+      @count: Integer
+
+      def initialize: (RBSCollection collection, Entry entry) -> void
+
+      private
+
+      attr_reader collection: RBSCollection
+
+      attr_reader entry: Entry
+
+      attr_reader count: Integer
+    end
+  end
+end

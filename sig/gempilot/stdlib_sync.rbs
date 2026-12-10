@@ -21,6 +21,10 @@ module Gempilot
 
     def removals: () -> Array[RBSCollection::Removal]
 
+    def deduplications: () -> Array[RBSCollection::Deduplication]
+
+    def plain_entries: () -> Array[RBSCollection::Entry]
+
     def removal: (RBSCollection::Entry entry) -> RBSCollection::Removal?
 
     def reason_to_remove: (String name) -> String?

@@ -51,15 +51,17 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # When it is written, YAML.dump drops comments (a known limit), and a temporary file beside it is
 # renamed over it, so a write that stops part way leaves the old file whole.
 # Owners: Gempilot::StdlibSync.new(collection, requires:, stdlib:).call → its changes, applied, then the
-# collection saved (RBSCollection::Addition / RBSCollection::Removal; each #to_s is an output line).
+# collection saved (RBSCollection::Addition / Removal / Deduplication; each #to_s is an output line).
 # Gempilot::RBSCollection is the gems: list (RBSCollection::Entry values, equal by settings); its #save
 # writes only a list that differs from the file's. RBSCollection::SettingsFile reads and writes the
 # settings and raises Invalid; RBSCollection::Outline inspects the YAML's shape.
 #
-# Output (stdout, plain text, one line per change, added first):
+# Output (stdout, plain text, one line per change: additions, then removals, then deduplications):
 #   "Added json to rbs_collection.yaml"
 #   "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it"
 #   "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"
+#   "Listed json once in rbs_collection.yaml: it was listed 2 times"   (a required library's plain
+#   entry repeated; plain entries for gems that are not stdlib are left as they are)
 #   with stdlib_exclude set, GemRequires#to_s is "lib/ or exe/ outside stdlib_exclude", so the
 #   unrequired reason reads "no Ruby file in lib/ or exe/ outside stdlib_exclude requires it"
 # YAML is read the way rbs reads it: rbs calls YAML.load, which Psych makes YAML.safe_load
@@ -168,6 +170,9 @@ unit_specs:
       - json and steep listed → no changes                # steep is not stdlib
       - "# Keep this comment" then json listed → file bytes unchanged
       - json, erb and erb listed → the file lists only json, and one "Removed erb ..." line   # both copies go
+      - json, steep and json listed → the file lists json, steep, and the only line is
+          "Listed json once in rbs_collection.yaml: it was listed 2 times"
+      - json, steep and steep listed → file bytes unchanged   # steep is not stdlib
       - json, a null name and name 123 listed → file bytes unchanged   # not plain, so never passed to RBSStdlib
       - erb and steep listed, lib requires socket, json and io/console
           → "Added io-console ...", "Added json ...", "Added socket ...", then "Removed erb ...";
@@ -186,6 +191,8 @@ unit_specs:
       - add("json") appends {name: json}, returns the collection, and leaves the file's bytes
     "#delete":
       - removes the given entry, finds an equal entry that is not first, and returns the collection
+    "#delete_repeats":
+      - json, erb, json, json listed → names ["json", "erb"]: the first listing stays; returns the collection
     "#save":
       - an unchanged list → file bytes unchanged
       - after deleting an entry the list does not hold → file bytes unchanged
@@ -244,13 +251,15 @@ unit_specs:
     - named("erb") == new({"name" => "erb"})
     - its settings are frozen all the way down; the hash it was given stays unfrozen
 
-  Gempilot::RBSCollection::Addition and Removal:
-    # Commands, equal only to themselves. Fixtures: gems [erb] and [erb, json].
+  Gempilot::RBSCollection::Addition, Removal and Deduplication:
+    # Commands, equal only to themselves. Fixtures: gems [erb], [erb, json] and [json, erb, json].
     - Addition.new(collection, "json").apply → names ["erb", "json"];
       to_s "Added json to rbs_collection.yaml"
     - Removal.new(collection, the json entry, "nothing requires it").apply → names ["erb"];
       to_s "Removed json from rbs_collection.yaml: nothing requires it"
-    - neither equals another change built from the same parts
+    - Deduplication.new(collection, the first json entry).apply → names ["json", "erb"];
+      to_s "Listed json once in rbs_collection.yaml: it was listed 2 times", before and after apply
+    - none equals another change built from the same parts
 
 integration_specs:
   # Harness: rbs_task_spec's own around hook gives each example a fresh tmpdir as Pathname.pwd,
@@ -307,6 +316,10 @@ integration_specs:
     existing list where the required gem carries settings:
       # gems: [{name: json, ignore: true}]; lib requires json
       - keeps {name: json, ignore: true} and does not add a second json
+    existing list naming the required gem twice:
+      # gems: [{name: json}, {name: json}]; lib requires json
+      - gem_names == ["json"]
+      - prints "Listed json once in rbs_collection.yaml: it was listed 2 times"
     rbs_collection.yaml whose "gems:" is null:
       - writes gems: [{name: json}]
     rbs_collection.yaml that is empty:

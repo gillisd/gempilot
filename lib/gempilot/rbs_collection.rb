@@ -51,6 +51,13 @@ module Gempilot
       self
     end
 
+    ## Keeps the first entry equal to +entry+, removes the later ones, and returns the collection.
+    def delete_repeats(entry)
+      first = gems.index(entry)
+      gems.reject!.with_index { |listed, index| index > first && listed == entry } if first
+      self
+    end
+
     ## Writes the list back beside the file's other settings when it differs from the file's,
     ## and returns the collection. A rewrite drops the file's comments.
     def save

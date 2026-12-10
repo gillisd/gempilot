@@ -79,6 +79,19 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
     end
   end
 
+  describe "#delete_repeats" do
+    before { file.write("gems:\n  - name: json\n  - name: erb\n  - name: json\n  - name: json\n") }
+
+    it "keeps the first listing of the entry and removes the rest" do
+      collection.delete_repeats(described_class::Entry.named("json"))
+      expect(collection.names).to eq(%w[json erb])
+    end
+
+    it "returns the collection" do
+      expect(collection.delete_repeats(described_class::Entry.named("json"))).to be(collection)
+    end
+  end
+
   describe "#save" do
     it "leaves an unchanged file as it is" do
       expect { collection.save }.not_to(change { read(file) })

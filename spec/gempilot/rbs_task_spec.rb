@@ -428,6 +428,21 @@ RSpec.describe Gempilot::RBSTask do
       end
     end
 
+    context "when the collection lists the required library twice" do
+      before { collection.write("gems:\n  - name: json\n  - name: json\n") }
+
+      it "lists it once" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["json"])
+      end
+
+      it "says it listed it once" do
+        expect { invoke("rbs:stdlib") }.to output(
+          "Listed json once in rbs_collection.yaml: it was listed 2 times\n",
+        ).to_stdout
+      end
+    end
+
     context "when the collection already lists gems" do
       before do
         collection.write(<<~YAML)

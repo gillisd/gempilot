@@ -20,7 +20,7 @@ module Gempilot
     ## gem's requires afresh, and the collection writes the file only when its list changed.
     def call
       @required = requires.paths.filter_map { stdlib.resolve(it) }.uniq.sort
-      changes = additions + removals
+      changes = additions + removals + deduplications
       changes.each(&:apply)
       collection.save
       changes
@@ -35,8 +35,15 @@ module Gempilot
     end
 
     def removals
-      collection.select(&:plain?).uniq.filter_map { removal(it) }
+      plain_entries.filter_map { removal(it) }
     end
+
+    def deduplications
+      repeated = plain_entries.select { required.include?(it.name) && collection.count(it) > 1 }
+      repeated.map { RBSCollection::Deduplication.new(collection, it) }
+    end
+
+    def plain_entries = collection.select(&:plain?).uniq
 
     def removal(entry)
       reason = reason_to_remove(entry.name)

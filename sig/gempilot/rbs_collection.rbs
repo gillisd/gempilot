@@ -2,7 +2,7 @@ module Gempilot
   class RBSCollection
     include Enumerable[Entry]
 
-    # A change StdlibSync makes to a collection: Addition or Removal.
+    # A change StdlibSync makes to a collection: Addition, Removal or Deduplication.
     interface _Change
       def apply: () -> void
 
@@ -29,6 +29,8 @@ module Gempilot
     def add: (String name) -> self
 
     def delete: (Entry entry) -> self
+
+    def delete_repeats: (Entry entry) -> self
 
     def save: () -> self
 
