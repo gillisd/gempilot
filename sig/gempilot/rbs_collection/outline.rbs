@@ -8,13 +8,19 @@ module Gempilot
 
       def document_count: () -> Integer
 
-      def repeated_keys: () -> Array[String]
+      def repeated_keys: () { (String yaml) -> untyped } -> Array[untyped]
 
       private
 
       attr_reader stream: untyped
 
-      def top_level_keys: () -> Array[String]
+      def maps: () -> Array[untyped]
+
+      def keys_by_map: () -> Array[Array[String]]
+
+      def repeats: (Array[untyped] keys) -> Array[untyped]
+
+      def yaml_of: (untyped node) -> String
     end
   end
 end

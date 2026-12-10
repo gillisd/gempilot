@@ -7,6 +7,7 @@ module Gempilot
       REPEATED_KEYS: String
       NOT_A_LIST: String
       ENTRY_NOT_A_MAP: String
+      UNLOADABLE: String
 
       @path: Pathname
       @settings: Hash[String, untyped]
@@ -32,6 +33,8 @@ module Gempilot
       def refuse_lossy_rewrite: () -> void
 
       def loaded_map: () -> Hash[String, untyped]
+
+      def load_yaml: (String yaml) -> untyped
 
       def outline: () -> Outline
 

@@ -71,11 +71,13 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   gems: not a list     → '"gems" must be a list of entries like "- name: json"'
 #   gems entry not a map → 'each "gems" entry must be a map like "name: json"'
 #   empty, null or false → "the file is empty: delete it so rbs collection init writes a fresh one"
+#   YAML rbs does not load (an alias, a class such as Date) → "the file holds YAML that rbs does
+#                          not load"                              (value: Psych's message)
 #   several documents    → "the file must hold one YAML document"   (value: the count)
-#   a repeated top-level key → "each setting must appear once"      (value: the repeated keys;
-#                          top-level scalar keys are compared by their text, so "1: a" then
-#                          "1: b" is refused; list or map keys, and keys inside nested maps,
-#                          are not compared)
+#   a key given twice in a map → "each setting must appear once"    (value: the repeated keys;
+#                          every map of the first document is checked, top level and nested;
+#                          keys are compared as rbs loads them, so "1" and 1 differ, 'gems' and
+#                          gems match, and a list key given twice is refused)
 #   The last two would otherwise lose content on rewrite: rbs reads only the first document
 #   and the last of repeated keys.
 #   YAML that does not parse → Psych::SyntaxError, whose message names the file.
@@ -206,6 +208,12 @@ unit_specs:
       - "- name: json\n" → '<path>: the file must be a map of settings, got [{"name" => "json"}]'
       - "gems: []\n---\nfoo: 1\n" → "<path>: the file must hold one YAML document, got 2"
       - "gems:\n- name: steep\ngems:\n- name: erb\n" → '<path>: each setting must appear once, got ["gems"]'
+      - "? [a, b]\n: 1\n? [a, b]\n: 2\ngems: []\n" → '<path>: each setting must appear once, got [["a", "b"]]'
+      - "gems:\n  - name: erb\n    ignore: true\n    ignore: false\n" → '<path>: each setting must appear once, got ["ignore"]'
+      - '"1": a' then '1: b' → no error: two settings, as rbs loads them
+      - "base: &base []\ngems: *base\n" → '<path>: the file holds YAML that rbs does not load, got "Alias parsing…"'
+      - "since: 2024-01-01\ngems: []\n" → '<path>: the file holds YAML that rbs does not load, got
+          "Tried to load unspecified class: Date"'
       - "gems: json\n" → '<path>: "gems" must be a list of entries like "- name: json", got "json"'
       - "gems:\n  - json\n" → '<path>: each "gems" entry must be a map like "name: json", got "json"'
     "#write":
@@ -219,8 +227,11 @@ unit_specs:
 
   Gempilot::RBSCollection::Outline:
     - "gems: []\n---\nfoo: 1\n" → document_count 2; "gems: []\n...\n" → 1
-    - "gems:\n- name: steep\ngems:\n- name: erb\n" → repeated_keys ["gems"]
-    - a repeated list key, a key repeated inside a gems entry, a top-level list, no documents → []
+    # repeated_keys { |yaml| load(yaml) }: each key of each map in the first document, loaded by the block
+    - "gems:\n- name: steep\ngems:\n- name: erb\n" → ["gems"]
+    - a list key given twice → [["a", "b"]]; a key repeated inside a gems entry → ["ignore"]
+    - "'gems': []\ngems: []\n" → ["gems"]; '"1": a' then '1: b' → []
+    - a top-level list of distinct maps, no documents → []
     - "gems: [\n" → Psych::SyntaxError naming the file
 
   Gempilot::RBSCollection::Entry:
@@ -346,5 +357,4 @@ cleanup:
 #   - an exe/ script without a shebang (not recognized as Ruby; use a ruby shebang)
 #   - prefix over-match: require "net/http/persistent" adds net-http
 #   - atomic writes (an interrupted write can leave an empty file, which then raises the empty-file error)
-#   - naming the file in Psych alias/class errors
 ```

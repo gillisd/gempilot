@@ -84,6 +84,41 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       )
     end
 
+    it "raises for a list key given twice" do
+      file.write("? [a, b]\n: 1\n? [a, b]\n: 2\ngems: []\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, %(#{file}: each setting must appear once, got [["a", "b"]])
+      )
+    end
+
+    it "raises for a setting given twice inside a gems entry" do
+      file.write("gems:\n  - name: erb\n    ignore: true\n    ignore: false\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, %(#{file}: each setting must appear once, got ["ignore"])
+      )
+    end
+
+    it "reads a quoted key and a plain key that load differently as two settings, as rbs does" do
+      file.write(%("1": a\n1: b\ngems: []\n))
+      expect(settings_file.gems).to be_empty
+    end
+
+    it "raises naming the file for YAML aliases, which rbs does not load" do
+      file.write("base: &base []\ngems: *base\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid,
+        a_string_starting_with("#{file}: the file holds YAML that rbs does not load, got"),
+      )
+    end
+
+    it "raises naming the file for a value of a class rbs does not load" do
+      file.write("since: 2024-01-01\ngems: []\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid,
+        %(#{file}: the file holds YAML that rbs does not load, got "Tried to load unspecified class: Date"),
+      )
+    end
+
     it "raises for a gems list that is not a list" do
       file.write("gems: json\n")
       expect { settings_file.gems }.to raise_error(

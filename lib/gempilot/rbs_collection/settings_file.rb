@@ -19,7 +19,8 @@ module Gempilot
       REPEATED_KEYS = "each setting must appear once".freeze
       NOT_A_LIST = '"gems" must be a list of entries like "- name: json"'.freeze
       ENTRY_NOT_A_MAP = 'each "gems" entry must be a map like "name: json"'.freeze
-      private_constant :EMPTY, :NOT_A_MAP, :MANY_DOCUMENTS, :REPEATED_KEYS, :NOT_A_LIST, :ENTRY_NOT_A_MAP
+      UNLOADABLE = "the file holds YAML that rbs does not load".freeze
+      private_constant :EMPTY, :NOT_A_MAP, :MANY_DOCUMENTS, :REPEATED_KEYS, :NOT_A_LIST, :ENTRY_NOT_A_MAP, :UNLOADABLE
 
       def initialize(path)
         @path = Pathname(path)
@@ -54,23 +55,30 @@ module Gempilot
       end
 
       def settings
-        @settings ||= begin
-          refuse_lossy_rewrite
-          loaded_map
-        end
+        @settings ||= loaded_map.tap { refuse_lossy_rewrite }
       end
 
       # rbs reads only the first document and the last of a repeated key; a rewrite would lose the rest.
       def refuse_lossy_rewrite
         refuse(MANY_DOCUMENTS, outline.document_count) if outline.document_count > 1
-        refuse(REPEATED_KEYS, outline.repeated_keys) if outline.repeated_keys.any?
+        repeated = outline.repeated_keys { load_yaml(it) }
+        refuse(REPEATED_KEYS, repeated) unless repeated.empty?
       end
 
       def loaded_map
-        loaded = YAML.safe_load(text, permitted_classes: [Symbol], filename: path.to_s)
+        loaded = load_yaml(text)
         refuse(EMPTY, loaded) unless loaded
         refuse(NOT_A_MAP, loaded) unless loaded.is_a?(Hash)
         loaded
+      end
+
+      # As rbs reads YAML: its YAML.load is Psych's safe_load permitting Symbol.
+      def load_yaml(yaml)
+        begin
+          YAML.safe_load(yaml, permitted_classes: [Symbol], filename: path.to_s)
+        rescue Psych::BadAlias, Psych::DisallowedClass => e
+          refuse(UNLOADABLE, e.message)
+        end
       end
 
       def outline = @outline ||= Outline.new(text, filename: path.to_s)

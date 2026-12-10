@@ -22,27 +22,45 @@ RSpec.describe Gempilot::RBSCollection::Outline do
   end
 
   describe "#repeated_keys" do
+    def repeated_keys = outline.repeated_keys { YAML.safe_load(it) }
+
     context "with a top-level key given twice" do
       let(:text) { "gems:\n- name: steep\ngems:\n- name: erb\n" }
 
       it "lists it" do
-        expect(outline.repeated_keys).to eq(["gems"])
+        expect(repeated_keys).to eq(["gems"])
       end
     end
 
-    context "with a key that is not a string" do
+    context "with a list key given twice" do
       let(:text) { "? [a, b]\n: 1\n? [a, b]\n: 2\ngems: []\n" }
 
-      it "leaves it out" do
-        expect(outline.repeated_keys).to be_empty
+      it "lists it as it loads" do
+        expect(repeated_keys).to eq([["a", "b"]])
       end
     end
 
     context "with a key repeated inside a gems entry" do
       let(:text) { "gems:\n  - name: erb\n    ignore: true\n    ignore: false\n" }
 
-      it "leaves it out" do
-        expect(outline.repeated_keys).to be_empty
+      it "lists it" do
+        expect(repeated_keys).to eq(["ignore"])
+      end
+    end
+
+    context "with a quoted key and a plain key that load differently" do
+      let(:text) { %("1": a\n1: b\n) }
+
+      it "has none" do
+        expect(repeated_keys).to be_empty
+      end
+    end
+
+    context "with a quoted key and a plain key that load the same" do
+      let(:text) { "'gems': []\ngems: []\n" }
+
+      it "lists it" do
+        expect(repeated_keys).to eq(["gems"])
       end
     end
 
@@ -50,7 +68,7 @@ RSpec.describe Gempilot::RBSCollection::Outline do
       let(:text) { "- name: json\n- name: json\n" }
 
       it "has none" do
-        expect(outline.repeated_keys).to be_empty
+        expect(repeated_keys).to be_empty
       end
     end
 
@@ -58,7 +76,7 @@ RSpec.describe Gempilot::RBSCollection::Outline do
       let(:text) { "" }
 
       it "has none" do
-        expect(outline.repeated_keys).to be_empty
+        expect(repeated_keys).to be_empty
       end
     end
   end
