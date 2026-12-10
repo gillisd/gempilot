@@ -1,31 +1,24 @@
 module Gempilot
-  class StdlibRequires
+  class GemRequires
     class ParseError < StandardError
     end
 
     @root: Pathname
-    @stdlib: RBSStdlib::_Membership
     @exclude: Array[String]
 
-    def initialize: (Pathname | String root, stdlib: RBSStdlib::_Membership, ?exclude: Array[String]) -> void
+    def initialize: (Pathname | String root, ?exclude: Array[String]) -> void
 
-    def names: () -> Array[String]
+    def paths: () -> Array[String]
 
     def to_s: () -> String
 
     private
-
-    def library_name: (String path) -> String?
-
-    def hyphenated_prefixes: (String path) -> Array[String]
 
     def sources: () -> Array[Pathname]
 
     def excluded?: (Pathname file) -> bool
 
     def ruby_script?: (Pathname file) -> bool
-
-    def required_paths: () -> Array[String]
 
     def parse: (Pathname file) -> Prism::ProgramNode
 

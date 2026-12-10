@@ -8,7 +8,7 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
   let(:root) { Pathname.pwd }
   let(:collection) { Gempilot::RBSCollection.new(file) }
   let(:stdlib) { Gempilot::RBSStdlib.new }
-  let(:requires) { Gempilot::StdlibRequires.new(root, stdlib:) }
+  let(:requires) { Gempilot::GemRequires.new(root) }
 
   def file = root / "rbs_collection.yaml"
 
@@ -64,7 +64,7 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
     end
 
     context "when the gem excludes files from its requires" do
-      let(:requires) { Gempilot::StdlibRequires.new(root, stdlib:, exclude: ["lib/my_gem/templates/**/*.rb"]) }
+      let(:requires) { Gempilot::GemRequires.new(root, exclude: ["lib/my_gem/templates/**/*.rb"]) }
 
       before { file.write("gems:\n  - name: json\n  - name: erb\n") }
 

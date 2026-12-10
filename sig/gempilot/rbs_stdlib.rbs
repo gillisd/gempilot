@@ -1,10 +1,5 @@
 module Gempilot
   class RBSStdlib
-    # Anything that answers whether a name is a stdlib library, such as an RBSStdlib or an Array.
-    interface _Membership
-      def include?: (String name) -> bool
-    end
-
     DEPRECATED: Array[String]
 
     @retired_names: Array[String]
@@ -13,8 +8,12 @@ module Gempilot
 
     def retired?: (String name) -> bool
 
+    def resolve: (String path) -> String?
+
     private
 
     def retired_names: () -> Array[String]
+
+    def hyphenated_prefixes: (String path) -> Array[String]
   end
 end

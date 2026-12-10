@@ -58,4 +58,74 @@ RSpec.describe Gempilot::RBSStdlib do
       expect(rbs_stdlib).not_to include("io", "net")
     end
   end
+
+  describe "#resolve" do
+    it "names the library a require path loads" do
+      expect(rbs_stdlib.resolve("json")).to eq("json")
+    end
+
+    it "names the library a nested require path belongs to" do
+      expect(rbs_stdlib.resolve("json/add/core")).to eq("json")
+    end
+
+    it "names io/console as io-console" do
+      expect(rbs_stdlib.resolve("io/console")).to eq("io-console")
+    end
+
+    it "names net/http as net-http" do
+      expect(rbs_stdlib.resolve("net/http")).to eq("net-http")
+    end
+
+    it "names a nested path with no default gem by its first segment" do
+      expect(rbs_stdlib.resolve("digest/sha2")).to eq("digest")
+    end
+
+    it "names yaml, a default gem, as yaml" do
+      expect(rbs_stdlib.resolve("yaml")).to eq("yaml")
+    end
+
+    it "names random/formatter as random-formatter" do
+      expect(rbs_stdlib.resolve("random/formatter")).to eq("random-formatter")
+    end
+
+    it "names cgi/escape as cgi-escape" do
+      expect(rbs_stdlib.resolve("cgi/escape")).to eq("cgi-escape")
+    end
+
+    it "names stdlib that is not a default gem" do
+      expect(rbs_stdlib.resolve("socket")).to eq("socket")
+    end
+
+    it "names net/https as net-http, which only RubyGems knows" do
+      expect(rbs_stdlib.resolve("net/https")).to eq("net-http")
+    end
+
+    it "names optionparser as optparse, which only RubyGems knows" do
+      expect(rbs_stdlib.resolve("optionparser")).to eq("optparse")
+    end
+
+    it "is nil for net/smtp, a bundled gem that left stdlib" do
+      expect(rbs_stdlib.resolve("net/smtp")).to be_nil
+    end
+
+    it "is nil for logger, a bundled gem that left stdlib" do
+      expect(rbs_stdlib.resolve("logger")).to be_nil
+    end
+
+    it "is nil for bigdecimal/math, whose rbs library is deprecated" do
+      expect(rbs_stdlib.resolve("bigdecimal/math")).to be_nil
+    end
+
+    it "is nil for a default gem rbs ships no signatures for" do
+      expect([rbs_stdlib.resolve("English"), rbs_stdlib.resolve("ruby2_keywords")]).to eq([nil, nil])
+    end
+
+    it "is nil for a gem that does not ship with Ruby" do
+      expect(rbs_stdlib.resolve("rake")).to be_nil
+    end
+
+    it "is nil for a path of the gem's own" do
+      expect(rbs_stdlib.resolve("my_gem/version")).to be_nil
+    end
+  end
 end

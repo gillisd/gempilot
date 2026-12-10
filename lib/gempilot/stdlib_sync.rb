@@ -4,10 +4,9 @@ module Gempilot
   ## nothing requires or rbs retired.
   ##
   ##   # rbs_collection.yaml lists erb; lib/my_gem.rb requires json
-  ##   stdlib = Gempilot::RBSStdlib.new
-  ##   requires = Gempilot::StdlibRequires.new(".", stdlib:)
+  ##   requires = Gempilot::GemRequires.new(".")
   ##   collection = Gempilot::RBSCollection.new("rbs_collection.yaml")
-  ##   puts Gempilot::StdlibSync.new(collection, requires:, stdlib:).call
+  ##   puts Gempilot::StdlibSync.new(collection, requires:, stdlib: Gempilot::RBSStdlib.new).call
   ##   # Added json to rbs_collection.yaml
   ##   # Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it
   class StdlibSync
@@ -51,6 +50,6 @@ module Gempilot
       end
     end
 
-    def required = @required ||= requires.names
+    def required = @required ||= requires.paths.filter_map { stdlib.resolve(it) }.uniq.sort
   end
 end

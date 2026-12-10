@@ -1,50 +1,35 @@
 require "prism"
 
 module Gempilot
-  ## Lists the standard libraries that a gem's own Ruby code in +lib/+ (+.rb+ and +.rake+)
-  ## and +exe/+ loads with a literal +require+, named the way +rbs_collection.yaml+ names them.
+  ## The paths a gem's own Ruby code in +lib/+ (+.rb+ and +.rake+) and +exe/+ loads with a
+  ## literal +require+, each once and sorted. RBSStdlib#resolve names the stdlib among them.
   ##
   ##   # my_gem/lib/my_gem.rb
   ##   require "io/console"
   ##   require "json"
   ##
   ##   require "gempilot"
-  ##   Gempilot::StdlibRequires.new("my_gem", stdlib: Gempilot::RBSStdlib.new).names
-  ##   # => ["io-console", "json"]
-  class StdlibRequires
+  ##   Gempilot::GemRequires.new("my_gem").paths
+  ##   # => ["io/console", "json"]
+  class GemRequires
     ## Raised for a source file Prism cannot parse.
     class ParseError < StandardError; end
 
-    def initialize(root, stdlib:, exclude: [])
+    def initialize(root, exclude: [])
       @root = Pathname(root)
-      @stdlib = stdlib
       @exclude = exclude
     end
 
-    def names
-      required_paths.filter_map { library_name(it) }.uniq.sort
+    def paths
+      sources.flat_map { requires_in(parse(it)) }.uniq.sort
     end
 
     ## Where it reads requires, the way +rake rbs:stdlib+ names it in a removal.
     ##
-    ##   Gempilot::StdlibRequires.new("my_gem", stdlib: Gempilot::RBSStdlib.new).to_s # => "lib/ or exe/"
+    ##   Gempilot::GemRequires.new("my_gem").to_s # => "lib/ or exe/"
     def to_s = @exclude.empty? ? "lib/ or exe/" : "lib/ or exe/ outside stdlib_exclude"
 
     private
-
-    # RubyGems names the gem that holds the file. Libraries that are not gems go by rbs's
-    # name: the hyphenated path (cgi/escape is cgi-escape) or the first segment (socket,
-    # digest/sha2 is digest).
-    def library_name(path)
-      candidates = [Gem.find_default_spec(path)&.name, Gem::Specification.find_by_path(path)&.name,
-                    *hyphenated_prefixes(path), path.split("/").first]
-      candidates.find { @stdlib.include?(it) }
-    end
-
-    def hyphenated_prefixes(path)
-      segments = path.split("/")
-      segments.size.downto(2).map { segments.first(it).join("-") }
-    end
 
     def sources
       files = @root.glob("lib/**/*.{rb,rake}").select(&:file?) + @root.glob("exe/*").select { ruby_script?(it) }
@@ -58,10 +43,6 @@ module Gempilot
 
     def ruby_script?(file)
       file.file? && file.open("rb") { it.gets.to_s.match?(/\A#!.*ruby/) }
-    end
-
-    def required_paths
-      sources.flat_map { requires_in(parse(it)) }
     end
 
     def parse(file)

@@ -13,7 +13,8 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #                    to the program's dependencies; bundled gems resolve through Gemfile.lock.
 #                    This is the ONLY membership test, for adding AND removing.
 #                    RubyGems' default gem list is no longer consulted for membership.
-#   library name   — what a require path maps to: the first of these that is a stdlib library
+#   library name   — what a require path maps to, RBSStdlib#resolve(path): the first of these that is a
+#                    stdlib library
 #                      1. Gem.find_default_spec(path)&.name           (RubyGems: default gems)
 #                      2. Gem::Specification.find_by_path(path)&.name (RubyGems: bundled/installed gems)
 #                      3. the path's hyphenated prefixes, longest first (a/b/c → a-b-c, a-b):
@@ -58,7 +59,7 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   "Added json to rbs_collection.yaml"
 #   "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it"
 #   "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib"
-#   with stdlib_exclude set, StdlibRequires#to_s is "lib/ or exe/ outside stdlib_exclude", so the
+#   with stdlib_exclude set, GemRequires#to_s is "lib/ or exe/ outside stdlib_exclude", so the
 #   unrequired reason reads "no Ruby file in lib/ or exe/ outside stdlib_exclude requires it"
 # YAML is read the way rbs reads it: rbs calls YAML.load, which Psych makes YAML.safe_load
 # permitting Symbol, and gempilot calls YAML.safe_load(text, permitted_classes: [Symbol]).
@@ -79,9 +80,9 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   and the last of repeated keys.
 #   YAML that does not parse → Psych::SyntaxError, whose message names the file.
 #
-# A source Prism cannot parse → Gempilot::StdlibRequires::ParseError,
+# A source Prism cannot parse → Gempilot::GemRequires::ParseError,
 #   message "<path relative to root>:<line>: <prism message>". Its requires are never dropped silently.
-# Excluding files: RBSTask.new(stdlib_exclude: glob or [globs]) → StdlibRequires.new(root, stdlib:, exclude: Array(globs)).
+# Excluding files: RBSTask.new(stdlib_exclude: glob or [globs]) → GemRequires.new(root, exclude: Array(globs)).
 #   Globs are relative to root, matched with File.fnmatch?(glob, path, FNM_PATHNAME | FNM_EXTGLOB).
 #   An excluded file is never parsed, so it cannot raise ParseError (e.g. an ERB template saved as .rb).
 # If rbs is not in the bundle, the LoadError from require "rbs" propagates (rbs:collection:init
@@ -91,47 +92,46 @@ unit_specs:
   Gempilot::RBSStdlib:
     # Role: answers whether a name is a stdlib library, the way rbs collection does.
     # Data source: RBS::Collection::Sources::Stdlib.instance.has?(name, nil); requires rbs lazily.
-    # Sole stdlib authority; RBSTask passes one instance to StdlibRequires and StdlibSync.
+    # Sole stdlib authority, held only by StdlibSync, which also names the gem's require paths with it.
     "#include?":
       - true for "socket", "pathname", "io-console", "net-http", "cgi-escape", "random-formatter", "json"
       - false for "english", "ruby2_keywords", "rake", "io", "net"
       - false for "logger", "net-smtp", "bigdecimal", "csv", "bigdecimal-math"   # retired
     "#retired?":
       - true for "logger", "bigdecimal-math", "set"; false for "json"
+    "#resolve":
+      # the library name of a require path; expected value is exact
+      - "json" and "json/add/core"            → "json"
+      - "io/console"                          → "io-console"
+      - "net/http" and "net/https"            → "net-http"   # net/https: only RubyGems names it
+      - "optionparser"                        → "optparse"   # only RubyGems names it
+      - "digest/sha2"                         → "digest"
+      - "socket"                              → "socket"
+      - "yaml"                                → "yaml"
+      - "random/formatter"                    → "random-formatter"
+      - "cgi/escape"                          → "cgi-escape"
+      - "net/smtp", "logger", "bigdecimal/math" → nil        # retired by rbs
+      - "English", "ruby2_keywords", "rake", "my_gem/version" → nil
 
-  Gempilot::StdlibRequires:
-    # new(root, stdlib:, exclude: []) — stdlib answers include?(name): an RBSStdlib, or an Array in specs.
+  Gempilot::GemRequires:
+    # new(root, exclude: []) — the paths the gem's own code requires; it knows nothing of stdlib.
     # Scans root/lib/**/*.{rb,rake} (files only) and root/exe/* files whose first line matches
     # /\A#!.*ruby/ (env ruby, /usr/bin/ruby -w, ruby3.4, jruby), minus files exclude matches.
     # Counts only `require "<literal>"` with no receiver, at ANY depth.
-    "#names":
+    "#paths":
       # each case writes lib/my_gem.rb with the given source; expected value is exact
       - 'require "json"'                      → ["json"]
-      - 'require "json/add/core"'             → ["json"]
-      - 'require "io/console"'                → ["io-console"]
-      - 'require "net/http"'                  → ["net-http"]
-      - 'require "digest/sha2"'               → ["digest"]
-      - 'require "socket"'                    → ["socket"]
-      - 'require "net/https"'                 → ["net-http"]
-      - 'require "optionparser"'              → ["optparse"]
-      - 'require "yaml"'                      → ["yaml"]
-      - 'require "random/formatter"'          → ["random-formatter"]
-      - 'require "cgi/escape"'                → ["cgi-escape"]
-      - 'require "net/smtp"'                  → []
-      - 'require "logger"'                    → []
-      - 'require "bigdecimal/math"'           → []
-      - 'require "English"'                   → []
-      - 'require "ruby2_keywords"'            → []
-      - 'require "rake"'                      → []
+      - 'require "json/add/core"'             → ["json/add/core"]
+      - 'require "rake"'                      → ["rake"]
+      - 'require "my_gem/version"'            → ["my_gem/version"]
       - 'require_relative "json"'             → []
       - 'name = "json"; require name'         → []
       - 'def load! = require("json")'         → ["json"]
       - 'require "json" if ENV["X"]'          → ["json"]
       - "begin\n  require \"socket\"\nrescue LoadError\nend" → ["socket"]
-      - 'require "socket"' + 'require "json"' + 'require "io/console"' → ["io-console", "json", "socket"]  # sorted
+      - 'require "socket"' + 'require "json"' + 'require "io/console"' → ["io/console", "json", "socket"]  # sorted
       - json required from lib/my_gem.rb AND lib/my_gem/parser.rb → ["json"]  # once
       - socket required only from lib/my_gem/parser.rb → includes "socket"
-      - new(root, stdlib: ["json"]) with json and socket required → ["json"]  # uses what it is given
       - lib/my_gem/types.rb is a directory → skipped, no crash
       - lib/my_gem/broken.rb with a syntax error on line 2
           → raises ParseError "lib/my_gem/broken.rb:2: unexpected local variable or method, expecting end-of-input"
@@ -318,16 +318,16 @@ docs:
   - RBSTask class RDoc says rake setup adds the stdlib the gem requires and removes plain entries for
     stdlib nothing requires or rbs has retired (logger, even when the gem requires it), that entries
     for other gems or with a key besides name stay, shows stdlib_exclude:, and shows a real rake setup run
-  - the RDoc examples of RBSCollection, SettingsFile, Entry, Addition, Removal and StdlibRequires#to_s
+  - the RDoc examples of RBSCollection, SettingsFile, Entry, Addition, Removal, GemRequires and RBSStdlib
     run as written; Addition's and Removal's build their collection, apply, save and print their line
   - rake desc for rbs:setup: "Sync rbs_collection.yaml with the stdlib the gem requires, then install the collection"
-  - StdlibRequires RDoc example is real: a lib/my_gem.rb requiring "io/console" and "json"
-    and its actual output ["io-console", "json"]
+  - GemRequires RDoc example is real: a lib/my_gem.rb requiring "io/console" and "json"
+    and its actual output ["io/console", "json"]
   - rake desc for rbs:stdlib: "Sync rbs_collection.yaml with the stdlib the gem's code requires"
 
 cleanup:
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
-  - sig/ updated for RBSStdlib (with the _Membership interface), StdlibRequires, StdlibSync, RBSCollection
+  - sig/ updated for RBSStdlib, GemRequires, StdlibSync, RBSCollection
     (with the _Change interface) and its SettingsFile, Outline, Entry, Addition and Removal
   - sig/ loads with only core and prism (spec/signatures_spec.rb): it names no stdlib library such as
     Forwardable, so a gem that bundles gempilot can validate its own signatures

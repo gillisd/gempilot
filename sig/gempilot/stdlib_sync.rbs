@@ -1,11 +1,11 @@
 module Gempilot
   class StdlibSync
     @collection: RBSCollection
-    @requires: StdlibRequires
+    @requires: GemRequires
     @stdlib: RBSStdlib
     @required: Array[String]
 
-    def initialize: (RBSCollection collection, requires: StdlibRequires, stdlib: RBSStdlib) -> void
+    def initialize: (RBSCollection collection, requires: GemRequires, stdlib: RBSStdlib) -> void
 
     def call: () -> Array[RBSCollection::_Change]
 
@@ -13,7 +13,7 @@ module Gempilot
 
     attr_reader collection: RBSCollection
 
-    attr_reader requires: StdlibRequires
+    attr_reader requires: GemRequires
 
     attr_reader stdlib: RBSStdlib
 
