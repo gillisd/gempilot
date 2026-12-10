@@ -12,7 +12,12 @@ RSpec.describe Gempilot::RBSTask do
     begin
       Rake.application = Rake::Application.new
       Dir.mktmpdir("rbs_task_spec") do |tmpdir|
-        Dir.chdir(tmpdir) { Bundler.with_unbundled_env { example.run } }
+        Dir.chdir(tmpdir) do
+          Bundler.with_unbundled_env do
+            ENV.update(SpecEnv::VARS)
+            example.run
+          end
+        end
       end
     ensure
       Rake.application = old_app
