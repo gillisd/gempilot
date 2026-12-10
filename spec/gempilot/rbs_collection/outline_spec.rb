@@ -64,6 +64,22 @@ RSpec.describe Gempilot::RBSCollection::Outline do
       end
     end
 
+    context "with two merge keys in one map" do
+      let(:text) { "a: 1\n<<: {b: 2}\n<<: {c: 3}\n" }
+
+      it "has none, since each merges its map in" do
+        expect(repeated_keys).to be_empty
+      end
+    end
+
+    context "with a key spelled << whose value is not a map, given twice" do
+      let(:text) { "<<: 1\n<<: 2\n" }
+
+      it "lists it" do
+        expect(repeated_keys).to eq(["<<"])
+      end
+    end
+
     context "with a list at the top" do
       let(:text) { "- name: json\n- name: json\n" }
 

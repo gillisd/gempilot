@@ -126,6 +126,19 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       )
     end
 
+    it "raises naming the file for a tagged value rbs can't convert" do
+      file.write("ratio: !!float abc\ngems: []\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid,
+        %(#{file}: the file holds YAML that rbs does not load, got "invalid value for Float(): \\"abc\\""),
+      )
+    end
+
+    it "reads a map with two merge keys, as rbs does" do
+      file.write("gems: []\n<<: {path: .gem_rbs_collection}\n<<: {sources: []}\n")
+      expect(settings_file.gems).to be_empty
+    end
+
     it "raises for a gems list that is not a list" do
       file.write("gems: json\n")
       expect { settings_file.gems }.to raise_error(

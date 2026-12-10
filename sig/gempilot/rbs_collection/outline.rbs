@@ -18,6 +18,12 @@ module Gempilot
 
       def keys_by_map: () -> Array[Array[String]]
 
+      def keys_of: (untyped map) -> Array[String]
+
+      def merge?: (untyped key, untyped value) -> bool
+
+      def mergeable?: (untyped value) -> bool
+
       def repeats: (Array[untyped] keys) -> Array[untyped]
 
       def yaml_of: (untyped node) -> String

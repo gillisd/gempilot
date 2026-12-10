@@ -76,13 +76,18 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   gems: not a list     → '"gems" must be a list of entries like "- name: json"'
 #   gems entry not a map → 'each "gems" entry must be a map like "name: json"'
 #   empty, null or false → "the file is empty: delete it so rbs collection init writes a fresh one"
-#   YAML rbs does not load (an alias, a class such as Date) → "the file holds YAML that rbs does
-#                          not load"                              (value: Psych's message)
-#   several documents    → "the file must hold one YAML document"   (value: the count)
+#   YAML rbs does not load (an alias, a class such as Date, a tagged value such as !!float abc that
+#                          can't convert) → "the file holds YAML that rbs does not load"
+#                                                                (value: Psych's message)
+#   several documents    → "the file must hold one YAML document"   (value: the count; counted
+#                          before loading, which reads only the first document)
 #   a key given twice in a map → "each setting must appear once"    (value: the repeated keys;
-#                          every map of the first document is checked, top level and nested;
-#                          keys are compared as rbs loads them, so "1" and 1 differ, 'gems' and
-#                          gems match, and a list key given twice is refused)
+#                          every map of the first document is checked, top level and nested, even
+#                          when nothing needs writing, so the result does not depend on the gem's
+#                          requires; keys are compared as rbs loads them, so "1" and 1 differ,
+#                          'gems' and gems match, and a list key given twice is refused; merge keys
+#                          (<< with a map or a list of maps, as Psych reads them) merge, so they
+#                          may repeat)
 #   The last two would otherwise lose content on rewrite: rbs reads only the first document
 #   and the last of repeated keys.
 #   YAML that does not parse → Psych::SyntaxError, whose message names the file.
@@ -224,6 +229,10 @@ unit_specs:
       - "base: &base []\ngems: *base\n" → '<path>: the file holds YAML that rbs does not load, got "Alias parsing…"'
       - "since: 2024-01-01\ngems: []\n" → '<path>: the file holds YAML that rbs does not load, got
           "Tried to load unspecified class: Date"'
+      - "ratio: !!float abc\ngems: []\n" → '<path>: the file holds YAML that rbs does not load, got
+          "invalid value for Float(): \"abc\""'
+      - "---\n---\ngems:\n- name: json\n" → "<path>: the file must hold one YAML document, got 2"
+      - two merge keys (<<: {path: …} then <<: {sources: []}) → read, as rbs reads them
       - "gems: json\n" → '<path>: "gems" must be a list of entries like "- name: json", got "json"'
       - "gems:\n  - json\n" → '<path>: each "gems" entry must be a map like "name: json", got "json"'
     "#write":
@@ -232,6 +241,7 @@ unit_specs:
       - "#gems" after a write is the list written
       - it keeps none of the objects it was given: changing the list afterwards does not reach "#gems"
       - it returns the file
+      - it writes in place: the file's inode stays, and a read-only file raises Errno::EACCES
       - "path: :collection" is written back as the Symbol :collection
     "#name": '"rbs_collection.yaml"'
 
@@ -241,6 +251,7 @@ unit_specs:
     - "gems:\n- name: steep\ngems:\n- name: erb\n" → ["gems"]
     - a list key given twice → [["a", "b"]]; a key repeated inside a gems entry → ["ignore"]
     - "'gems': []\ngems: []\n" → ["gems"]; '"1": a' then '1: b' → []
+    - two merge keys with maps in one map → []; "<<: 1\n<<: 2\n" (not a merge) → ["<<"]
     - a top-level list of distinct maps, no documents → []
     - "gems: [\n" → Psych::SyntaxError naming the file
 

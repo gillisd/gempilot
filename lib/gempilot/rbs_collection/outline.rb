@@ -29,8 +29,25 @@ module Gempilot
         root ? root.grep(Psych::Nodes::Mapping) : []
       end
 
-      # Each map's keys, each as YAML of its own.
-      def keys_by_map = maps.map { |map| map.children.each_slice(2).map { yaml_of(it.first) } }
+      def keys_by_map = maps.map { keys_of(it) }
+
+      # Each key as YAML of its own, leaving out merge keys: Psych merges their maps into the map
+      # holding them, so they repeat no setting.
+      def keys_of(map)
+        pairs = map.children.each_slice(2).reject { |key, value| merge?(key, value) }
+        pairs.map { |key, _value| yaml_of(key) }
+      end
+
+      # A "<<" key not tagged as a string, whose value is a map or a list of maps, as Psych reads one.
+      def merge?(key, value)
+        key.is_a?(Psych::Nodes::Scalar) && key.value == "<<" && key.tag != "tag:yaml.org,2002:str" &&
+          mergeable?(value)
+      end
+
+      def mergeable?(value)
+        value.is_a?(Psych::Nodes::Mapping) ||
+          (value.is_a?(Psych::Nodes::Sequence) && value.children.all?(Psych::Nodes::Mapping))
+      end
 
       def repeats(keys) = keys.tally.select { |_key, count| count > 1 }.keys
 

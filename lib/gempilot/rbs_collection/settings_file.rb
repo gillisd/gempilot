@@ -81,7 +81,7 @@ module Gempilot
       def load_yaml(yaml)
         begin
           YAML.safe_load(yaml, permitted_classes: [Symbol], filename: path.to_s)
-        rescue Psych::BadAlias, Psych::DisallowedClass => e
+        rescue Psych::BadAlias, Psych::DisallowedClass, ArgumentError => e
           refuse(UNLOADABLE, e.message)
         end
       end
