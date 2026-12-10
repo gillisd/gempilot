@@ -1,0 +1,136 @@
+require "spec_helper"
+
+RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
+  subject(:settings_file) { described_class.new(file) }
+
+  let(:file) { Pathname("rbs_collection.yaml") }
+
+  describe "#gems" do
+    it "lists the entries" do
+      file.write("gems:\n  - name: erb\n")
+      expect(settings_file.gems).to eq([{ "name" => "erb" }])
+    end
+
+    it "gives entries its caller can't change" do
+      file.write("gems:\n  - name: erb\n")
+      expect(settings_file.gems.first).to be_frozen
+    end
+
+    it "is empty when the gems list is null" do
+      file.write("gems:\n")
+      expect(settings_file.gems).to be_empty
+    end
+
+    it "is empty when the file has no gems list" do
+      file.write("path: .gem_rbs_collection\n")
+      expect(settings_file.gems).to be_empty
+    end
+
+    it "reads a symbol, as rbs does" do
+      file.write("gems:\n  - name: erb\n    source: :stdlib\n")
+      expect(settings_file.gems).to eq([{ "name" => "erb", "source" => :stdlib }])
+    end
+
+    it "reads a file with a key that is not a string, as rbs does" do
+      file.write("? [a, b]\n: 1\ngems: []\n")
+      expect(settings_file.gems).to be_empty
+    end
+
+    it "raises naming the file for YAML that does not parse" do
+      file.write("gems: [\n")
+      expect { settings_file.gems }.to raise_error(Psych::SyntaxError, a_string_including("(#{file})"))
+    end
+
+    it "raises for an empty file, saying how to get a fresh one" do
+      file.write("")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid,
+        "#{file}: the file is empty: delete it so rbs collection init writes a fresh one, got nil",
+      )
+    end
+
+    it "raises for a file that holds null" do
+      file.write("--- null\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, a_string_ending_with("writes a fresh one, got nil")
+      )
+    end
+
+    it "raises for a file that holds false" do
+      file.write("--- false\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, a_string_ending_with("writes a fresh one, got false")
+      )
+    end
+
+    it "raises for a file that is a list" do
+      file.write("- name: json\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, %(#{file}: the file must be a map of settings, got [{"name" => "json"}])
+      )
+    end
+
+    it "raises for a file with a second YAML document" do
+      file.write("gems: []\n---\nfoo: 1\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, "#{file}: the file must hold one YAML document, got 2"
+      )
+    end
+
+    it "raises for a setting given twice" do
+      file.write("gems:\n- name: steep\ngems:\n- name: erb\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, %(#{file}: each setting must appear once, got ["gems"])
+      )
+    end
+
+    it "raises for a gems list that is not a list" do
+      file.write("gems: json\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, %(#{file}: "gems" must be a list of entries like "- name: json", got "json")
+      )
+    end
+
+    it "raises for a gems entry that is not a map" do
+      file.write("gems:\n  - json\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, %(#{file}: each "gems" entry must be a map like "name: json", got "json")
+      )
+    end
+  end
+
+  describe "#write" do
+    before { file.write("path: .gem_rbs_collection\ngems: []\n") }
+
+    it "replaces the settings it is given and keeps the others" do
+      settings_file.write("gems" => [{ "name" => "json" }])
+      expect(YAML.load_file(file)).to eq("path" => ".gem_rbs_collection", "gems" => [{ "name" => "json" }])
+    end
+
+    it "keeps the settings an earlier write gave" do
+      settings_file.write("path" => "elsewhere")
+      settings_file.write("gems" => [{ "name" => "json" }])
+      expect(YAML.load_file(file)).to eq("path" => "elsewhere", "gems" => [{ "name" => "json" }])
+    end
+
+    it "leaves later reads the gems list it wrote" do
+      settings_file.write("gems" => [{ "name" => "json" }])
+      expect(settings_file.gems).to eq([{ "name" => "json" }])
+    end
+
+    context "when a setting is a symbol" do
+      before { file.write("path: :collection\ngems: []\n") }
+
+      it "writes the symbol back" do
+        settings_file.write("gems" => [])
+        expect(YAML.load_file(file, permitted_classes: [Symbol])["path"]).to eq(:collection)
+      end
+    end
+  end
+
+  describe "#name" do
+    it "is the file's name without its directory" do
+      expect(settings_file.name).to eq("rbs_collection.yaml")
+    end
+  end
+end

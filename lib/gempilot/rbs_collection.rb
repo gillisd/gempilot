@@ -18,18 +18,15 @@ module Gempilot
     extend Forwardable
     include Enumerable
 
-    ## Raised when the file is not shaped the way rbs reads it.
+    ## Raised, naming the file, for an +rbs_collection.yaml+ that rbs can't use as settings or
+    ## that a rewrite would lose content from.
     class Invalid < StandardError; end
 
-    NOT_A_LIST = '"gems" must be a list of entries like "- name: json"'.freeze
-    ENTRY_NOT_A_MAP = 'each "gems" entry must be a map like "name: json"'.freeze
-    private_constant :NOT_A_LIST, :ENTRY_NOT_A_MAP
-
     def_delegator :entries, :each
-    def_delegator :document, :name, :to_s
+    def_delegator :settings_file, :name, :to_s
 
     def initialize(file)
-      @document = Document.new(file)
+      @settings_file = SettingsFile.new(file)
     end
 
     def names = map(&:name)
@@ -43,21 +40,15 @@ module Gempilot
     end
 
     def save
-      document.write("gems" => map(&:settings))
+      settings_file.write("gems" => map(&:settings))
     end
 
     private
 
-    attr_reader :document
+    attr_reader :settings_file
 
     def entries
-      @entries ||= listed.map { Entry.new(it) }
-    end
-
-    def listed
-      list = document["gems"] || []
-      document.refuse(NOT_A_LIST, list) unless list.is_a?(Array)
-      list.each { document.refuse(ENTRY_NOT_A_MAP, it) unless it.is_a?(Hash) }
+      @entries ||= settings_file.gems.map { Entry.new(it) }
     end
   end
 end

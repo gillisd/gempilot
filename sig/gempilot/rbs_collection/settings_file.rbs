@@ -1,12 +1,12 @@
 module Gempilot
   class RBSCollection
-    class Document
-      extend Forwardable
-
+    class SettingsFile
       EMPTY: String
       NOT_A_MAP: String
       MANY_DOCUMENTS: String
       REPEATED_KEYS: String
+      NOT_A_LIST: String
+      ENTRY_NOT_A_MAP: String
 
       @path: Pathname
       @settings: Hash[String, untyped]
@@ -15,17 +15,17 @@ module Gempilot
 
       def initialize: (Pathname | String path) -> void
 
-      def []: (String key) -> untyped
-
-      def write: (Hash[String, untyped] updates) -> void
-
       def name: () -> String
 
-      def refuse: (String problem, untyped value) -> bot
+      def gems: () -> Array[Hash[String, untyped]]
+
+      def write: (Hash[String, untyped] updates) -> void
 
       private
 
       attr_reader path: Pathname
+
+      def refuse: (String problem, untyped value) -> bot
 
       def settings: () -> Hash[String, untyped]
 

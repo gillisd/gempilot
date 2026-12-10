@@ -74,24 +74,4 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
       expect(collection.names).to be_empty
     end
   end
-
-  context "when the gems list is not a list" do
-    before { file.write("gems: json\n") }
-
-    it "raises naming the file and the value" do
-      expect { collection.names }.to raise_error(
-        described_class::Invalid, %(#{file}: "gems" must be a list of entries like "- name: json", got "json")
-      )
-    end
-  end
-
-  context "when a gems entry is not a map" do
-    before { file.write("gems:\n  - json\n") }
-
-    it "raises naming the file and the entry" do
-      expect { collection.names }.to raise_error(
-        described_class::Invalid, %(#{file}: each "gems" entry must be a map like "name: json", got "json")
-      )
-    end
-  end
 end

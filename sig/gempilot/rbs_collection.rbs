@@ -13,10 +13,7 @@ module Gempilot
     class Invalid < StandardError
     end
 
-    NOT_A_LIST: String
-    ENTRY_NOT_A_MAP: String
-
-    @document: Document
+    @settings_file: SettingsFile
     @entries: Array[Entry]
 
     def initialize: (Pathname | String file) -> void
@@ -26,7 +23,7 @@ module Gempilot
 
     def to_s: () -> String
 
-    def names: () -> Array[String?]
+    def names: () -> Array[untyped]
 
     def add: (String name) -> void
 
@@ -36,10 +33,8 @@ module Gempilot
 
     private
 
-    attr_reader document: Document
+    attr_reader settings_file: SettingsFile
 
     def entries: () -> Array[Entry]
-
-    def listed: () -> Array[Hash[String, untyped]]
   end
 end
