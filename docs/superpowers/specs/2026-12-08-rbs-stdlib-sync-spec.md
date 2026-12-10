@@ -170,6 +170,7 @@ unit_specs:
           → "Added io-console ...", "Added json ...", "Added socket ...", then "Removed erb ...";
             the file lists steep, io-console, json, socket in that order
       - the first call's save fails (the file is a directory) → the next call writes json
+      - lib adds require "socket" after a first call → the next call adds socket   # each call reads requires afresh
 
   Gempilot::RBSCollection:
     # The gems: list as Entry values. Fixture: "# Keep this comment", path: .gem_rbs_collection,

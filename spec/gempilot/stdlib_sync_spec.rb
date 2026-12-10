@@ -188,5 +188,17 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
         expect(listed_names).to eq(["json"])
       end
     end
+
+    context "when the gem's code changes between calls" do
+      before do
+        file.write("gems: []\n")
+        sync.call
+        write_lib(%(require "json"\nrequire "socket"\n))
+      end
+
+      it "reads the requires again" do
+        expect(sync.call.map(&:to_s)).to eq(["Added socket to rbs_collection.yaml"])
+      end
+    end
   end
 end

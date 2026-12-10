@@ -16,9 +16,10 @@ module Gempilot
       @stdlib = stdlib
     end
 
-    ## Applies the changes, saves the collection, and returns the changes. The collection writes
-    ## the file only when its list changed.
+    ## Applies the changes, saves the collection, and returns the changes. Each call reads the
+    ## gem's requires afresh, and the collection writes the file only when its list changed.
     def call
+      @required = requires.paths.filter_map { stdlib.resolve(it) }.uniq.sort
       changes = additions + removals
       changes.each(&:apply)
       collection.save
@@ -27,7 +28,7 @@ module Gempilot
 
     private
 
-    attr_reader :collection, :requires, :stdlib
+    attr_reader :collection, :requires, :stdlib, :required
 
     def additions
       (required - collection.names).map { RBSCollection::Addition.new(collection, it) }
@@ -49,7 +50,5 @@ module Gempilot
         "no Ruby file in #{requires} requires it"
       end
     end
-
-    def required = @required ||= requires.paths.filter_map { stdlib.resolve(it) }.uniq.sort
   end
 end

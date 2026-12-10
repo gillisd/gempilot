@@ -25,6 +25,6 @@ module Gempilot
 
     def reason_to_remove: (String name) -> String?
 
-    def required: () -> Array[String]
+    attr_reader required: Array[String]
   end
 end
