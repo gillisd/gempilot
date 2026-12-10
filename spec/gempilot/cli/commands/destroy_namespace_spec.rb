@@ -3,13 +3,14 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::Destroy do
   include FileUtils
+  include GemLayout
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
 
   before do
     mkdir_p("lib/my_gem")
     mkdir_p("test")
-    File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
+    write_gem("my_gem", "MyGem", configuration: inflect("cli" => "CLI"))
   end
 
   describe "command destruction with namespaced input" do

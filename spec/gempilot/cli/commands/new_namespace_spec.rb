@@ -3,6 +3,7 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::New do
   include FileUtils
+  include GemLayout
   include FileHelpers
 
   subject(:command) { described_class.new(stdout: StringIO.new) }
@@ -10,7 +11,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
   before do
     mkdir_p("lib/my_gem")
     mkdir_p("test")
-    File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
+    write_gem("my_gem", "MyGem", configuration: inflect("cli" => "CLI"))
   end
 
   describe "command generation with namespaced input" do

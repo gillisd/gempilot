@@ -3,11 +3,12 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::Destroy do
   include FileUtils
+  include GemLayout
 
   before do
     mkdir_p("lib/my_gem")
     mkdir_p("test")
-    File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
+    write_gem("my_gem", "MyGem", configuration: inflect("cli" => "CLI"))
   end
 
   def destroy(keystrokes)
@@ -72,7 +73,7 @@ RSpec.describe Gempilot::CLI::Commands::Destroy do
       before do
         rm_f("my_gem.gemspec")
         rm_rf("lib/my_gem")
-        File.write("my-gem.gemspec", 'Gem::Specification.new { |s| s.name = "my-gem" }')
+        write_gem("my-gem", "My", "Gem", configuration: inflect("cli" => "CLI"))
         mkdir_p("lib/my")
         File.write("lib/my/widget.rb", "# class")
       end

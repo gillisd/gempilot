@@ -3,8 +3,6 @@ module Gempilot
     module Commands
       ## Generates a new class, module, or command inside an existing gem.
       class New < Command
-        using String::Inflectable
-
         include Generator
         include GemContext
 
@@ -27,8 +25,9 @@ module Gempilot
                         desc: "Fully-qualified constant (e.g., MyGem::Services::Auth) or command name"
 
         def run(type = nil, path = nil)
-          type ||= prompt_for_type
           detect_gem_context
+          gem_module
+          type ||= prompt_for_type
           path ||= prompt_for_path(type)
           dispatch_add(type, path)
         end
@@ -103,26 +102,15 @@ module Gempilot
         end
 
         def add_command(name)
-          name = name.split("::").last if name.include?("::")
-          file_name = name.underscore
-          command_name = name.camelize
-          file_path = File.join("lib", @require_path, "cli", "commands", "#{file_name}.rb")
+          constant = command_constant(name)
 
-          print_adding_banner("command", command_name)
-          ensure_directory(File.dirname(file_path))
+          print_adding_banner("command", constant.name)
+          ensure_directory(File.dirname(constant.lib_path))
 
-          @command_name = command_name
-          @command_file_name = file_name
-          erb "command.rb.erb", file_path
-          add_command_test_file(command_name, file_name)
-        end
-
-        def command_test_path(file_name)
-          if @test_framework == :rspec
-            File.join("spec", @require_path, "cli", "commands", "#{file_name}_spec.rb")
-          else
-            File.join("test", @require_path, "cli", "commands", "#{file_name}_test.rb")
-          end
+          @command_name = constant.name
+          @command_file_name = File.basename(constant.lib_path, ".rb")
+          erb "command.rb.erb", constant.lib_path
+          add_command_test_file(constant)
         end
 
         def rspec_command_content(command_name, test_path)
@@ -156,8 +144,9 @@ module Gempilot
           RUBY
         end
 
-        def add_command_test_file(command_name, file_name)
-          test_path = command_test_path(file_name)
+        def add_command_test_file(constant)
+          command_name = constant.name
+          test_path = constant.test_path(@test_framework)
           ensure_directory(File.dirname(test_path))
           content = if @test_framework == :rspec
                       rspec_command_content(command_name, test_path)

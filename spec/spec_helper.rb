@@ -3,6 +3,7 @@ require "tmpdir"
 require_relative "../lib/gempilot"
 
 Pathname(__dir__).glob("support/**/*.rb").each { require it }
+ENV.update(SpecEnv::VARS)
 
 COMMAND_SPEC_PATH = %r{/spec/gempilot/cli/(commands/|gem_scaffold_)}
 

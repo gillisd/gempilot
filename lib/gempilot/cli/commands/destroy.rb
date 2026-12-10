@@ -5,8 +5,6 @@ module Gempilot
     module Commands
       ## Removes a class, module, or command from an existing gem.
       class Destroy < Command
-        using String::Inflectable
-
         include ::FileUtils
         include GemContext
 
@@ -26,8 +24,9 @@ module Gempilot
                         desc: "Fully-qualified constant (e.g., MyGem::Services::Auth) or command name"
 
         def run(type = nil, path = nil)
-          type ||= prompt_for_type
           detect_gem_context
+          gem_module
+          type ||= prompt_for_type
           path ||= prompt_for_path(type)
           dispatch_destroy(type, path)
         end
@@ -77,17 +76,10 @@ module Gempilot
         end
 
         def destroy_command(name)
-          name = name.split("::").last if name.include?("::")
-          file_name = name.underscore
-          file_path = File.join("lib", @require_path, "cli", "commands", "#{file_name}.rb")
-          destroy_file(file_path)
+          constant = command_constant(name)
 
-          test_path = if @test_framework == :rspec
-                        File.join("spec", @require_path, "cli", "commands", "#{file_name}_spec.rb")
-                      else
-                        File.join("test", @require_path, "cli", "commands", "#{file_name}_test.rb")
-                      end
-          destroy_file(test_path)
+          destroy_file(constant.lib_path)
+          destroy_file(constant.test_path(@test_framework))
         end
 
         def destroy_file(path)

@@ -1,17 +1,33 @@
-require "warning"
-
 module Gempilot
-  ## Introspects a gem project to discover its name, module, and version.
-  ## Works for both regular gems (+lib/my_gem.rb+) and extension gems whose
-  ## entry point nests deeper (+lib/my_gem/extension.rb+ for +my_gem-extension+).
+  ## Reads a gem's name, module and version. The name comes from its +lib+ directory;
+  ## the module and version come from the gem's own Zeitwerk loader, so the module is spelled the way the gem spells it.
+  ##
+  ##   project = Gempilot::Project.new("/home/ada/html_utils")
+  ##   project.name          # => "html_utils"
+  ##   project.module_name   # => "HTMLUtils"
+  ##   project.version_value # => "1.2.3"
   class Project
-    class ProjectIntrospectionError < StandardError; end
+    class ProjectIntrospectionError < Gempilot::Error; end
 
-    REDEFINITION_WARNING = /previous definition of VERSION was here/
-    REINITIALIZATION_WARNING = /already initialized constant [^\s]+::VERSION/
-    private_constant :REDEFINITION_WARNING, :REINITIALIZATION_WARNING
+    # The constant the gem's loader expects for the gem's entry file, and the VERSION it holds. A loader that
+    # doesn't read version.rb as VERSION leaves the constant undefined, so the file is loaded directly. A
+    # version that can't be read leaves the module known.
+    MODULE_AND_VERSION = <<~'RUBY'.freeze
+      entry_file, version_file = arguments.map { |argument| Pathname(argument) }
+      namespace = loaders.filter_map { |loader| loader.cpath_expected_at(entry_file) }.first
+      raise "no loader manages #{entry_file}" unless namespace
 
-    using String::Inflectable
+      owner = Object.const_get(namespace)
+      version, version_error = begin
+        load version_file.to_s if version_file.exist? && !owner.const_defined?(:VERSION, false)
+        [(owner.const_get(:VERSION, false) if owner.const_defined?(:VERSION, false)), nil]
+      rescue ScriptError, StandardError => e
+        [nil, "#{e.class}: #{e.message}"]
+      end
+      { "module" => namespace, "version" => (version if version.is_a?(String)),
+        "version_class" => version.class.name, "version_error" => version_error }
+    RUBY
+    private_constant :MODULE_AND_VERSION
 
     attr_reader :root
 
@@ -31,19 +47,23 @@ module Gempilot
     end
 
     def name
-      project_segments.join("-")
+      @declared_name || project_segments.join("-")
     end
 
     def require_path
-      project_segments.join("/")
+      name.tr("-", "/")
+    end
+
+    ## The gem's entry file, +lib/<require path>.rb+.
+    ##
+    ##   Gempilot::Project.new("/home/ada/html_utils").entry_file
+    ##   # => #<Pathname:/home/ada/html_utils/lib/html_utils.rb>
+    def entry_file
+      lib.join("#{require_path}.rb").tap { verify_existence! it }
     end
 
     def module_name
-      project_segments.map(&:camelize).join("::")
-    end
-
-    def klass
-      Object.const_get(module_name)
+      loader_answer.fetch("module")
     end
 
     def version
@@ -51,6 +71,7 @@ module Gempilot
     end
 
     def refresh_version!
+      @loader_answer = nil
       @version = fetch_version
     end
 
@@ -66,9 +87,7 @@ module Gempilot
       with_version_file do |f|
         source = f.read
 
-        unless source.match?(Regexp.escape(old_version.value))
-          abort "Expected to find #{old_version.value} in #{f.path} but did not"
-        end
+        abort "Expected to find #{old_version.value} in #{f.path} but did not" unless source.include?(old_version.value)
 
         f.rewind
         f.write source.gsub(old_version.value, new_version.value)
@@ -129,16 +148,35 @@ module Gempilot
     end
 
     def fetch_version
-      Warning.ignore(REDEFINITION_WARNING)
-      Warning.ignore(REINITIALIZATION_WARNING)
-      path = lib_project
-             .join("version.rb")
-             .tap { verify_existence! it }
-             .tap { load it }
+      path = version_file.tap { verify_existence! it }
+      value = loader_answer.fetch("version")
+      if (error = loader_answer["version_error"])
+        raise ProjectIntrospectionError, "Could not read #{path}: #{error}"
+      end
 
-      value = klass.const_get(:VERSION)
+      unless value
+        found = loader_answer.fetch("version_class")
+        raise ProjectIntrospectionError, "Expected #{path} to define #{module_name}::VERSION as a String, not #{found}"
+      end
 
       Version.new(path:, value:)
+    end
+
+    def version_file
+      entry_file.sub_ext("").join("version.rb")
+    end
+
+    def loader_answer
+      @loader_answer ||= ask_loader
+    end
+
+    # Asked in a child Ruby, so every read is a fresh one and loading the gem never touches this process.
+    def ask_loader
+      begin
+        GemLoaders.new(self).ask(MODULE_AND_VERSION, entry_file.realpath.to_s, version_file.expand_path.to_s)
+      rescue GemLoaders::Error => e
+        raise ProjectIntrospectionError, "Could not read the module and version from the gem's loader: #{e.message}"
+      end
     end
 
     def verify_existence!(path)

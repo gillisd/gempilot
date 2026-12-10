@@ -4,34 +4,16 @@ RSpec.describe Gempilot::VersionTask do
   include FileUtils
   include GitHelpers
   include GemLayout
+  include RakeSandbox
   include FileHelpers
 
   subject(:version_task) { described_class.new(root: Dir.pwd) }
-
-  around do |example|
-    old_app = Rake.application
-    begin
-      Rake.application = Rake::Application.new
-      Dir.mktmpdir("version_task_spec") do |tmpdir|
-        Dir.chdir(tmpdir) { example.run }
-      end
-    ensure
-      Rake.application = old_app
-    end
-  end
 
   before do
     git("init", "--quiet", ".")
     git("config", "user.email", "test@test.com")
     git("config", "user.name", "Test")
-    File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
-    mkdir_p("lib/my_gem")
-    File.write("lib/my_gem.rb", "module MyGem; end\n")
-    File.write("lib/my_gem/version.rb", <<~RUBY)
-      module MyGem
-        VERSION = "1.0.0.dev3".freeze
-      end
-    RUBY
+    write_gem("my_gem", "MyGem", version: "1.0.0.dev3")
     git("add", ".")
     git("commit", "--quiet", "-m", "Initial commit")
     version_task
@@ -144,6 +126,18 @@ RSpec.describe Gempilot::VersionTask do
       it "reports the named project version" do
         expect { Rake::Task["version:current"].invoke }.to output("Current version: 1.0.0.dev3\n").to_stdout
       end
+    end
+  end
+
+  context "when the gem's loader inflects its module (HTMLUtils in html_utils)" do
+    before do
+      rm_rf(%w[lib my_gem.gemspec])
+      write_gem("html_utils", "HTMLUtils", version: "1.0.0", configuration: inflect("html_utils" => "HTMLUtils"))
+    end
+
+    it "bumps the version" do
+      Rake::Task["version:bump"].invoke
+      expect(read("lib/html_utils/version.rb")).to include('VERSION = "1.0.1"')
     end
   end
 end

@@ -3,12 +3,13 @@ require "stringio"
 
 RSpec.describe Gempilot::CLI::Commands::New do
   include FileUtils
+  include GemLayout
   include FileHelpers
 
   before do
     mkdir_p("lib/my_gem")
     mkdir_p("test")
-    File.write("my_gem.gemspec", 'Gem::Specification.new { |s| s.name = "my_gem" }')
+    write_gem("my_gem", "MyGem", configuration: inflect("cli" => "CLI"))
   end
 
   def generate(keystrokes)
@@ -76,7 +77,7 @@ RSpec.describe Gempilot::CLI::Commands::New do
       before do
         rm_f("my_gem.gemspec")
         rm_rf("lib/my_gem")
-        File.write("my-gem.gemspec", 'Gem::Specification.new { |s| s.name = "my-gem" }')
+        write_gem("my-gem", "My", "Gem", configuration: inflect("cli" => "CLI"))
         mkdir_p("lib/my/gem")
       end
 

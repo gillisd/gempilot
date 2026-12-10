@@ -21,7 +21,8 @@ module E2EHelpers
   end
 
   def run(*command, chdir: Dir.pwd)
-    Gempilot::Shell.capture(*command, chdir:, env: gempilot.env.merge(GIT_IDENTITY), unbundled: true)
+    env = gempilot.env.merge(GIT_IDENTITY, SpecEnv::VARS)
+    Gempilot::Shell.capture(*command, chdir:, env:, unbundled: true)
   end
 
   def create(name, *options)
