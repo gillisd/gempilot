@@ -8,7 +8,7 @@ module Gempilot
   ## each, and removes plain entries for stdlib that nothing requires or that rbs has retired
   ## (such as +logger+, even when the gem requires it), changing only the +gems:+ list: entries
   ## for other gems or with a key besides +name+ stay, and so does the rest of the file, comments
-  ## included, unless its layout makes it rewrite the whole file.
+  ## included, unless its layout or encoding makes it rewrite the whole file.
   ##
   ##   # Rakefile
   ##   require "gempilot/rbs_task"

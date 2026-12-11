@@ -1,9 +1,9 @@
 module Gempilot
   class RBSCollection
-    ## An +rbs_collection.yaml+, whose settings are read the way rbs reads them, written in place in
-    ## the file's own encoding (see FileText). Reading raises Invalid, naming the file, when rbs can't
-    ## use the file as settings or a rewrite would lose content from it; YAML that does not parse
-    ## raises Psych::SyntaxError, which names the file too.
+    ## An +rbs_collection.yaml+, whose settings are read the way rbs reads them, written in place as
+    ## #write describes. Reading raises Invalid, naming the file, when rbs can't use the file as
+    ## settings or a rewrite would lose content from it; YAML that does not parse raises
+    ## Psych::SyntaxError, which names the file too.
     ##
     ##   # rbs_collection.yaml
     ##   gems: # stdlib the gem requires

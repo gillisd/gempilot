@@ -104,6 +104,13 @@ RSpec.describe Gempilot::RBSCollection::SettingsText do
     end
   end
 
+  describe "#rewritten_with_gems" do
+    it "writes the settings with the new list whole with YAML.dump, without the comments" do
+      expect(settings_text.rewritten_with_gems([erb, json]).to_s)
+        .to eq(YAML.dump("path" => ".gem_rbs_collection", "gems" => [erb, json]))
+    end
+  end
+
   describe "#to_s" do
     it "is the text" do
       expect(settings_text.to_s).to eq(text)

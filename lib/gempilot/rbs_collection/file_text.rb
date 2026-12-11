@@ -1,8 +1,9 @@
 module Gempilot
   class RBSCollection
-    ## The text a file's bytes hold, read as rbs reads them: converted from the locale's encoding, or
-    ## taken as UTF-8 when they don't convert. #encode gives a new text as bytes rbs reads as it,
-    ## keeping the file's own bytes before and after what changed when it can, or nil when none would.
+    ## The text a file's bytes hold, read as rbs reads them when Ruby has no default_internal:
+    ## converted from the locale's encoding, or taken as UTF-8 when they don't convert. #encode gives
+    ## a new text as bytes rbs reads as it, keeping the file's own bytes before and after what changed
+    ## when it can, or nil when none would.
     ##
     ##   file_text = Gempilot::RBSCollection::FileText.new("# caf\xE9\ngems: []\n".b, locale: Encoding::ISO_8859_1)
     ##   file_text.text                                       # => "# café\ngems: []\n"

@@ -63,16 +63,20 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # settings' column. Lines are counted as libyaml counts them (RBSCollection::TextLines: LF, CR LF,
 # a lone CR, NEL, LS and PS); added lines end with the file's first CR LF, CR or LF, and a line
 # break is added before them only when they go after a last line that has none and stays. The
-# file's bytes (RBSCollection::FileText) are read exactly as rbs reads them: converted from the
-# locale's encoding, as Psych converts them, or taken as UTF-8 when they don't convert. So gempilot
-# refuses what rbs can't read (as a UTF-8 file under ISO-8859-1 whose bytes convert to C1 controls),
-# as dd00ee0 did. A write uses the first of these whose bytes rbs reads as exactly the new text: the
+# file's bytes (RBSCollection::FileText) are read as rbs reads them when Ruby has no default_internal:
+# converted from the locale's encoding, as Psych converts them, or taken as UTF-8 when they don't
+# convert. So gempilot refuses what rbs can't read (as a UTF-8 file under ISO-8859-1 whose bytes
+# convert to C1 controls), as dd00ee0 did. With a default_internal, rbs's own read converts the
+# bytes to it first and raises on bytes that don't convert, as dd00ee0's did; gempilot reads them
+# as above, so it writes a file rbs couldn't read before and still can't. A write uses the first of
+# these whose bytes rbs reads as exactly the new text: the
 # file's own bytes before and after the part that changed, with that part in the encoding the bytes
 # were read in; the whole text in that encoding (in Big5-HKSCS, Ruby splits some characters
 # otherwise than it converts them, so kept bytes can decode to another text); the whole text in the
 # locale's encoding (a UTF-8 file read as UTF-8 only because some bytes don't convert may convert
 # once the edit drops them); the whole text in UTF-8. When rbs would read none of them as the new
-# text (as for an entry with a character the locale's encoding lacks), the file is written whole
+# text (as for an entry with a character the locale's encoding lacks, under a locale such as
+# ISO-8859-1 from which every byte, so also its UTF-8 bytes, converts), the file is written whole
 # with YAML.dump, in the first of those bytes rbs reads as the dump, or else in UTF-8, as dd00ee0
 # wrote it. The edited text must read
 # back, through every check below, as exactly the new
