@@ -69,6 +69,45 @@ RSpec.describe Gempilot::RBSCollection::FileText do
     end
   end
 
+  context "with bytes in an encoding Ruby splits into characters otherwise than it converts them" do
+    let(:locale) { Encoding::Big5_HKSCS }
+    let(:bytes) { "# 我哋嘅設定\npath: .gem_rbs_collection\ngems: []\n".encode(Encoding::Big5_HKSCS).b }
+    let(:new_text) { "# 我哋嘅設定\npath: .gem_rbs_collection\ngems:\n  - name: json\n" }
+
+    it "gives the new text in that encoding throughout" do
+      expect(file_text.encode(new_text)).to eq(new_text.encode(Encoding::Big5_HKSCS).b)
+    end
+
+    context "when the kept bytes would not even be Big5-HKSCS" do
+      let(:bytes) { "gems: []\n# 啲咗啲咗定定\npath: .gem_rbs_collection\n".encode(Encoding::Big5_HKSCS).b }
+      let(:new_text) { "gems:\n  - name: json\n# 啲咗啲咗定定\npath: .gem_rbs_collection\n" }
+
+      it "gives the new text in that encoding throughout" do
+        expect(file_text.encode(new_text)).to eq(new_text.encode(Encoding::Big5_HKSCS).b)
+      end
+    end
+  end
+
+  context "with bytes in the locale's encoding that are UTF-8 by chance once an edit drops the rest" do
+    let(:locale) { Encoding::ISO_8859_7 }
+    let(:greek) { [0x396, 0xAC].map { it.chr(Encoding::UTF_8) }.join }
+    let(:bytes) { "gems:\n  - name: set # #{0xAD.chr(Encoding::UTF_8)}\n# #{greek}\n".encode(Encoding::ISO_8859_7).b }
+
+    it "still writes the new text in that encoding" do
+      expect(file_text.encode("gems: []\n# #{greek}\n")).to eq("gems: []\n# #{greek}\n".encode(Encoding::ISO_8859_7).b)
+    end
+  end
+
+  context "with UTF-8 bytes holding a character YAML refuses, U+FFFE" do
+    let(:locale) { Encoding::Windows_1252 }
+    let(:marker) { [0xEF, 0xBF, 0xBE] }
+    let(:bytes) { "# #{marker.pack("C*")} marker\ngems: []\n".b }
+
+    it "reads them in the locale's encoding, where each byte is a character" do
+      expect(file_text.text).to eq("# #{marker.map { it.chr(Encoding::UTF_8) }.join} marker\ngems: []\n")
+    end
+  end
+
   context "with UTF-8 bytes holding NEL, a line break YAML allows, under a locale in another encoding" do
     let(:locale) { Encoding::ISO_8859_1 }
     let(:bytes) { "# café#{0x85.chr(Encoding::UTF_8)}gems: []\n".b }

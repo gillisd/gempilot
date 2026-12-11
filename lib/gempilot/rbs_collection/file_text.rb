@@ -1,14 +1,18 @@
 module Gempilot
   class RBSCollection
-    ## The UTF-8 text a file's bytes hold, and the bytes a new text needs. The bytes are read as
-    ## UTF-8 when they are UTF-8 that YAML can hold, and otherwise in the locale's encoding, as rbs
-    ## reads files. A new text goes back in the encoding the bytes were read in, keeping the old
-    ## bytes wherever the text is unchanged, or in UTF-8 when it has a character that encoding lacks.
+    ## The UTF-8 text a file's bytes hold, read as UTF-8 when they are UTF-8 made of characters YAML
+    ## can hold, and otherwise in the locale's encoding, as rbs reads files. #encode gives a new text
+    ## as bytes in that encoding, keeping the file's own bytes before and after what changed when
+    ## those decode to the new text, else in that encoding throughout, else in UTF-8.
     ##
     ##   file_text = Gempilot::RBSCollection::FileText.new("# caf\xE9\ngems: []\n".b, locale: Encoding::ISO_8859_1)
     ##   file_text.text                                       # => "# café\ngems: []\n"
     ##   file_text.encode("# café\ngems:\n  - name: json\n") # => "# caf\xE9\ngems:\n  - name: json\n"
     class FileText
+      # The characters YAML can hold; bytes in another encoding read as UTF-8 often hold others.
+      PRINTABLE = /\A[\t\n\r\x20-\x7E\u0085\u00A0-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*\z/
+      private_constant :PRINTABLE
+
       def initialize(bytes, locale:)
         @bytes = bytes.b
         @locale = locale
@@ -24,13 +28,9 @@ module Gempilot
         end
       end
 
-      ## +new_text+ as bytes for the file.
+      ## +new_text+ as bytes for the file, which decode to +new_text+.
       def encode(new_text)
-        begin
-          keep_bytes(new_text)
-        rescue EncodingError
-          new_text.b
-        end
+        [keep_bytes(new_text), whole(new_text)].compact.find { decodes_to?(it, new_text) } || new_text.b
       end
 
       private
@@ -39,18 +39,37 @@ module Gempilot
 
       def source = @source ||= bytes.dup.force_encoding(utf8? ? Encoding::UTF_8 : locale)
 
-      # UTF-8 bytes read in another encoding often decode to C1 control characters, which YAML refuses.
       def utf8?
         candidate = bytes.dup.force_encoding(Encoding::UTF_8)
-        candidate.valid_encoding? && candidate.each_char.none? { c1_control?(it) }
+        candidate.valid_encoding? && candidate.match?(PRINTABLE)
       end
 
-      def c1_control?(char) = (0x80..0x9F).cover?(char.ord) && char.ord != 0x85
+      def decodes_to?(written, new_text)
+        begin
+          written.dup.force_encoding(encoding).encode(Encoding::UTF_8) == new_text
+        rescue EncodingError
+          false
+        end
+      end
 
-      # +new_text+ in the source's encoding, with the source's own bytes before and after what changed.
+      # +new_text+ in the source's encoding, with the source's own bytes before and after what changed;
+      # nil when the encoding lacks one of its characters.
       def keep_bytes(new_text)
-        head, tail = unchanged_ends(new_text)
-        (source[0, head] + changed(new_text, head, tail) + source_end(tail)).b
+        begin
+          head, tail = unchanged_ends(new_text)
+          (source[0, head] + changed(new_text, head, tail) + source_end(tail)).b
+        rescue EncodingError
+          nil
+        end
+      end
+
+      # +new_text+ in the source's encoding throughout; nil when the encoding lacks one of its characters.
+      def whole(new_text)
+        begin
+          new_text.encode(encoding).b
+        rescue EncodingError
+          nil
+        end
       end
 
       # The part of +new_text+ between its unchanged +head+ and +tail+, in the source's encoding.

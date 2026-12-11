@@ -1,6 +1,8 @@
 module Gempilot
   class RBSCollection
     class FileText
+      PRINTABLE: Regexp
+
       @bytes: String
       @locale: Encoding
       @text: String
@@ -22,9 +24,11 @@ module Gempilot
 
       def utf8?: () -> bool
 
-      def c1_control?: (String char) -> bool
+      def decodes_to?: (String written, String new_text) -> bool
 
-      def keep_bytes: (String new_text) -> String
+      def keep_bytes: (String new_text) -> String?
+
+      def whole: (String new_text) -> String?
 
       def changed: (String new_text, Integer head, Integer tail) -> String
 

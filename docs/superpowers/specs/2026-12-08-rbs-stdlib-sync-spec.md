@@ -63,13 +63,16 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # settings' column. Lines are counted as libyaml counts them (RBSCollection::TextLines: LF, CR LF,
 # a lone CR, NEL, LS and PS); added lines end with the file's first CR LF, CR or LF, and a line
 # break is added before them only when they go after a last line that has none and stays. The
-# file's bytes (RBSCollection::FileText) are read as UTF-8 when they are UTF-8 that YAML can hold,
-# with no C1 control characters, which bytes in another encoding often turn into; otherwise in the
-# locale's encoding, as rbs reads them, converted to UTF-8 as Psych converts them (bytes that don't
-# convert are taken as UTF-8). A write puts the text back in the encoding the bytes were read in,
-# keeping the file's own bytes before and after the part that changed, so rbs reads its other
-# settings and comments as before; when that encoding lacks a character of the new text, the text is
-# written in UTF-8. The edited text must read back, through every check below, as exactly the new
+# file's bytes (RBSCollection::FileText) are read as UTF-8 when they are UTF-8 made of characters
+# YAML can hold (its printable set, which leaves out the C1 controls and U+FFFE that bytes in another
+# encoding often turn into); otherwise in the locale's encoding, as rbs reads them, converted to
+# UTF-8 as Psych converts them (bytes that don't convert are taken as UTF-8). A write puts the text
+# back in the encoding the bytes were read in, keeping the file's own bytes before and after the
+# part that changed, so rbs reads its other settings and comments as before. The bytes written must
+# decode, in that encoding, to exactly the new text: when the kept bytes don't (in Big5-HKSCS, Ruby
+# splits some characters otherwise than it converts them), the whole text goes in the file's
+# encoding, and when that encoding lacks a character of it, in UTF-8. The edited text must read
+# back, through every check below, as exactly the new
 # settings; otherwise the settings are written whole with YAML.dump, which drops comments. This
 # happens, for example, for gems: given by a merge key, an explicit "? gems" key whose block list
 # starts on its ":" line or that has no value, a flow-style top-level map, a file that ends in a
@@ -391,6 +394,13 @@ unit_specs:
     - Windows-1252 bytes that are UTF-8 only by chance (C2 80, a C1 control YAML refuses) → read in
       Windows-1252
     - Windows-31J's 87 90 ("≒", which converts back as 81 E0) before and after an edit → kept as 87 90
+    - Big5-HKSCS bytes ("# 我哋嘅設定", "# 啲咗啲咗定定"), where Ruby's characters and its converter's
+      split differently → the new text in Big5-HKSCS throughout, as the kept bytes would decode to
+      another text, or not decode at all
+    - ISO-8859-7 bytes that are UTF-8 by chance once the edit drops the rest → still written in
+      ISO-8859-7, as rbs reads them
+    - Windows-1252 bytes that are UTF-8 holding U+FFFE, which YAML refuses (EF BF BE) → read in
+      Windows-1252
     - ISO-8859-1 bytes under a US-ASCII locale → taken as UTF-8, for YAML to refuse
 
   Gempilot::RBSCollection::TextLines:

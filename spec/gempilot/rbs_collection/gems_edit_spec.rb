@@ -543,10 +543,21 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
 
   context "with a tagged null on a line of its own" do
     let(:text) { "gems:\n  !!null # nothing yet\npath: .gem_rbs_collection\n" }
-    let(:to) { entries("json") }
 
-    it "writes the block list in its place, keeping the comment" do
-      expect(edit.to_s).to eq("gems:\n  # nothing yet\n  - name: json\npath: .gem_rbs_collection\n")
+    context "when the new list has entries" do
+      let(:to) { entries("json") }
+
+      it "writes the block list in its place, keeping the comment" do
+        expect(edit.to_s).to eq("gems:\n  # nothing yet\n  - name: json\npath: .gem_rbs_collection\n")
+      end
+    end
+
+    context "when the new list is empty" do
+      let(:to) { [] }
+
+      it "writes the empty list on that line, without the tag, keeping the comment" do
+        expect(edit.to_s).to eq("gems:\n  []\n  # nothing yet\npath: .gem_rbs_collection\n")
+      end
     end
   end
 
