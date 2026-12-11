@@ -1,0 +1,49 @@
+module Gempilot
+  class RBSCollection
+    class Outline
+      STRING_TAG: String
+      ORDERED_MAP_TAGS: Array[String]
+
+      # A Psych::Nodes::Stream: rbs's psych signatures do not declare Psych::Nodes.
+      @stream: untyped
+      @lines: TextLines
+      @load: ^(String yaml) -> untyped
+
+      def initialize: (String text, filename: String) { (String yaml) -> untyped } -> void
+
+      def document_count: () -> Integer
+
+      def repeated_keys: () -> Array[untyped]
+
+      def ordered_map_tags: () -> Array[String]
+
+      def find_setting: (untyped name) -> [untyped, untyped]?
+
+      def settings_column: () -> Integer?
+
+      private
+
+      attr_reader stream: untyped
+
+      attr_reader lines: TextLines
+
+      attr_reader load: ^(String yaml) -> untyped
+
+      def root: () -> untyped
+
+      def nodes: () -> Array[untyped]
+
+      def keys_of: (untyped map) -> Array[untyped]
+
+      def keys_given: (untyped key, untyped value) -> Array[untyped]
+
+      def merged_maps: (untyped name, untyped key, untyped value) -> Array[Hash[untyped, untyped]]?
+
+      def repeats: (Array[untyped] keys) -> Array[untyped]
+
+      def loaded: (untyped node) -> untyped
+
+      def yaml_of: (untyped node) -> String
+    end
+  end
+end

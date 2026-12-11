@@ -1,0 +1,53 @@
+module Gempilot
+  class RBSCollection
+    class SettingsText
+      EMPTY: String
+      NOT_A_MAP: String
+      MANY_DOCUMENTS: String
+      REPEATED_KEYS: String
+      NOT_A_LIST: String
+      ENTRY_NOT_A_MAP: String
+      UNLOADABLE: String
+      ORDERED_MAP: String
+
+      @text: String
+      @filename: String
+      @settings: Hash[untyped, untyped]
+      @outline: Outline
+
+      def initialize: (String text, filename: String) -> void
+
+      def gems: () -> Array[Hash[String, untyped]]
+
+      def with_gems: (Array[Hash[String, untyped]] list) -> SettingsText
+
+      def rewritten_with_gems: (Array[Hash[String, untyped]] list) -> SettingsText
+
+      def to_s: () -> String
+
+      def reads_as?: (Hash[untyped, untyped] wanted) -> bool
+
+      private
+
+      attr_reader text: String
+
+      attr_reader filename: String
+
+      def edit_gems: (Array[Hash[String, untyped]] list) -> String
+
+      def refuse: (String problem, untyped value) -> bot
+
+      def settings: () -> Hash[untyped, untyped]
+
+      def read_settings: () -> Hash[untyped, untyped]
+
+      def refuse_lossy_shapes: () -> void
+
+      def loaded_map: () -> Hash[untyped, untyped]
+
+      def load_yaml: (String yaml) -> untyped
+
+      def outline: () -> Outline
+    end
+  end
+end

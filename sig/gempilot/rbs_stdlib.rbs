@@ -1,0 +1,22 @@
+module Gempilot
+  class RBSStdlib
+    DEPRECATED: Array[String]
+
+    @retired_names: Array[String]
+
+    def include?: (String name) -> bool
+
+    def retired?: (String name) -> bool
+
+    def resolve: (String path) -> String?
+
+    private
+
+    # An RBS::Collection::Sources::Stdlib, untyped so gempilot's signatures need no other gem's signatures.
+    def stdlib_source: () -> untyped
+
+    def retired_names: () -> Array[String]
+
+    def hyphenated_prefixes: (String path) -> Array[String]
+  end
+end

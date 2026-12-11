@@ -21,6 +21,14 @@ gems:
     revision: 480a37f4fb7bc6caedb1af7e89c6b15b75bc939a
     remote: https://github.com/ruby/gem_rbs_collection.git
     repo_dir: gems
+- name: dbm
+  version: '0'
+  source:
+    type: stdlib
+- name: delegate
+  version: '0'
+  source:
+    type: stdlib
 - name: diff-lcs
   version: '1.5'
   source:
@@ -93,6 +101,10 @@ gems:
     revision: 480a37f4fb7bc6caedb1af7e89c6b15b75bc939a
     remote: https://github.com/ruby/gem_rbs_collection.git
     repo_dir: gems
+- name: open3
+  version: '0'
+  source:
+    type: stdlib
 - name: optparse
   version: '0'
   source:
@@ -129,6 +141,18 @@ gems:
   version: 2.1.0
   source:
     type: rubygems
+- name: pstore
+  version: '0.2'
+  source:
+    type: git
+    name: ruby/gem_rbs_collection
+    revision: 480a37f4fb7bc6caedb1af7e89c6b15b75bc939a
+    remote: https://github.com/ruby/gem_rbs_collection.git
+    repo_dir: gems
+- name: psych
+  version: '0'
+  source:
+    type: stdlib
 - name: racc
   version: '1.8'
   source:
@@ -197,7 +221,23 @@ gems:
     revision: 480a37f4fb7bc6caedb1af7e89c6b15b75bc939a
     remote: https://github.com/ruby/gem_rbs_collection.git
     repo_dir: gems
+- name: shellwords
+  version: '0'
+  source:
+    type: stdlib
 - name: singleton
+  version: '0'
+  source:
+    type: stdlib
+- name: strscan
+  version: '0'
+  source:
+    type: stdlib
+- name: tempfile
+  version: '0'
+  source:
+    type: stdlib
+- name: tmpdir
   version: '0'
   source:
     type: stdlib
@@ -213,6 +253,10 @@ gems:
     revision: 480a37f4fb7bc6caedb1af7e89c6b15b75bc939a
     remote: https://github.com/ruby/gem_rbs_collection.git
     repo_dir: gems
+- name: yaml
+  version: '0'
+  source:
+    type: stdlib
 - name: zeitwerk
   version: '2.8'
   source:

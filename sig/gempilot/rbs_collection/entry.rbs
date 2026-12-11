@@ -1,0 +1,18 @@
+module Gempilot
+  class RBSCollection
+    class Entry < Data
+      attr_reader settings: Hash[String, untyped]
+
+      def self.new: (Hash[String, untyped] settings) -> instance
+                  | (settings: Hash[String, untyped]) -> instance
+
+      def self.named: (String name) -> instance
+
+      def initialize: (settings: Hash[String, untyped]) -> void
+
+      def name: () -> untyped
+
+      def plain?: () -> bool
+    end
+  end
+end

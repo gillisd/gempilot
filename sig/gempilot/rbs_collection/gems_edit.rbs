@@ -1,0 +1,124 @@
+module Gempilot
+  class RBSCollection
+    class GemsEdit
+      # A splice: the range of the text it replaces and the text it puts there.
+      type splice = [Range[Integer], String]
+
+      INDENT: String
+      DASH: Regexp
+      BLANK: Regexp
+      DOCUMENT_END: Regexp
+      COMMENT: Regexp
+      PROPERTIES: Regexp
+
+      @text: String
+      @lines: TextLines
+      @outline: Outline
+      # Psych::Nodes::Node: rbs's psych signatures do not declare Psych::Nodes.
+      @key: untyped
+      @value: untyped
+      @from: Array[Hash[untyped, untyped]]
+      @to: Array[Hash[untyped, untyped]]
+      @keeps: Array[bool]
+
+      def initialize: (String text, Outline outline, from: Array[Hash[untyped, untyped]],
+                       to: Array[Hash[untyped, untyped]]) -> void
+
+      def to_s: () -> String
+
+      private
+
+      attr_reader text: String
+
+      attr_reader lines: TextLines
+
+      attr_reader outline: Outline
+
+      attr_reader key: untyped
+
+      attr_reader value: untyped
+
+      attr_reader from: Array[Hash[untyped, untyped]]
+
+      attr_reader to: Array[Hash[untyped, untyped]]
+
+      def splices: () -> Array[splice]
+
+      def setting_at_end: () -> Array[splice]
+
+      def margin: () -> String
+
+      def document_end: () -> Integer
+
+      def inline_splices: () -> Array[splice]
+
+      def inline_span: () -> Range[Integer]
+
+      def replaced_start: () -> Integer
+
+      def own_lines: () -> Range[Integer]
+
+      def inline_replacement: () -> String
+
+      def own_line?: () -> bool
+
+      def list_indent: () -> String
+
+      def inner_comments: () -> String
+
+      def gaps: () -> Array[String]
+
+      def list_gaps: () -> Array[String]
+
+      def block_list_splices: () -> Array[splice]
+
+      def addition: () -> Array[splice]
+
+      def emptying: () -> Array[splice]
+
+      def empty_list_at: () -> Integer
+
+      def properties_end: (untyped node) -> Integer
+
+      def insertion: (Integer at, String insert) -> Array[splice]
+
+      def break_before?: (Integer at) -> bool
+
+      def last_line_replaced?: () -> bool
+
+      def items: () -> Array[untyped]
+
+      def keeps: () -> Array[bool]
+
+      def dropped_items: () -> Array[untyped]
+
+      def added: () -> Array[Hash[untyped, untyped]]
+
+      def span_of: (untyped item) -> Range[Integer]
+
+      def dash_line: (untyped item) -> Integer
+
+      def end_line: (untyped item) -> Integer
+
+      def comment_under?: (Integer line, Integer depth) -> bool
+
+      def last_line: (untyped node) -> Integer
+
+      def empty?: (untyped node) -> bool
+
+      def block?: (untyped node) -> bool
+
+      def block_lines: (Array[Hash[untyped, untyped]] list, String indent) -> String
+
+      def indentation: (Integer line) -> String
+
+      def newline: () -> String
+
+      def start_of: (untyped node) -> Integer
+
+      def end_of: (untyped node) -> Integer
+
+      def line_start: (Integer line) -> Integer
+    end
+  end
+end

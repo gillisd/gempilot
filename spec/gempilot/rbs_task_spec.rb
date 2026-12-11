@@ -2,10 +2,13 @@ require "spec_helper"
 
 # Runs the real rbs CLI inside a minimal gem whose only dependency is rbs.
 RSpec.describe Gempilot::RBSTask do
-  include FileUtils
   include FileHelpers
 
-  let(:rbs_task) { described_class.new(root: Dir.pwd) }
+  subject(:rbs_task) { described_class.new(root: Pathname.pwd) }
+
+  let(:collection) { Pathname("rbs_collection.yaml") }
+  let(:lockfile) { Pathname("rbs_collection.lock.yaml") }
+  let(:installed_collection) { Pathname(".gem_rbs_collection") }
 
   around do |example|
     old_app = Rake.application
@@ -25,13 +28,19 @@ RSpec.describe Gempilot::RBSTask do
   end
 
   def write_gem
-    File.write("Gemfile", %(source "https://rubygems.org"\ngem "rbs"\n))
+    Pathname("Gemfile").write(%(source "https://rubygems.org"\ngem "rbs"\n))
     Gempilot::Shell.run("bundle", "lock", "--local")
+    Pathname("lib").mkpath
+    Pathname("lib/my_gem.rb").write(%(require "json"\n))
   end
 
   def write_sig(source)
-    mkdir_p("sig")
-    File.write("sig/my_gem.rbs", source)
+    Pathname("sig").mkpath
+    Pathname("sig/my_gem.rbs").write(source)
+  end
+
+  def gem_names(file)
+    YAML.load_file(file).fetch("gems", []).map { it.fetch("name") }
   end
 
   def invoke(name)
@@ -55,25 +64,29 @@ RSpec.describe Gempilot::RBSTask do
 
   describe "task definitions" do
     %w[
-      rbs:setup rbs:clobber rbs:validate rbs:default_gems
+      rbs:setup rbs:clobber rbs:validate rbs:stdlib
       rbs:collection:init rbs:collection:install rbs:collection:update
     ].each do |name|
       it "defines #{name}" do
         expect(Rake::Task).to be_task_defined(name)
       end
     end
+
+    it "no longer defines rbs:default_gems" do
+      expect(Rake::Task).not_to be_task_defined("rbs:default_gems")
+    end
   end
 
   describe "setup" do
     it "installs the collection" do
       invoke("setup")
-      expect(Pathname(".gem_rbs_collection")).to be_directory
+      expect(installed_collection).to be_directory
     end
 
     context "when setup is already described" do
-      let(:rbs_task) do
+      subject(:rbs_task) do
         Rake::Task.define_task(:setup).add_description("Prepare everything")
-        described_class.new(root: Dir.pwd)
+        described_class.new(root: Pathname.pwd)
       end
 
       it "keeps the existing description" do
@@ -86,31 +99,33 @@ RSpec.describe Gempilot::RBSTask do
     it "removes the installed collection" do
       invoke("rbs:setup")
       invoke("clobber")
-      expect(Pathname(".gem_rbs_collection")).not_to exist
+      expect(installed_collection).not_to exist
     end
   end
 
   describe "rbs:setup" do
     it "installs the collection" do
       invoke("rbs:setup")
-      expect(Pathname(".gem_rbs_collection")).to be_directory
+      expect(installed_collection).to be_directory
     end
 
     it "pins the collection" do
       invoke("rbs:setup")
-      expect(Pathname("rbs_collection.lock.yaml")).to be_file
+      expect(lockfile).to be_file
     end
 
-    it "lists the bundle's default gems in the collection" do
-      invoke("rbs:setup")
-      names = YAML.load_file("rbs_collection.yaml").fetch("gems").map { it.fetch("name") }
-      expect(names).to include("erb")
-    end
+    context "when the gem requires a hyphenated library" do
+      before { Pathname("lib/my_gem.rb").write(%(require "json"\nrequire "io/console"\n)) }
 
-    it "pins the bundle's default gems" do
-      invoke("rbs:setup")
-      names = YAML.load_file("rbs_collection.lock.yaml").fetch("gems").map { it.fetch("name") }
-      expect(names).to include("erb")
+      it "lists the stdlib the gem requires in the collection" do
+        invoke("rbs:setup")
+        expect(gem_names(collection)).to include("json", "io-console")
+      end
+
+      it "pins the stdlib the gem requires" do
+        invoke("rbs:setup")
+        expect(gem_names(lockfile)).to include("json", "io-console")
+      end
     end
   end
 
@@ -118,30 +133,30 @@ RSpec.describe Gempilot::RBSTask do
     it "removes the installed collection" do
       invoke("rbs:setup")
       invoke("rbs:clobber")
-      expect(Pathname(".gem_rbs_collection")).not_to exist
+      expect(installed_collection).not_to exist
     end
   end
 
   describe "rbs:collection:init" do
     it "writes rbs_collection.yaml when it is missing" do
       invoke("rbs:collection:init")
-      expect(Pathname("rbs_collection.yaml")).to be_file
+      expect(collection).to be_file
     end
 
     it "leaves an existing rbs_collection.yaml alone" do
-      File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n")
+      collection.write("path: .gem_rbs_collection\n")
       invoke("rbs:collection:init")
-      expect(read("rbs_collection.yaml")).to eq("path: .gem_rbs_collection\n")
+      expect(read(collection)).to eq("path: .gem_rbs_collection\n")
     end
   end
 
   context "when the gem sits inside another project's git repository" do
-    let(:rbs_task) { described_class.new(root: Pathname("nested_gem").expand_path) }
+    subject(:rbs_task) { described_class.new(root: Pathname("nested_gem").expand_path) }
 
     before do
       Gempilot::Shell.run("git", "init", "--quiet", ".")
-      File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n")
-      mkdir("nested_gem")
+      collection.write("path: .gem_rbs_collection\n")
+      Pathname("nested_gem").mkpath
       Dir.chdir("nested_gem") { write_gem }
     end
 
@@ -154,66 +169,342 @@ RSpec.describe Gempilot::RBSTask do
       invoke("rbs:setup")
       expect(Pathname("nested_gem/.gem_rbs_collection")).to be_directory
     end
+
+    context "when the outer project requires other stdlib" do
+      before { Pathname("lib/outer.rb").write(%(require "erb"\n)) }
+
+      it "lists the stdlib the gem requires" do
+        invoke("rbs:stdlib")
+        expect(gem_names(Pathname("nested_gem/rbs_collection.yaml"))).to include("json")
+      end
+
+      it "leaves out the stdlib only the outer project requires" do
+        invoke("rbs:stdlib")
+        expect(gem_names(Pathname("nested_gem/rbs_collection.yaml"))).not_to include("erb")
+      end
+    end
   end
 
   describe "rbs:collection:install" do
     it "installs the collection" do
       invoke("rbs:collection:install")
-      expect(Pathname(".gem_rbs_collection")).to be_directory
+      expect(installed_collection).to be_directory
     end
   end
 
   describe "rbs:collection:update" do
     before do
       invoke("rbs:collection:init")
-      rm_f("rbs_collection.lock.yaml")
+      lockfile.delete if lockfile.exist?
     end
 
     it "writes the lockfile" do
       invoke("rbs:collection:update")
-      expect(Pathname("rbs_collection.lock.yaml")).to be_file
+      expect(lockfile).to be_file
     end
   end
 
-  describe "rbs:default_gems" do
-    let(:collected_names) { YAML.load_file("rbs_collection.yaml").fetch("gems").map { it.fetch("name") } }
+  describe "rbs:stdlib" do
+    before { collection.write("path: .gem_rbs_collection\n") }
 
-    before { File.write("rbs_collection.yaml", "path: .gem_rbs_collection\n") }
-
-    it "adds a default gem the bundle uses" do
-      invoke("rbs:default_gems")
-      expect(collected_names).to include("erb")
+    it "adds stdlib the gem requires" do
+      invoke("rbs:stdlib")
+      expect(gem_names(collection)).to include("json")
     end
 
-    it "leaves out a default gem the bundle does not use" do
-      invoke("rbs:default_gems")
-      expect(collected_names).not_to include("ruby2_keywords")
+    it "leaves out stdlib the bundle locks but the gem does not require" do
+      invoke("rbs:stdlib")
+      expect(gem_names(collection)).not_to include("tsort")
+    end
+
+    it "leaves out a default gem the gem does not use" do
+      invoke("rbs:stdlib")
+      expect(gem_names(collection)).not_to include("ruby2_keywords")
     end
 
     it "keeps the collection's other settings" do
-      invoke("rbs:default_gems")
-      expect(YAML.load_file("rbs_collection.yaml")).to include("path" => ".gem_rbs_collection")
+      invoke("rbs:stdlib")
+      expect(YAML.load_file(collection)).to include("path" => ".gem_rbs_collection")
+    end
+
+    context "when rbs_collection.yaml is missing" do
+      before { collection.delete }
+
+      it "keeps the sources rbs collection init writes" do
+        invoke("rbs:stdlib")
+        expect(YAML.load_file(collection)["sources"]).to include(a_hash_including("name" => "ruby/gem_rbs_collection"))
+      end
+
+      it "lists only the stdlib the gem requires" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["json"])
+      end
+
+      it "adds only that one library" do
+        invoke("rbs:collection:init")
+        expect { invoke("rbs:stdlib") }.to change { gem_names(collection).size }.by(1)
+      end
+
+      it "says what it added" do
+        invoke("rbs:collection:init")
+        expect { invoke("rbs:stdlib") }.to output("Added json to rbs_collection.yaml\n").to_stdout
+      end
+
+      it "keeps every setting init wrote" do
+        invoke("rbs:collection:init")
+        expect { invoke("rbs:stdlib") }.not_to(change { YAML.load_file(collection).except("gems") })
+      end
+
+      it "keeps every line init wrote, comments included, and lists the stdlib after them" do
+        invoke("rbs:collection:init")
+        written = read(collection)
+        invoke("rbs:stdlib")
+        expect(read(collection)).to eq("#{written}gems:\n  - name: json\n")
+      end
+    end
+
+    context "when the gem excludes a template that is not Ruby" do
+      subject(:rbs_task) do
+        described_class.new(root: Pathname.pwd, stdlib_exclude: ["lib/my_gem/templates/**/*.rb"])
+      end
+
+      before do
+        Pathname("lib/my_gem/templates").mkpath
+        Pathname("lib/my_gem/templates/migration.rb").write(%(<%= name %>\nrequire "socket"\n))
+      end
+
+      it "lists only what the gem's Ruby requires" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["json"])
+      end
+
+      it "says an excluded file may still require what it removes" do
+        collection.write("gems:\n  - name: socket\n")
+        expect { invoke("rbs:stdlib") }.to output(
+          "Added json to rbs_collection.yaml\n" \
+          "Removed socket from rbs_collection.yaml: no Ruby file in lib/ or exe/ outside stdlib_exclude requires it\n",
+        ).to_stdout
+      end
+    end
+
+    context "when the gem excludes one glob given as a string" do
+      subject(:rbs_task) do
+        described_class.new(root: Pathname.pwd, stdlib_exclude: "lib/my_gem/templates/**/*.rb")
+      end
+
+      before do
+        Pathname("lib/my_gem/templates").mkpath
+        Pathname("lib/my_gem/templates/migration.rb").write(%(<%= name %>\nrequire "socket"\n))
+      end
+
+      it "lists only what the gem's Ruby requires" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["json"])
+      end
+    end
+
+    context "when the collection already lists what the gem requires" do
+      before { collection.write("# Keep this comment\npath: .gem_rbs_collection\ngems:\n  - name: json\n") }
+
+      it "leaves the file untouched" do
+        invoke("rbs:stdlib")
+        expect(read(collection)).to eq("# Keep this comment\npath: .gem_rbs_collection\ngems:\n  - name: json\n")
+      end
+
+      it "prints nothing" do
+        expect { invoke("rbs:stdlib") }.not_to output.to_stdout
+      end
+    end
+
+    context "when the gems list is not a list" do
+      before { collection.write("gems: json\n") }
+
+      it "raises naming the file and the value" do
+        expect { invoke("rbs:stdlib") }.to raise_error(
+          Gempilot::RBSCollection::Invalid,
+          %(#{rbs_task.collection_yaml}: "gems" must be a list of entries like "- name: json", got "json"),
+        )
+      end
+    end
+
+    context "when the file is a list" do
+      before { collection.write("- name: json\n") }
+
+      it "raises naming the file" do
+        expect { invoke("rbs:stdlib") }.to raise_error(
+          Gempilot::RBSCollection::Invalid,
+          %(#{rbs_task.collection_yaml}: the file must be a map of settings, got [{"name" => "json"}]),
+        )
+      end
+    end
+
+    context "when a gems entry is not a map" do
+      before { collection.write("gems:\n  - json\n") }
+
+      it "raises naming the file and the entry" do
+        expect { invoke("rbs:stdlib") }.to raise_error(
+          Gempilot::RBSCollection::Invalid,
+          %(#{rbs_task.collection_yaml}: each "gems" entry must be a map like "name: json", got "json"),
+        )
+      end
+    end
+
+    context "when the collection lists a library rbs retired into a bundled gem" do
+      before do
+        collection.write("gems:\n  - name: json\n  - name: logger\n")
+        Pathname("lib/my_gem.rb").write(%(require "json"\nrequire "logger"\n))
+      end
+
+      it "removes it" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["json"])
+      end
+
+      it "says rbs retired it" do
+        expect { invoke("rbs:stdlib") }.to output(
+          "Removed logger from rbs_collection.yaml: rbs no longer ships it as stdlib\n",
+        ).to_stdout
+      end
+    end
+
+    context "when the collection lists a library rbs names after more of the path" do
+      before do
+        collection.write("gems:\n  - name: cgi-escape\n")
+        Pathname("lib/my_gem.rb").write(%(require "cgi/escape"\n))
+      end
+
+      it "keeps it and adds nothing" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["cgi-escape"])
+      end
+    end
+
+    it "leaves the file unchanged on a second run" do
+      invoke("rbs:stdlib")
+      first = read(collection)
+      Rake::Task["rbs:stdlib"].reenable
+      invoke("rbs:stdlib")
+      expect(read(collection)).to eq(first)
+    end
+
+    context "when the gem requires hyphenated libraries" do
+      before { Pathname("lib/my_gem.rb").write(%(require "io/console"\nrequire "net/http"\n)) }
+
+      it "lists them by their library names" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to include("io-console", "net-http")
+      end
+
+      it "does not list the first segment of their paths" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).not_to include("io", "net")
+      end
+    end
+
+    context "when the gem requires stdlib that is not a default gem" do
+      before { Pathname("lib/my_gem.rb").write(%(require "socket"\n)) }
+
+      it "lists it" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["socket"])
+      end
+    end
+
+    context "when the collection's gems list is null" do
+      before { collection.write("path: .gem_rbs_collection\ngems:\n") }
+
+      it "lists the stdlib the gem requires" do
+        invoke("rbs:stdlib")
+        expect(YAML.load_file(collection)["gems"]).to eq([{ "name" => "json" }])
+      end
+    end
+
+    context "when the collection is empty" do
+      before { collection.write("") }
+
+      it "raises, saying how to get a fresh one" do
+        expect { invoke("rbs:stdlib") }.to raise_error(
+          Gempilot::RBSCollection::Invalid,
+          "#{rbs_task.collection_yaml}: the file is empty: " \
+          "restore it, or delete it so rbs collection init writes a fresh one, got nil",
+        )
+      end
+    end
+
+    context "when the required library's entry carries its own settings" do
+      before { collection.write("gems:\n  - name: json\n    ignore: true\n") }
+
+      it "keeps the entry as it is, once" do
+        invoke("rbs:stdlib")
+        expect(YAML.load_file(collection)["gems"]).to eq([{ "name" => "json", "ignore" => true }])
+      end
+    end
+
+    context "when the collection lists the required library twice" do
+      before { collection.write("gems:\n  - name: json\n  - name: json\n") }
+
+      it "lists it once" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(["json"])
+      end
+
+      it "says it removed the repeat" do
+        expect { invoke("rbs:stdlib") }.to output(
+          "Removed 1 repeated json entry from rbs_collection.yaml\n",
+        ).to_stdout
+      end
     end
 
     context "when the collection already lists gems" do
       before do
-        File.write("rbs_collection.yaml", <<~YAML)
+        collection.write(<<~YAML)
           path: .gem_rbs_collection
           gems:
+            - name: json
             - name: erb
-            - name: steep
+            - name: io-console
+            - name: tsort
               ignore: true
+            - name: steep
         YAML
+        Pathname("lib/my_gem.rb").write(%(require "json"\nrequire "io/console"\nrequire "socket"\n))
       end
 
-      it "keeps the existing entries" do
-        invoke("rbs:default_gems")
-        expect(YAML.load_file("rbs_collection.yaml")["gems"]).to include({ "name" => "steep", "ignore" => true })
+      it "keeps a hyphenated library the gem requires" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to include("io-console")
+      end
+
+      it "keeps the entries' order and adds new libraries after them" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(%w[json io-console tsort steep socket])
+      end
+
+      it "keeps an entry for a gem that is not stdlib" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to include("steep")
+      end
+
+      it "removes stdlib the gem no longer requires" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).not_to include("erb")
+      end
+
+      it "says what it removed and why" do
+        expect { invoke("rbs:stdlib") }.to output(
+          "Added socket to rbs_collection.yaml\n" \
+          "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it\n",
+        ).to_stdout
+      end
+
+      it "keeps a stdlib entry that carries its own settings" do
+        invoke("rbs:stdlib")
+        expect(YAML.load_file(collection)["gems"]).to include({ "name" => "tsort", "ignore" => true })
       end
 
       it "does not list a gem twice" do
-        invoke("rbs:default_gems")
-        expect(collected_names.count("erb")).to eq(1)
+        invoke("rbs:stdlib")
+        expect(gem_names(collection).count("json")).to eq(1)
       end
     end
   end

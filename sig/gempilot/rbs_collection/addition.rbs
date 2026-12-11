@@ -1,0 +1,18 @@
+module Gempilot
+  class RBSCollection
+    class Addition
+      include _Change
+
+      @collection: RBSCollection
+      @name: String
+
+      def initialize: (RBSCollection collection, String name) -> void
+
+      private
+
+      attr_reader collection: RBSCollection
+
+      attr_reader name: String
+    end
+  end
+end
