@@ -21,6 +21,8 @@ module Gempilot
 
       def with_gems: (Array[Hash[String, untyped]] list) -> SettingsText
 
+      def rewritten_with_gems: (Array[Hash[String, untyped]] list) -> SettingsText
+
       def to_s: () -> String
 
       def reads_as?: (Hash[untyped, untyped] wanted) -> bool

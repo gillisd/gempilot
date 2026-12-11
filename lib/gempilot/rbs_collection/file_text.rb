@@ -1,56 +1,49 @@
 module Gempilot
   class RBSCollection
-    ## The UTF-8 text a file's bytes hold, read as UTF-8 when they are UTF-8 made of characters YAML
-    ## can hold, and otherwise in the locale's encoding, as rbs reads files. #encode gives a new text
-    ## as bytes in that encoding, keeping the file's own bytes before and after what changed when
-    ## those decode to the new text, else in that encoding throughout, else in UTF-8.
+    ## The text a file's bytes hold, read as rbs reads them: converted from the locale's encoding, or
+    ## taken as UTF-8 when they don't convert. #encode gives a new text as bytes rbs reads as it,
+    ## keeping the file's own bytes before and after what changed when it can, or nil when none would.
     ##
     ##   file_text = Gempilot::RBSCollection::FileText.new("# caf\xE9\ngems: []\n".b, locale: Encoding::ISO_8859_1)
     ##   file_text.text                                       # => "# café\ngems: []\n"
     ##   file_text.encode("# café\ngems:\n  - name: json\n") # => "# caf\xE9\ngems:\n  - name: json\n"
     class FileText
-      # The characters YAML can hold; bytes in another encoding read as UTF-8 often hold others.
-      PRINTABLE = /\A[\t\n\r\x20-\x7E\u0085\u00A0-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*\z/
-      private_constant :PRINTABLE
-
       def initialize(bytes, locale:)
         @bytes = bytes.b
         @locale = locale
       end
 
-      ## The text, in UTF-8. Bytes that don't convert from the locale's encoding are taken as UTF-8,
-      ## as Psych takes them.
-      def text
-        @text ||= begin
-          source.encode(Encoding::UTF_8)
-        rescue EncodingError
-          bytes.dup.force_encoding(Encoding::UTF_8)
-        end
-      end
+      ## The text, in UTF-8.
+      def text = decoded.first
 
-      ## +new_text+ as bytes for the file, which decode to +new_text+.
-      def encode(new_text)
-        [keep_bytes(new_text), whole(new_text)].compact.find { decodes_to?(it, new_text) } || new_text.b
-      end
+      ## +new_text+ as bytes rbs reads as +new_text+: the file's own bytes before and after what
+      ## changed, or else the whole text in the file's encoding, the locale's or UTF-8; nil when rbs
+      ## would read none of them as +new_text+.
+      def encode(new_text) = candidates(new_text).find { decode(it).first == new_text }
 
       private
 
       attr_reader :bytes, :locale
 
-      def source = @source ||= bytes.dup.force_encoding(utf8? ? Encoding::UTF_8 : locale)
+      def decoded = @decoded ||= decode(bytes)
 
-      def utf8?
-        candidate = bytes.dup.force_encoding(Encoding::UTF_8)
-        candidate.valid_encoding? && candidate.match?(PRINTABLE)
-      end
+      def encoding = decoded.last
 
-      def decodes_to?(written, new_text)
+      # +raw+ as rbs reads it, and the encoding it reads it in: converted from the locale's encoding, as
+      # Psych converts it, or taken as UTF-8 when it doesn't convert.
+      def decode(raw)
         begin
-          written.dup.force_encoding(encoding).encode(Encoding::UTF_8) == new_text
+          [raw.dup.force_encoding(locale).encode(Encoding::UTF_8), locale]
         rescue EncodingError
-          false
+          [raw.dup.force_encoding(Encoding::UTF_8), Encoding::UTF_8]
         end
       end
+
+      def candidates(new_text)
+        [keep_bytes(new_text), *[encoding, locale, Encoding::UTF_8].uniq.map { whole(new_text, it) }].compact
+      end
+
+      def source = @source ||= bytes.dup.force_encoding(encoding)
 
       # +new_text+ in the source's encoding, with the source's own bytes before and after what changed;
       # nil when the encoding lacks one of its characters.
@@ -63,10 +56,10 @@ module Gempilot
         end
       end
 
-      # +new_text+ in the source's encoding throughout; nil when the encoding lacks one of its characters.
-      def whole(new_text)
+      # +new_text+ in +target+; nil when +target+ lacks one of its characters.
+      def whole(new_text, target)
         begin
-          new_text.encode(encoding).b
+          new_text.encode(target).b
         rescue EncodingError
           nil
         end
@@ -74,8 +67,6 @@ module Gempilot
 
       # The part of +new_text+ between its unchanged +head+ and +tail+, in the source's encoding.
       def changed(new_text, head, tail) = new_text[head...(new_text.length - tail)].encode(encoding)
-
-      def encoding = source.encoding
 
       def source_end(length) = source[(source.length - length)..]
 

@@ -24,11 +24,16 @@ module Gempilot
       ## The entries of the +gems:+ list, as a frozen copy; empty when the file gives no list.
       def gems = contents.gems
 
-      ## Writes +gems+ as the file's +gems:+ list, keeping its comments and other settings as
-      ## SettingsText#with_gems does, and returns the file.
+      ## Writes +gems+ as the file's +gems:+ list, as SettingsText#with_gems edits it, in bytes rbs reads
+      ## as that text (see FileText); or else whole, as SettingsText#rewritten_with_gems gives it, in
+      ## such bytes or in UTF-8. Returns the file.
       def write(gems:)
         written = contents.with_gems(gems)
         bytes = file_text.encode(written.to_s)
+        unless bytes
+          written = contents.rewritten_with_gems(gems)
+          bytes = file_text.encode(written.to_s) || written.to_s.b
+        end
         path.binwrite(bytes)
         @contents = written
         self

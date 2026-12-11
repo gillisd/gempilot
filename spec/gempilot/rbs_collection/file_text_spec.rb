@@ -9,7 +9,7 @@ RSpec.describe Gempilot::RBSCollection::FileText do
 
   def euro = 0x20AC.chr(Encoding::UTF_8)
 
-  context "with UTF-8 bytes" do
+  context "with UTF-8 bytes under a UTF-8 locale" do
     let(:bytes) { "# café\ngems: []\n".b }
 
     it "reads them as UTF-8" do
@@ -34,22 +34,46 @@ RSpec.describe Gempilot::RBSCollection::FileText do
         .to eq(latin1("# café\npath: répertoire\ngems:\n  - name: json\n"))
     end
 
-    it "gives a new text with a character that encoding lacks in UTF-8" do
-      expect(file_text.encode("# café\npath: répertoire\ngems:\n  - name: 名\n"))
-        .to eq("# café\npath: répertoire\ngems:\n  - name: 名\n".b)
+    it "gives nothing for a new text that rbs would read from no bytes, here one with a character outside it" do
+      expect(file_text.encode("# café\npath: répertoire\ngems:\n  - name: 名\n")).to be_nil
     end
   end
 
-  context "with UTF-8 bytes under a locale in another encoding" do
+  context "with UTF-8 bytes that convert from the locale's encoding" do
     let(:locale) { Encoding::ISO_8859_1 }
     let(:bytes) { "# Gergő\ngems: []\n".b }
 
-    it "reads them as UTF-8" do
-      expect(file_text.text).to eq("# Gergő\ngems: []\n")
+    it "reads them converted from it, as rbs does" do
+      expect(file_text.text).to eq("# GergÅ#{0x91.chr(Encoding::UTF_8)}\ngems: []\n")
     end
   end
 
-  context "with bytes that are UTF-8 only by chance, holding a control character YAML refuses" do
+  context "with UTF-8 bytes that do not convert from the locale's encoding" do
+    let(:locale) { Encoding::ISO_8859_7 }
+    let(:settings) { "# Ρυθμίσεις του rbs\npath: .gem_rbs_collection\ngems:\n  - name: set # πλέον στον πυρήνα\n" }
+    let(:bytes) { settings.b }
+
+    it "reads them as UTF-8, as rbs does" do
+      expect(file_text.text).to eq(settings)
+    end
+
+    it "gives a new text that would convert, as rbs reads it, in the locale's encoding" do
+      edited = "# Ρυθμίσεις του rbs\npath: .gem_rbs_collection\ngems: []\n"
+      expect(file_text.encode(edited)).to eq(edited.encode(Encoding::ISO_8859_7).b)
+    end
+  end
+
+  context "with bytes in the locale's encoding that are UTF-8 by chance once an edit drops the rest" do
+    let(:locale) { Encoding::ISO_8859_7 }
+    let(:greek) { [0x396, 0xAC].map { it.chr(Encoding::UTF_8) }.join }
+    let(:bytes) { "gems:\n  - name: set # #{0xAD.chr(Encoding::UTF_8)}\n# #{greek}\n".encode(Encoding::ISO_8859_7).b }
+
+    it "still writes the new text in that encoding" do
+      expect(file_text.encode("gems: []\n# #{greek}\n")).to eq("gems: []\n# #{greek}\n".encode(Encoding::ISO_8859_7).b)
+    end
+  end
+
+  context "with bytes that UTF-8 would read as a control character YAML refuses" do
     let(:locale) { Encoding::Windows_1252 }
     let(:bytes) { "# prix: Â#{euro}\ngems: []\n".encode(Encoding::Windows_1252).b }
 
@@ -88,17 +112,18 @@ RSpec.describe Gempilot::RBSCollection::FileText do
     end
   end
 
-  context "with bytes in the locale's encoding that are UTF-8 by chance once an edit drops the rest" do
-    let(:locale) { Encoding::ISO_8859_7 }
-    let(:greek) { [0x396, 0xAC].map { it.chr(Encoding::UTF_8) }.join }
-    let(:bytes) { "gems:\n  - name: set # #{0xAD.chr(Encoding::UTF_8)}\n# #{greek}\n".encode(Encoding::ISO_8859_7).b }
+  context "with a Big5-HKSCS character that converts back to other bytes, in what changes" do
+    let(:locale) { Encoding::Big5_HKSCS }
+    let(:slash) { [0xA2, 0x41].pack("C*") }
+    let(:bytes) { "# 我哋嘅設定\n# a".encode(Encoding::Big5_HKSCS).b + slash + "b\ngems: []\n".b }
+    let(:new_text) { file_text.text.sub(/a(.)b/, 'x\1y') }
 
-    it "still writes the new text in that encoding" do
-      expect(file_text.encode("gems: []\n# #{greek}\n")).to eq("gems: []\n# #{greek}\n".encode(Encoding::ISO_8859_7).b)
+    it "gives the new text in UTF-8, which rbs reads back as it" do
+      expect(file_text.encode(new_text)).to eq(new_text.b)
     end
   end
 
-  context "with UTF-8 bytes holding a character YAML refuses, U+FFFE" do
+  context "with bytes that UTF-8 would read as U+FFFE, which YAML refuses" do
     let(:locale) { Encoding::Windows_1252 }
     let(:marker) { [0xEF, 0xBF, 0xBE] }
     let(:bytes) { "# #{marker.pack("C*")} marker\ngems: []\n".b }
@@ -108,20 +133,11 @@ RSpec.describe Gempilot::RBSCollection::FileText do
     end
   end
 
-  context "with UTF-8 bytes holding NEL, a line break YAML allows, under a locale in another encoding" do
-    let(:locale) { Encoding::ISO_8859_1 }
-    let(:bytes) { "# café#{0x85.chr(Encoding::UTF_8)}gems: []\n".b }
-
-    it "reads them as UTF-8" do
-      expect(file_text.text).to eq("# café#{0x85.chr(Encoding::UTF_8)}gems: []\n")
-    end
-  end
-
-  context "with bytes that are not UTF-8 and do not convert from the locale's encoding" do
+  context "with bytes that do not convert from the locale's encoding" do
     let(:locale) { Encoding::US_ASCII }
     let(:bytes) { latin1("# café\ngems: []\n") }
 
-    it "takes them as UTF-8, for YAML to refuse" do
+    it "takes them as UTF-8, as rbs does, for YAML to refuse" do
       expect(file_text.text).to eq(latin1("# café\ngems: []\n").force_encoding(Encoding::UTF_8))
     end
   end

@@ -36,14 +36,16 @@ module Gempilot
         Ractor.make_shareable(list, copy: true)
       end
 
-      ## The text with +list+ as its +gems:+ list, edited in place as GemsEdit does. When the
-      ## edited text would not read back as exactly the new settings, it is the settings written
-      ## out whole with YAML.dump, without the text's comments.
+      ## The text with +list+ as its +gems:+ list, edited in place as GemsEdit does; when the edited
+      ## text would not read back as exactly the new settings, the text #rewritten_with_gems gives.
       def with_gems(list)
-        wanted = settings.merge("gems" => list)
         edited = self.class.new(edit_gems(list), filename:)
-        edited.reads_as?(wanted) ? edited : self.class.new(YAML.dump(wanted), filename:)
+        edited.reads_as?(settings.merge("gems" => list)) ? edited : rewritten_with_gems(list)
       end
+
+      ## The settings with +list+ as their +gems:+ list, written out whole with YAML.dump, without
+      ## the text's comments.
+      def rewritten_with_gems(list) = self.class.new(YAML.dump(settings.merge("gems" => list)), filename:)
 
       ## The text.
       def to_s = text

@@ -324,16 +324,39 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
         settings_file.write(gems: [json])
         expect(file.binread).to eq(latin1("# Paquets réservés\npath: répertoire\ngems:\n  - name: json\n"))
       end
+
+      it "writes the settings whole with YAML.dump, as the full rewrite did, for an entry no bytes would give rbs" do
+        settings_file.write(gems: [{ "name" => "名" }])
+        expect(file.binread).to eq(YAML.dump("path" => "répertoire", "gems" => [{ "name" => "名" }]).b)
+      end
     end
 
-    context "when Ruby reads files as ISO-8859-1, and the file is UTF-8" do
+    context "when Ruby reads files as ISO-8859-1, and a UTF-8 file converts to text rbs refuses" do
       include_context "with Ruby reading files as", Encoding::ISO_8859_1
 
       before { file.binwrite("# Édité par rake rbs:stdlib\ngems: []\n".b) }
 
-      it "reads it as UTF-8, keeping the comment" do
+      it "raises naming the file, as rbs does" do
+        expect { settings_file.gems }.to raise_error(Psych::SyntaxError, a_string_including("(#{file})"))
+      end
+    end
+
+    context "when Ruby reads files as ISO-8859-7, and a UTF-8 file has bytes that keep it from converting" do
+      include_context "with Ruby reading files as", Encoding::ISO_8859_7
+
+      before do
+        file.binwrite("# Ρυθμίσεις του rbs\npath: .gem_rbs_collection\ngems:\n  - name: set # πλέον στον πυρήνα\n".b)
+      end
+
+      it "leaves rbs able to read it once the edit drops those bytes" do
         settings_file.write(gems: [json])
-        expect(utf8(file)).to eq("# Édité par rake rbs:stdlib\ngems:\n  - name: json\n")
+        expect(YAML.safe_load(file.read)).to eq("path" => ".gem_rbs_collection", "gems" => [json])
+      end
+
+      it "writes the settings whole in ISO-8859-7 when a kept comment has a character it lacks" do
+        file.binwrite("# café\npath: Ρυθμίσεις\ngems:\n  - name: set # ή\n".b)
+        settings_file.write(gems: [])
+        expect(YAML.safe_load(file.read)).to eq("path" => "Ρυθμίσεις", "gems" => [])
       end
     end
 

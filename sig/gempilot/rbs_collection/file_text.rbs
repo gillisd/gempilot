@@ -1,18 +1,16 @@
 module Gempilot
   class RBSCollection
     class FileText
-      PRINTABLE: Regexp
-
       @bytes: String
       @locale: Encoding
-      @text: String
+      @decoded: [String, Encoding]
       @source: String
 
       def initialize: (String bytes, locale: Encoding) -> void
 
       def text: () -> String
 
-      def encode: (String new_text) -> String
+      def encode: (String new_text) -> String?
 
       private
 
@@ -20,19 +18,21 @@ module Gempilot
 
       attr_reader locale: Encoding
 
+      def decoded: () -> [String, Encoding]
+
+      def encoding: () -> Encoding
+
+      def decode: (String raw) -> [String, Encoding]
+
+      def candidates: (String new_text) -> Array[String]
+
       def source: () -> String
-
-      def utf8?: () -> bool
-
-      def decodes_to?: (String written, String new_text) -> bool
 
       def keep_bytes: (String new_text) -> String?
 
-      def whole: (String new_text) -> String?
+      def whole: (String new_text, Encoding target) -> String?
 
       def changed: (String new_text, Integer head, Integer tail) -> String
-
-      def encoding: () -> Encoding
 
       def source_end: (Integer length) -> String
 
