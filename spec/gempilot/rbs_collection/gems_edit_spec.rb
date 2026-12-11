@@ -541,6 +541,35 @@ RSpec.describe Gempilot::RBSCollection::GemsEdit do
     end
   end
 
+  context "with a tagged null on a line of its own" do
+    let(:text) { "gems:\n  !!null # nothing yet\npath: .gem_rbs_collection\n" }
+    let(:to) { entries("json") }
+
+    it "writes the block list in its place, keeping the comment" do
+      expect(edit.to_s).to eq("gems:\n  # nothing yet\n  - name: json\npath: .gem_rbs_collection\n")
+    end
+  end
+
+  context "with an anchored null on a line of its own" do
+    let(:text) { "gems:\n  &none\npath: .gem_rbs_collection\n" }
+    let(:to) { entries("json") }
+
+    it "writes the block list in its place" do
+      expect(edit.to_s).to eq("gems:\n  - name: json\npath: .gem_rbs_collection\n")
+    end
+  end
+
+  context "with comments between a null's anchor and its value" do
+    let(:text) { "gems: &list # stdlib the gem requires\n  # add entries below\n  ~\npath: .gem_rbs_collection\n" }
+    let(:to) { entries("json") }
+
+    it "keeps them above the list" do
+      expect(edit.to_s).to eq(
+        "gems:\n  # stdlib the gem requires\n  # add entries below\n  - name: json\npath: .gem_rbs_collection\n",
+      )
+    end
+  end
+
   context "with a byte order mark before the only setting, and no gems list" do
     let(:text) { "#{char(0xFEFF)}path: .gem_rbs_collection\n" }
     let(:to) { entries("json") }

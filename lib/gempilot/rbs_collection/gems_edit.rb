@@ -73,9 +73,13 @@ module Gempilot
       def inline_span
         return own_lines if own_line?
 
-        start = value.is_a?(Psych::Nodes::Sequence) ? properties_end(value) : start_of(value)
+        start = replaced_start
         (start - text[...start][/[ \t]*\z/].length)...end_of(value)
       end
+
+      # Where the replaced value starts: a list after its tag or anchor, which stay; a null at its
+      # own, which go with it.
+      def replaced_start = value.is_a?(Psych::Nodes::Sequence) ? properties_end(value) : start_of(value)
 
       def own_lines = line_start(value.start_line)...line_start(value.end_line + 1)
 
@@ -85,22 +89,27 @@ module Gempilot
         own_line? ? "#{indentation(value.start_line)}[]#{newline}" : " []"
       end
 
-      # Whether the value has text, no tag or anchor, and starts a line of its own.
-      def own_line? = !empty?(value) && text[line_start(value.start_line)...properties_end(value)].match?(BLANK)
+      # Whether the value has text and starts a line of its own, nothing that stays before it.
+      def own_line? = !empty?(value) && text[line_start(value.start_line)...replaced_start].match?(BLANK)
 
       def list_indent = (" " * key.start_column) + INDENT
 
       def inner_comments
-        return "" unless value.is_a?(Psych::Nodes::Sequence) || own_line?
-
         gaps
           .flat_map { TextLines.new(it).filter_map { |line| line[COMMENT] } }
           .map { "#{list_indent}#{it}#{newline}" }
           .join
       end
 
-      # The replaced text outside its scalars: brackets, braces, commas, colons, blanks and comments.
+      # The replaced text outside a list's scalars: brackets, braces, commas, colons, blanks and
+      # comments. A null's own text holds no "#", so all of its replaced text counts.
       def gaps
+        return [text[inline_span]] unless value.is_a?(Psych::Nodes::Sequence)
+
+        list_gaps
+      end
+
+      def list_gaps
         bounds = value.to_a.grep(Psych::Nodes::Scalar).flat_map { [start_of(it), end_of(it)] }
         [inline_span.begin, *bounds, inline_span.end].each_slice(2).map { |first, last| text[first...last] }
       end
@@ -140,7 +149,7 @@ module Gempilot
       def break_before?(at) = at == text.length && !lines.ends_with_break? && !last_line_replaced?
 
       # Whether the edit replaces the text's last line: the line of a dropped last entry, or of a
-      # bracketed list on lines of its own, when that line ends the text.
+      # value on lines of its own, when that line ends the text.
       def last_line_replaced?
         return false unless value
 

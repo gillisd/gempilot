@@ -9,7 +9,24 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
 
   def latin1(text) = text.encode(Encoding::ISO_8859_1).b
 
+  def euro = 0x20AC.chr(Encoding::UTF_8)
+
   def utf8(path) = File.read(path, encoding: Encoding::UTF_8)
+
+  shared_context "with Ruby reading files as" do |external, internal = nil|
+    around do |example|
+      saved_external = Encoding.default_external
+      saved_internal = Encoding.default_internal
+      begin
+        Encoding.default_external = external
+        Encoding.default_internal = internal
+        example.run
+      ensure
+        Encoding.default_external = saved_external
+        Encoding.default_internal = saved_internal
+      end
+    end
+  end
 
   describe "#gems" do
     it "lists the entries" do
@@ -277,21 +294,13 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
     end
 
     context "when Ruby reads files as US-ASCII, as under the C locale" do
-      around do |example|
-        external = Encoding.default_external
-        begin
-          Encoding.default_external = Encoding::US_ASCII
-          example.run
-        ensure
-          Encoding.default_external = external
-        end
-      end
+      include_context "with Ruby reading files as", Encoding::US_ASCII
 
       before { file.write("# Paquets réservés\ngems: []\n") }
 
       it "keeps a comment outside ASCII" do
         settings_file.write(gems: [json])
-        expect(File.read(file, encoding: Encoding::UTF_8)).to eq("# Paquets réservés\ngems:\n  - name: json\n")
+        expect(utf8(file)).to eq("# Paquets réservés\ngems:\n  - name: json\n")
       end
 
       it "raises naming the file for bytes that are neither UTF-8 nor ASCII, as rbs does" do
@@ -302,39 +311,23 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       it "writes an entry outside ASCII in UTF-8, in a file all in ASCII" do
         file.write("path: .gem_rbs_collection\ngems: []\n")
         settings_file.write(gems: [{ "name" => "é" }])
-        expect(File.read(file, encoding: Encoding::UTF_8)).to eq("path: .gem_rbs_collection\ngems:\n  - name: é\n")
+        expect(utf8(file)).to eq("path: .gem_rbs_collection\ngems:\n  - name: é\n")
       end
     end
 
     context "when Ruby reads files as ISO-8859-1, as under a Latin-1 locale, and the file is in it" do
-      around do |example|
-        external = Encoding.default_external
-        begin
-          Encoding.default_external = Encoding::ISO_8859_1
-          example.run
-        ensure
-          Encoding.default_external = external
-        end
-      end
+      include_context "with Ruby reading files as", Encoding::ISO_8859_1
 
-      before { file.binwrite(latin1("# Paquets réservés\npath: .gem_rbs_collection\ngems: []\n")) }
+      before { file.binwrite(latin1("# Paquets réservés\npath: répertoire\ngems: []\n")) }
 
-      it "writes it in UTF-8, YAML's encoding, keeping the comment" do
+      it "writes it back in that encoding, so rbs reads the same settings and comment" do
         settings_file.write(gems: [json])
-        expect(utf8(file)).to eq("# Paquets réservés\npath: .gem_rbs_collection\ngems:\n  - name: json\n")
+        expect(file.binread).to eq(latin1("# Paquets réservés\npath: répertoire\ngems:\n  - name: json\n"))
       end
     end
 
     context "when Ruby reads files as ISO-8859-1, and the file is UTF-8" do
-      around do |example|
-        external = Encoding.default_external
-        begin
-          Encoding.default_external = Encoding::ISO_8859_1
-          example.run
-        ensure
-          Encoding.default_external = external
-        end
-      end
+      include_context "with Ruby reading files as", Encoding::ISO_8859_1
 
       before { file.binwrite("# Édité par rake rbs:stdlib\ngems: []\n".b) }
 
@@ -344,19 +337,19 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       end
     end
 
-    context "when Ruby converts what it reads to UTF-8 under the C locale" do
-      around do |example|
-        external = Encoding.default_external
-        internal = Encoding.default_internal
-        begin
-          Encoding.default_external = Encoding::US_ASCII
-          Encoding.default_internal = Encoding::UTF_8
-          example.run
-        ensure
-          Encoding.default_external = external
-          Encoding.default_internal = internal
-        end
+    context "when Ruby reads files as Windows-1252, and the file's bytes are UTF-8 only by chance" do
+      include_context "with Ruby reading files as", Encoding::Windows_1252
+
+      before { file.binwrite("# prix: Â#{euro}\ngems: []\n".encode(Encoding::Windows_1252).b) }
+
+      it "reads and writes it in Windows-1252" do
+        settings_file.write(gems: [json])
+        expect(file.binread).to eq("# prix: Â#{euro}\ngems:\n  - name: json\n".encode(Encoding::Windows_1252).b)
       end
+    end
+
+    context "when Ruby converts what it reads to UTF-8 under the C locale" do
+      include_context "with Ruby reading files as", Encoding::US_ASCII, Encoding::UTF_8
 
       before { file.binwrite("# Paquets réservés\ngems: []\n".b) }
 

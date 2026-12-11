@@ -54,6 +54,8 @@ module Gempilot
 
       def inline_span: () -> Range[Integer]
 
+      def replaced_start: () -> Integer
+
       def own_lines: () -> Range[Integer]
 
       def inline_replacement: () -> String
@@ -65,6 +67,8 @@ module Gempilot
       def inner_comments: () -> String
 
       def gaps: () -> Array[String]
+
+      def list_gaps: () -> Array[String]
 
       def block_list_splices: () -> Array[splice]
 

@@ -1,0 +1,40 @@
+module Gempilot
+  class RBSCollection
+    class FileText
+      @bytes: String
+      @locale: Encoding
+      @text: String
+      @source: String
+
+      def initialize: (String bytes, locale: Encoding) -> void
+
+      def text: () -> String
+
+      def encode: (String new_text) -> String
+
+      private
+
+      attr_reader bytes: String
+
+      attr_reader locale: Encoding
+
+      def source: () -> String
+
+      def utf8?: () -> bool
+
+      def c1_control?: (String char) -> bool
+
+      def keep_bytes: (String new_text) -> String
+
+      def changed: (String new_text, Integer head, Integer tail) -> String
+
+      def encoding: () -> Encoding
+
+      def source_end: (Integer length) -> String
+
+      def unchanged_ends: (String new_text) -> [Integer, Integer]
+
+      def shared_length: (Array[String] old_chars, Array[String] new_chars) -> Integer
+    end
+  end
+end

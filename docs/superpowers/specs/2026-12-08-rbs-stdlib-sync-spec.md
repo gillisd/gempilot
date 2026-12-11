@@ -53,18 +53,23 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 # its own) to its last line, with the comment lines indented under it; other comment lines stay. An
 # entry's last line is that of its last key or value with text: a value the text leaves out has none.
 # New entries follow the last entry, after its indented comments, at the dashes' column. An emptied
-# list becomes "gems: []", keeping a list's tag or anchor (a null's tag goes). A null or bracketed
-# list becomes a block list two spaces past its key's column, with every comment from inside its
-# brackets (between and within its entries) above its entries at that column; a null or bracketed
-# list that starts a line of its own is replaced line for line, its comments kept. A file without
+# list becomes "gems: []", keeping a list's tag or anchor (a null's tag or anchor goes with it). A
+# null or bracketed list becomes a block list two spaces past its key's column, with every comment
+# from its replaced text (inside a list's brackets, between and within its entries, or between a
+# null's tag or anchor and its value) above its entries at that column; a null or bracketed list
+# that starts a line of its own, with nothing that stays before it, is replaced line for line, its
+# comments kept. A file without
 # gems: gets the list at the end of its document, before a "..." marker if it has one, at its
 # settings' column. Lines are counted as libyaml counts them (RBSCollection::TextLines: LF, CR LF,
 # a lone CR, NEL, LS and PS); added lines end with the file's first CR LF, CR or LF, and a line
 # break is added before them only when they go after a last line that has none and stays. The
-# file's bytes are read as UTF-8, YAML's encoding, when they are UTF-8; otherwise in the locale's
-# encoding, as rbs reads them, converted to UTF-8 as Psych converts them (bytes that don't convert
-# are taken as UTF-8). The file is written in UTF-8, so one in another encoding is converted, as the
-# whole rewrite did. The edited text must read back, through every check below, as exactly the new
+# file's bytes (RBSCollection::FileText) are read as UTF-8 when they are UTF-8 that YAML can hold,
+# with no C1 control characters, which bytes in another encoding often turn into; otherwise in the
+# locale's encoding, as rbs reads them, converted to UTF-8 as Psych converts them (bytes that don't
+# convert are taken as UTF-8). A write puts the text back in the encoding the bytes were read in,
+# keeping the file's own bytes before and after the part that changed, so rbs reads its other
+# settings and comments as before; when that encoding lacks a character of the new text, the text is
+# written in UTF-8. The edited text must read back, through every check below, as exactly the new
 # settings; otherwise the settings are written whole with YAML.dump, which drops comments. This
 # happens, for example, for gems: given by a merge key, an explicit "? gems" key whose block list
 # starts on its ":" line or that has no value, a flow-style top-level map, a file that ends in a
@@ -292,8 +297,11 @@ unit_specs:
       - with Ruby reading files as US-ASCII (the C locale): a UTF-8 file's "# Paquets réservés" is kept;
         a file in ISO-8859-1 raises Psych::SyntaxError naming the file, as rbs's read does; an entry
         outside ASCII written to a file all in ASCII is written in UTF-8
-      - with Ruby reading files as ISO-8859-1: a file in ISO-8859-1 is converted to UTF-8, "# Paquets
-        réservés" kept; a UTF-8 file ("# Édité par rake rbs:stdlib") is read as UTF-8 and stays so
+      - with Ruby reading files as ISO-8859-1: a file in ISO-8859-1 ("# Paquets réservés", "path:
+        répertoire") is written back in ISO-8859-1, so rbs reads the same comment and setting; a UTF-8
+        file ("# Édité par rake rbs:stdlib") is read as UTF-8 and stays so
+      - with Ruby reading files as Windows-1252, a file whose bytes are UTF-8 only by chance ("# prix:
+        Â€", bytes C2 80) is read and written in Windows-1252
       - with Ruby also converting what it reads to UTF-8 (default_internal) under the C locale, the
         file's bytes are read as they are
     "#name": '"rbs_collection.yaml"'
@@ -365,11 +373,25 @@ unit_specs:
     - "gems: !!null # the list": to [json] → "gems: # the list\n  - name: json\n" (no list carries a
       null's tag); emptied → "gems: [] # the list"
     - "gems:\n  null # nothing yet\n": to [json] → "gems:\n  # nothing yet\n  - name: json\n"; emptied →
-      "gems:\n  []\n  # nothing yet\n"
+      "gems:\n  []\n  # nothing yet\n"; the same with "!!null # nothing yet" there; "gems:\n  &none\n"
+      to [json] → "gems:\n  - name: json\n"
+    - "gems: &list # stdlib the gem requires\n  # add entries below\n  ~\n" to [json] → both comments,
+      two spaces in, above "  - name: json"
     - settings indented one column and no gems: → " gems:\n   - name: json\n" after them; the same
       after a byte order mark before the only setting, which libyaml counts as a column; with an
       explicit "? path" key first, "gems:" goes at column 0, the column of its question mark, also
       under a tag on the map ("--- !!map\n? path\n: …")
+
+  Gempilot::RBSCollection::FileText:
+    # A file's bytes and the UTF-8 text they hold; built with the bytes and the locale's encoding.
+    - UTF-8 bytes → read as UTF-8, also under an ISO-8859-1 locale ("# Gergő", and NEL as a line
+      break); a new text comes back as its UTF-8 bytes
+    - ISO-8859-1 bytes under an ISO-8859-1 locale → read in it; a new text goes back in ISO-8859-1, or
+      in UTF-8 when it holds a character ISO-8859-1 lacks ("名")
+    - Windows-1252 bytes that are UTF-8 only by chance (C2 80, a C1 control YAML refuses) → read in
+      Windows-1252
+    - Windows-31J's 87 90 ("≒", which converts back as 81 E0) before and after an edit → kept as 87 90
+    - ISO-8859-1 bytes under a US-ASCII locale → taken as UTF-8, for YAML to refuse
 
   Gempilot::RBSCollection::TextLines:
     # A text's lines as libyaml splits them, so a mark's line and column give an offset.
@@ -513,7 +535,7 @@ docs:
   - RBSTask class RDoc says rake setup adds the stdlib the gem requires and removes plain entries for
     stdlib nothing requires or rbs has retired (logger, even when the gem requires it), that entries
     for other gems or with a key besides name stay, shows stdlib_exclude:, and shows a real rake setup run
-  - the RDoc examples of RBSCollection, SettingsFile, SettingsText, GemsEdit, TextLines, Outline, Entry,
+  - the RDoc examples of RBSCollection, SettingsFile, SettingsText, GemsEdit, TextLines, FileText, Outline, Entry,
     Addition, Removal, GemRequires and RBSStdlib run as written; Addition's and Removal's build their
     collection, apply, save and print their line
   - rake desc for rbs:setup: "Sync rbs_collection.yaml with the stdlib the gem requires, then install the collection"
@@ -524,7 +546,7 @@ docs:
 cleanup:
   - delete Rubygems::Env, its sig, and its spec (nothing calls it)
   - sig/ updated for RBSStdlib, GemRequires, StdlibSync, RBSCollection
-    (with the _Change interface) and its SettingsFile, SettingsText, GemsEdit, TextLines, Outline,
+    (with the _Change interface) and its SettingsFile, SettingsText, GemsEdit, TextLines, FileText, Outline,
     Entry, Addition and Removal
   - sig/ names nothing outside rbs core and the stdlib sig/manifest.yaml declares (pathname,
     outside core before rbs 4); other gems' types (Prism's and Psych's nodes) are untyped. So a gem

@@ -1,9 +1,9 @@
 module Gempilot
   class RBSCollection
-    ## An +rbs_collection.yaml+, read the way rbs reads it and written in place, in UTF-8. Reading
-    ## raises Invalid, naming the file, when rbs can't use the file as settings or a rewrite would
-    ## lose content from it; YAML that does not parse raises Psych::SyntaxError, which names the
-    ## file too.
+    ## An +rbs_collection.yaml+, whose settings are read the way rbs reads them, written in place in
+    ## the file's own encoding (see FileText). Reading raises Invalid, naming the file, when rbs can't
+    ## use the file as settings or a rewrite would lose content from it; YAML that does not parse
+    ## raises Psych::SyntaxError, which names the file too.
     ##
     ##   # rbs_collection.yaml
     ##   gems: # stdlib the gem requires
@@ -25,10 +25,11 @@ module Gempilot
       def gems = contents.gems
 
       ## Writes +gems+ as the file's +gems:+ list, keeping its comments and other settings as
-      ## SettingsText#with_gems does, in UTF-8, and returns the file.
+      ## SettingsText#with_gems does, and returns the file.
       def write(gems:)
         written = contents.with_gems(gems)
-        path.binwrite(written.to_s)
+        bytes = file_text.encode(written.to_s)
+        path.binwrite(bytes)
         @contents = written
         self
       end
@@ -37,21 +38,9 @@ module Gempilot
 
       attr_reader :path
 
-      def contents = @contents ||= SettingsText.new(utf8(path.binread), filename: path.to_s)
+      def contents = @contents ||= SettingsText.new(file_text.text, filename: path.to_s)
 
-      # The file's +bytes+ as UTF-8 text: as they are when they are UTF-8, YAML's encoding; else read
-      # in the locale's encoding, as rbs reads them, and converted as Psych converts them, taking
-      # bytes that don't convert as UTF-8.
-      def utf8(bytes)
-        text = bytes.dup.force_encoding(Encoding::UTF_8)
-        return text if text.valid_encoding?
-
-        begin
-          bytes.dup.force_encoding(Encoding.default_external).encode(Encoding::UTF_8)
-        rescue EncodingError
-          text
-        end
-      end
+      def file_text = @file_text ||= FileText.new(path.binread, locale: Encoding.default_external)
     end
   end
 end
