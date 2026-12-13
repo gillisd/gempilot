@@ -137,6 +137,12 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #                          of maps; any other << is a plain key)
 #   The last three would otherwise lose content on rewrite: rbs reads only the first document,
 #   one key and value of each ordered-map entry, and the last of repeated keys.
+#   a byte order mark that keeps the YAML from parsing → "the file starts with a byte order mark,
+#                          which makes rbs read only part of it: remove the mark"   (value: the mark;
+#                          libyaml counts the mark as a column, so keys on the first line sit one
+#                          column past the rest, and rbs's YAML.load reads only up to where parsing
+#                          stops. Raised only when the text parses without the mark; a mark before a
+#                          comment parses, and is read and kept)
 #   YAML that does not parse → Psych::SyntaxError, whose message names the file.
 #
 # A source Prism cannot parse → Gempilot::GemRequires::ParseError,
@@ -293,6 +299,10 @@ unit_specs:
       - "gems:\n- name: steep\n<<: {gems: [{name: erb}]}\n" → '<path>: each setting must appear once, got ["gems"]'
       - "gems: json\n" → '<path>: "gems" must be a list of entries like "- name: json", got "json"'
       - "gems:\n  - json\n" → '<path>: each "gems" entry must be a map like "name: json", got "json"'
+      - "\uFEFFgems: []\npath: .gem_rbs_collection\n" → '<path>: the file starts with a byte order mark, which
+          makes rbs read only part of it: remove the mark, got "\uFEFF"'
+      - "\uFEFF# Keep this comment\ngems: []\n" → read; a write keeps the mark
+      - "\uFEFFgems: [\n…" → Psych::SyntaxError: the YAML would not parse without the mark either
     "#write":
       # write(gems:) on "# Keep this comment\npath: .gem_rbs_collection\ngems: []\n"
       - write(gems: [{name: json}]) → the file loads to {path: .gem_rbs_collection, gems: [{name: json}]}

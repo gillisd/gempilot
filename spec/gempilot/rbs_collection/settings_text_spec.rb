@@ -7,6 +7,8 @@ RSpec.describe Gempilot::RBSCollection::SettingsText do
   let(:erb) { { "name" => "erb" } }
   let(:json) { { "name" => "json" } }
 
+  def bom = 0xFEFF.chr(Encoding::UTF_8)
+
   describe "#gems" do
     it "lists the entries" do
       expect(settings_text.gems).to eq([erb])
@@ -19,6 +21,38 @@ RSpec.describe Gempilot::RBSCollection::SettingsText do
         expect { settings_text.gems }.to raise_error(
           Gempilot::RBSCollection::Invalid, a_string_starting_with("config/rbs_collection.yaml: ")
         )
+      end
+    end
+
+    context "with a byte order mark before a first line that holds a key" do
+      let(:text) { "#{bom}gems:\n  - name: erb\npath: .gem_rbs_collection\n" }
+      let(:message) do
+        "config/rbs_collection.yaml: the file starts with a byte order mark, which makes rbs read only part " \
+          "of it: remove the mark, got #{bom.inspect}"
+      end
+
+      it "raises, saying to remove the mark" do
+        expect { settings_text.gems }.to raise_error(Gempilot::RBSCollection::Invalid, message)
+      end
+
+      it "raises the same when asked for the text with a new list" do
+        expect { settings_text.with_gems([json]) }.to raise_error(Gempilot::RBSCollection::Invalid, message)
+      end
+    end
+
+    context "with a byte order mark before a comment" do
+      let(:text) { "#{bom}# Keep this comment\ngems:\n  - name: erb\npath: .gem_rbs_collection\n" }
+
+      it "reads the file, as rbs does" do
+        expect(settings_text.gems).to eq([erb])
+      end
+    end
+
+    context "with a byte order mark and YAML that would not parse without it either" do
+      let(:text) { "#{bom}gems: [\npath: .gem_rbs_collection\n" }
+
+      it "raises the syntax error" do
+        expect { settings_text.gems }.to raise_error(Psych::SyntaxError)
       end
     end
   end

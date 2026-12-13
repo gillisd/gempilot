@@ -9,6 +9,8 @@ module Gempilot
       ENTRY_NOT_A_MAP: String
       UNLOADABLE: String
       ORDERED_MAP: String
+      BYTE_ORDER_MARK: String
+      BOM: String
 
       @text: String
       @filename: String
@@ -48,6 +50,10 @@ module Gempilot
       def load_yaml: (String yaml) -> untyped
 
       def outline: () -> Outline
+
+      def parse_outline: () -> Outline
+
+      def parses?: (String yaml) -> bool
     end
   end
 end

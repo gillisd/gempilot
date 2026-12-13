@@ -20,8 +20,11 @@ module Gempilot
       UNLOADABLE = "the file holds YAML that rbs does not load".freeze
       ORDERED_MAP = "the file must not use ordered maps (!!omap), which Psych loads keeping one key and value per " \
                     "entry: write a plain map instead".freeze
+      BYTE_ORDER_MARK = "the file starts with a byte order mark, which makes rbs read only part of it: remove the " \
+                        "mark".freeze
+      BOM = 0xFEFF.chr(Encoding::UTF_8).freeze
       private_constant :EMPTY, :NOT_A_MAP, :MANY_DOCUMENTS, :REPEATED_KEYS, :NOT_A_LIST, :ENTRY_NOT_A_MAP, :UNLOADABLE,
-                       :ORDERED_MAP
+                       :ORDERED_MAP, :BYTE_ORDER_MARK, :BOM
 
       def initialize(text, filename:)
         @text = text
@@ -107,7 +110,27 @@ module Gempilot
         end
       end
 
-      def outline = @outline ||= Outline.new(text, filename:) { load_yaml(it) }
+      def outline = @outline ||= parse_outline
+
+      # libyaml counts a byte order mark as a column, so keys on the first line sit one column past
+      # the rest: the text does not parse, and rbs's YAML.load reads only up to where it stops.
+      def parse_outline
+        begin
+          Outline.new(text, filename:) { load_yaml(it) }
+        rescue Psych::SyntaxError
+          refuse(BYTE_ORDER_MARK, BOM) if text.start_with?(BOM) && parses?(text.delete_prefix(BOM))
+          raise
+        end
+      end
+
+      def parses?(yaml)
+        begin
+          Psych.parse_stream(yaml)
+          true
+        rescue Psych::SyntaxError
+          false
+        end
+      end
     end
   end
 end

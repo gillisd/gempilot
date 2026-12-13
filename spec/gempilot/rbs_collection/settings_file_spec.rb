@@ -11,6 +11,8 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
 
   def euro = 0x20AC.chr(Encoding::UTF_8)
 
+  def bom = 0xFEFF.chr(Encoding::UTF_8)
+
   def utf8(path) = File.read(path, encoding: Encoding::UTF_8)
 
   shared_context "with Ruby reading files as" do |external, internal = nil|
@@ -217,6 +219,13 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
         Gempilot::RBSCollection::Invalid, %(#{file}: each "gems" entry must be a map like "name: json", got "json")
       )
     end
+
+    it "raises for a byte order mark before a first line that holds a key, which makes rbs read only that key" do
+      file.write("#{bom}gems: []\npath: .gem_rbs_collection\n")
+      expect { settings_file.gems }.to raise_error(
+        Gempilot::RBSCollection::Invalid, a_string_ending_with("remove the mark, got #{bom.inspect}")
+      )
+    end
   end
 
   describe "#write" do
@@ -252,6 +261,12 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
 
     it "writes the file in place, keeping its inode" do
       expect { settings_file.write(gems: [json]) }.not_to(change { file.stat.ino })
+    end
+
+    it "keeps a byte order mark before a comment, which rbs reads past" do
+      file.write("#{bom}# Keep this comment\ngems: []\n")
+      settings_file.write(gems: [json])
+      expect(utf8(file)).to eq("#{bom}# Keep this comment\ngems:\n  - name: json\n")
     end
 
     context "when the file is read-only" do
