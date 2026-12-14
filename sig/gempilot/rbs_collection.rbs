@@ -1,0 +1,43 @@
+module Gempilot
+  class RBSCollection
+    include Enumerable[Entry]
+
+    # A change StdlibSync makes to a collection: Addition, Removal or Deduplication.
+    interface _Change
+      def apply: () -> void
+
+      def to_s: () -> String
+    end
+
+    class Invalid < StandardError
+    end
+
+    @settings_file: SettingsFile
+    @gems: Array[Entry]
+
+    def initialize: (Pathname | String file) -> void
+
+    def each: () { (Entry entry) -> void } -> self
+            | () -> Enumerator[Entry, self]
+
+    def to_s: () -> String
+
+    def inspect: () -> String
+
+    def names: () -> Array[untyped]
+
+    def add: (String name) -> self
+
+    def delete: (Entry entry) -> self
+
+    def delete_repeats: (Entry entry) -> self
+
+    def save: () -> self
+
+    private
+
+    attr_reader settings_file: SettingsFile
+
+    def gems: () -> Array[Entry]
+  end
+end
