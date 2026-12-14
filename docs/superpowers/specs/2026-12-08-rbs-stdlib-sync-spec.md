@@ -8,7 +8,8 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #                    .instance.has?(name, nil) in the bundle that runs rake
 #                    (e.g. "socket", "io-console", "net-http", "pathname"),
 #                    minus what rbs retired: LockfileGenerator::ALUMNI_STDLIBS keys (logger, net-smtp,
-#                    bigdecimal, csv, cgi, base64, ...), "bigdecimal-math" and "set" (now core). rbs logs about
+#                    bigdecimal, csv, cgi, base64, ...), "bigdecimal-math" and "kconv" (deprecated) and "set"
+#                    (now core), the names rbs's assign_stdlib handles by hand. rbs logs about
 #                    those entries (warn or info) and asks for them to be deleted, or for the gem to be added
 #                    to the program's dependencies; bundled gems resolve through Gemfile.lock.
 #                    This is the ONLY membership test, for adding AND removing.
@@ -40,7 +41,7 @@ Replaces `rbs:default_gems` with `rbs:stdlib`, which keeps `rbs_collection.yaml`
 #   "socket"        → socket          yes   (not a default gem)
 #   "pathname"      → pathname        yes   (not a default gem)
 #   "tsort"         → tsort           yes
-#   "English"       → english         no    (rbs ships no stdlib/english)
+#   "error_highlight" → error_highlight no  (rbs ships no stdlib/error_highlight)
 #   "ruby2_keywords"→ ruby2_keywords  no
 #   "rake"          → rake            no
 #
@@ -160,10 +161,10 @@ unit_specs:
     # Sole stdlib authority, held only by StdlibSync, which also names the gem's require paths with it.
     "#include?":
       - true for "socket", "pathname", "io-console", "net-http", "cgi-escape", "random-formatter", "json"
-      - false for "english", "ruby2_keywords", "rake", "io", "net"
+      - false for "error_highlight", "ruby2_keywords", "rake", "io", "net"
       - false for "logger", "net-smtp", "bigdecimal", "csv", "bigdecimal-math"   # retired
     "#retired?":
-      - true for "logger", "bigdecimal-math", "set"; false for "json"
+      - true for "logger", "bigdecimal-math", "kconv", "set"; false for "json"
     "#resolve":
       # the library name of a require path; expected value is exact
       - "json" and "json/add/core"            → "json"
@@ -176,7 +177,7 @@ unit_specs:
       - "random/formatter"                    → "random-formatter"
       - "cgi/escape"                          → "cgi-escape"
       - "net/smtp", "logger", "bigdecimal/math" → nil        # retired by rbs
-      - "English", "ruby2_keywords", "rake", "my_gem/version" → nil
+      - "error_highlight", "ruby2_keywords", "rake", "my_gem/version" → nil
 
   Gempilot::GemRequires:
     # new(root, exclude: []) — exclude is one glob or a list. The paths the gem's own code requires; it knows nothing of stdlib.

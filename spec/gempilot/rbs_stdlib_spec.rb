@@ -12,6 +12,10 @@ RSpec.describe Gempilot::RBSStdlib do
       expect(rbs_stdlib.retired?("bigdecimal-math")).to be(true)
     end
 
+    it "is true for kconv, which rbs deprecates" do
+      expect(rbs_stdlib.retired?("kconv")).to be(true)
+    end
+
     it "is true for set, which moved into Ruby core" do
       expect(rbs_stdlib.retired?("set")).to be(true)
     end
@@ -47,7 +51,7 @@ RSpec.describe Gempilot::RBSStdlib do
     end
 
     it "is false for a default gem rbs ships no signatures for" do
-      expect(rbs_stdlib).not_to include("english", "ruby2_keywords")
+      expect(rbs_stdlib).not_to include("error_highlight", "ruby2_keywords")
     end
 
     it "is false for a gem that does not ship with Ruby" do
@@ -117,7 +121,7 @@ RSpec.describe Gempilot::RBSStdlib do
     end
 
     it "is nil for a default gem rbs ships no signatures for" do
-      expect([rbs_stdlib.resolve("English"), rbs_stdlib.resolve("ruby2_keywords")]).to eq([nil, nil])
+      expect([rbs_stdlib.resolve("error_highlight"), rbs_stdlib.resolve("ruby2_keywords")]).to eq([nil, nil])
     end
 
     it "is nil for a gem that does not ship with Ruby" do
