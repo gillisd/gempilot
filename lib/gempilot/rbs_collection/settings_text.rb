@@ -99,10 +99,13 @@ module Gempilot
         begin
           Outline.new(text, filename:) { load_yaml(it) }
         rescue Psych::SyntaxError
-          refuse(BYTE_ORDER_MARK, BOM) if text.start_with?(BOM) && parses?(text.delete_prefix(BOM))
+          refuse(BYTE_ORDER_MARK, BOM) if marked? && parses?(text.delete_prefix(BOM))
           raise
         end
       end
+
+      # Only UTF-8 text can start with the mark: text in another encoding does not compare with it.
+      def marked? = text.encoding == Encoding::UTF_8 && text.start_with?(BOM)
 
       def parses?(yaml)
         begin

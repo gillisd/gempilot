@@ -330,6 +330,11 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
         expect(file.binread).to include(latin1("caf\u00E9"))
       end
 
+      it "raises naming the file for YAML that does not parse" do
+        file.binwrite(latin1("path: caf\u00E9\ngems: [\n"))
+        expect { settings_file.gems }.to raise_error(Psych::SyntaxError, a_string_including("(#{file})"))
+      end
+
       it "refuses an entry ISO-8859-1 has no character for", :aggregate_failures do
         expect { settings_file.write(gems: [{ "name" => "\u540D" }]) }.to raise_error(
           Gempilot::RBSCollection::Invalid,

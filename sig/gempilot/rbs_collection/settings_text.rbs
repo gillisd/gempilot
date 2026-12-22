@@ -47,6 +47,8 @@ module Gempilot
 
       def parse_outline: () -> Outline
 
+      def marked?: () -> bool
+
       def parses?: (String yaml) -> bool
     end
   end
