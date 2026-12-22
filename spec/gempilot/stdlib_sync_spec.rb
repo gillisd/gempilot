@@ -3,12 +3,15 @@ require "spec_helper"
 RSpec.describe Gempilot::StdlibSync, :tmpdir do
   include FileHelpers
 
-  subject(:sync) { described_class.new(collection, requires:, stdlib:) }
+  subject(:sync) { described_class.new(collection, requires:, stdlib:, prune:) }
 
-  let(:root) { Pathname.pwd }
   let(:collection) { Gempilot::RBSCollection.new(file) }
-  let(:stdlib) { Gempilot::RBSStdlib.new }
+  let(:stdlib) { FixedStdlib.new(libraries: %w[json erb socket io-console tsort], retired:) }
+  let(:retired) { ["logger"] }
   let(:requires) { Gempilot::GemRequires.new(root) }
+  let(:prune) { false }
+
+  def root = Pathname.pwd
 
   def file = root / "rbs_collection.yaml"
 
@@ -51,6 +54,21 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
     context "when a plain entry names stdlib nothing requires" do
       before { file.write("gems:\n  - name: json\n  - name: erb\n") }
 
+      it "reports no change" do
+        expect(sync.call).to eq([])
+      end
+
+      it "still lists the entry after two calls" do
+        2.times { sync.call }
+        expect(listed_names).to eq(%w[json erb])
+      end
+    end
+
+    context "when pruning a plain entry that names stdlib nothing requires" do
+      let(:prune) { true }
+
+      before { file.write("gems:\n  - name: json\n  - name: erb\n") }
+
       it "says what it removed and why" do
         expect(sync.call.map(&:to_s)).to eq(
           ["Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it"],
@@ -65,6 +83,7 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
 
     context "when the gem excludes files from its requires" do
       let(:requires) { Gempilot::GemRequires.new(root, exclude: ["lib/my_gem/templates/**/*.rb"]) }
+      let(:prune) { true }
 
       before { file.write("gems:\n  - name: json\n  - name: erb\n") }
 
@@ -121,7 +140,27 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
       end
     end
 
+    context "when rbs retires a library the gem requires" do
+      let(:retired) { %w[logger json] }
+
+      before do
+        file.write("gems:\n  - name: json\n  - name: socket\n")
+        write_lib(%(require "json"\nrequire "socket"\n))
+      end
+
+      it "removes the library with rbs's reason" do
+        expect(sync.call.map(&:to_s)).to eq(["Removed json from rbs_collection.yaml: rbs no longer ships it as stdlib"])
+      end
+
+      it "changes nothing on the next call" do
+        sync.call
+        expect(sync.call).to eq([])
+      end
+    end
+
     context "when a plain entry appears twice" do
+      let(:prune) { true }
+
       before { file.write("gems:\n  - name: json\n  - name: erb\n  - name: erb\n") }
 
       it "removes both" do
@@ -199,7 +238,9 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
     end
 
     context "when it both adds and removes" do
-      let(:report) do
+      let(:prune) { true }
+
+      def report
         [
           "Added io-console to rbs_collection.yaml",
           "Added json to rbs_collection.yaml",

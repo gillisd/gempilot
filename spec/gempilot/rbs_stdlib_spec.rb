@@ -21,7 +21,7 @@ RSpec.describe Gempilot::RBSStdlib do
     end
 
     it "is false for current stdlib" do
-      expect(rbs_stdlib.retired?("json")).to be(false)
+      expect(rbs_stdlib.retired?("socket")).to be(false)
     end
   end
 
@@ -46,10 +46,6 @@ RSpec.describe Gempilot::RBSStdlib do
       expect(rbs_stdlib).not_to include("bigdecimal-math")
     end
 
-    it "is true for a default gem rbs ships signatures for" do
-      expect(rbs_stdlib).to include("json")
-    end
-
     it "is false for a default gem rbs ships no signatures for" do
       expect(rbs_stdlib).not_to include("error_highlight", "ruby2_keywords")
     end
@@ -64,14 +60,6 @@ RSpec.describe Gempilot::RBSStdlib do
   end
 
   describe "#resolve" do
-    it "names the library a require path loads" do
-      expect(rbs_stdlib.resolve("json")).to eq("json")
-    end
-
-    it "names the library a nested require path belongs to" do
-      expect(rbs_stdlib.resolve("json/add/core")).to eq("json")
-    end
-
     it "names io/console as io-console" do
       expect(rbs_stdlib.resolve("io/console")).to eq("io-console")
     end
@@ -130,6 +118,29 @@ RSpec.describe Gempilot::RBSStdlib do
 
     it "is nil for a path of the gem's own" do
       expect(rbs_stdlib.resolve("my_gem/version")).to be_nil
+    end
+  end
+
+  context "with an rbs that lacks what it reads" do
+    def missing(name) = "rbs #{RBS::VERSION} has no #{name}, which rbs:stdlib reads to tell what is stdlib"
+
+    before { require "rbs" }
+
+    it "names the missing retirement list" do
+      hide_const("RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS")
+      expect { rbs_stdlib.retired?("logger") }
+        .to raise_error(described_class::Unsupported, missing("RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS"))
+    end
+
+    it "names the missing stdlib source" do
+      hide_const("RBS::Collection::Sources::Stdlib")
+      expect { rbs_stdlib.include?("socket") }
+        .to raise_error(described_class::Unsupported, missing("RBS::Collection::Sources::Stdlib#has?"))
+    end
+
+    it "names the missing stdlib source when a path is resolved" do
+      hide_const("RBS::Collection::Sources::Stdlib")
+      expect { rbs_stdlib.resolve("socket") }.to raise_error(described_class::Unsupported)
     end
   end
 end

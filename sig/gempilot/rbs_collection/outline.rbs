@@ -6,7 +6,6 @@ module Gempilot
 
       # A Psych::Nodes::Stream: rbs's psych signatures do not declare Psych::Nodes.
       @stream: untyped
-      @lines: TextLines
       @load: ^(String yaml) -> untyped
 
       def initialize: (String text, filename: String) { (String yaml) -> untyped } -> void
@@ -17,15 +16,9 @@ module Gempilot
 
       def ordered_map_tags: () -> Array[String]
 
-      def find_setting: (untyped name) -> [untyped, untyped]?
-
-      def settings_column: () -> Integer?
-
       private
 
       attr_reader stream: untyped
-
-      attr_reader lines: TextLines
 
       attr_reader load: ^(String yaml) -> untyped
 
