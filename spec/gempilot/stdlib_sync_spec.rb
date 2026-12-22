@@ -5,11 +5,13 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
 
   subject(:sync) { described_class.new(collection, requires:, stdlib:, prune:) }
 
-  let(:root) { Pathname.pwd }
   let(:collection) { Gempilot::RBSCollection.new(file) }
-  let(:stdlib) { Gempilot::RBSStdlib.new }
+  let(:stdlib) { FixedStdlib.new(libraries: %w[json erb socket io-console tsort], retired:) }
+  let(:retired) { ["logger"] }
   let(:requires) { Gempilot::GemRequires.new(root) }
   let(:prune) { false }
+
+  def root = Pathname.pwd
 
   def file = root / "rbs_collection.yaml"
 
@@ -135,6 +137,24 @@ RSpec.describe Gempilot::StdlibSync, :tmpdir do
 
       it "changes nothing" do
         expect(sync.call).to be_empty
+      end
+    end
+
+    context "when rbs retires a library the gem requires" do
+      let(:retired) { %w[logger json] }
+
+      before do
+        file.write("gems:\n  - name: json\n  - name: socket\n")
+        write_lib(%(require "json"\nrequire "socket"\n))
+      end
+
+      it "removes the library with rbs's reason" do
+        expect(sync.call.map(&:to_s)).to eq(["Removed json from rbs_collection.yaml: rbs no longer ships it as stdlib"])
+      end
+
+      it "changes nothing on the next call" do
+        sync.call
+        expect(sync.call).to eq([])
       end
     end
 
