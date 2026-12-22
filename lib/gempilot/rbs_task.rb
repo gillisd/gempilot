@@ -76,7 +76,11 @@ module Gempilot
     def sync_stdlib(prune: false)
       requires = GemRequires.new(root, exclude: stdlib_exclude)
       sync = StdlibSync.new(RBSCollection.new(collection_yaml), requires:, stdlib: RBSStdlib.new, prune:)
-      sync.call.each { puts it }
+      begin
+        sync.call.each { puts it }
+      rescue RBSStdlib::Unsupported => e
+        warn "Skipped rbs:stdlib: #{e.message}"
+      end
     end
 
     def define_clobber_task

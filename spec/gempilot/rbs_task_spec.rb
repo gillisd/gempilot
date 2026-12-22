@@ -448,6 +448,25 @@ RSpec.describe Gempilot::RBSTask do
       end
     end
 
+    context "when the bundle's rbs lacks what rbs:stdlib reads" do
+      before do
+        require "rbs"
+        hide_const("RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS")
+        collection.write("gems: []\n")
+      end
+
+      it "says it skipped the sync" do
+        expect { invoke("rbs:stdlib") }.to output(
+          "Skipped rbs:stdlib: rbs #{RBS::VERSION} has no " \
+          "RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS, which rbs:stdlib reads to tell what is stdlib\n",
+        ).to_stderr
+      end
+
+      it "leaves the file as it was" do
+        expect { invoke("rbs:stdlib") }.to output.to_stderr.and(not_change { collection.read })
+      end
+    end
+
     context "when the collection lists stdlib the gem does not require" do
       before { collection.write("gems:\n  - name: socket\n  - name: objspace\n") }
 
