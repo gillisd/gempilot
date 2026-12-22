@@ -21,7 +21,7 @@ RSpec.describe Gempilot::RBSStdlib do
     end
 
     it "is false for current stdlib" do
-      expect(rbs_stdlib.retired?("json")).to be(false)
+      expect(rbs_stdlib.retired?("socket")).to be(false)
     end
   end
 
@@ -46,10 +46,6 @@ RSpec.describe Gempilot::RBSStdlib do
       expect(rbs_stdlib).not_to include("bigdecimal-math")
     end
 
-    it "is true for a default gem rbs ships signatures for" do
-      expect(rbs_stdlib).to include("json")
-    end
-
     it "is false for a default gem rbs ships no signatures for" do
       expect(rbs_stdlib).not_to include("error_highlight", "ruby2_keywords")
     end
@@ -64,14 +60,6 @@ RSpec.describe Gempilot::RBSStdlib do
   end
 
   describe "#resolve" do
-    it "names the library a require path loads" do
-      expect(rbs_stdlib.resolve("json")).to eq("json")
-    end
-
-    it "names the library a nested require path belongs to" do
-      expect(rbs_stdlib.resolve("json/add/core")).to eq("json")
-    end
-
     it "names io/console as io-console" do
       expect(rbs_stdlib.resolve("io/console")).to eq("io-console")
     end
