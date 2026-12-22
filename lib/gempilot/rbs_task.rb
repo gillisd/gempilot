@@ -5,10 +5,10 @@ require_relative "../gempilot"
 module Gempilot
   ## Defines rake tasks that install and validate a gem's RBS collection. +rake setup+
   ## lists the stdlib the gem's +lib/+ and +exe/+ code requires in +rbs_collection.yaml+, once
-  ## each, and removes plain entries for stdlib that nothing requires or that rbs has retired
-  ## (such as +logger+, even when the gem requires it), changing only the +gems:+ list: entries
-  ## for other gems or with a key besides +name+ stay, and so does the rest of the file, comments
-  ## included, unless its layout or encoding makes it rewrite the whole file.
+  ## each, and removes plain entries for stdlib that rbs has retired (such as +logger+, even when
+  ## the gem requires it). +rake rbs:stdlib:prune+ also removes plain entries for stdlib that
+  ## nothing requires. Entries for other gems or with a key besides +name+ stay, and so do the
+  ## file's other settings. A file that needs a change is written whole, without its comments.
   ##
   ##   # Rakefile
   ##   require "gempilot/rbs_task"
@@ -65,11 +65,18 @@ module Gempilot
     def define_stdlib_task
       desc "Sync rbs_collection.yaml with the stdlib the gem's code requires"
       task(stdlib: ["rbs:collection:init"]) { sync_stdlib }
+      namespace(:stdlib) { define_prune_task }
     end
 
-    def sync_stdlib
+    def define_prune_task
+      desc "Remove stdlib from rbs_collection.yaml that the gem's code no longer requires"
+      task(prune: ["rbs:collection:init"]) { sync_stdlib(prune: true) }
+    end
+
+    def sync_stdlib(prune: false)
       requires = GemRequires.new(root, exclude: stdlib_exclude)
-      StdlibSync.new(RBSCollection.new(collection_yaml), requires:, stdlib: RBSStdlib.new).call.each { puts it }
+      sync = StdlibSync.new(RBSCollection.new(collection_yaml), requires:, stdlib: RBSStdlib.new, prune:)
+      sync.call.each { puts it }
     end
 
     def define_clobber_task

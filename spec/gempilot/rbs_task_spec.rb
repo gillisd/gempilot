@@ -64,7 +64,7 @@ RSpec.describe Gempilot::RBSTask do
 
   describe "task definitions" do
     %w[
-      rbs:setup rbs:clobber rbs:validate rbs:stdlib
+      rbs:setup rbs:clobber rbs:validate rbs:stdlib rbs:stdlib:prune
       rbs:collection:init rbs:collection:install rbs:collection:update
     ].each do |name|
       it "defines #{name}" do
@@ -273,7 +273,7 @@ RSpec.describe Gempilot::RBSTask do
 
       it "says an excluded file may still require what it removes" do
         collection.write("gems:\n  - name: socket\n")
-        expect { invoke("rbs:stdlib") }.to output(
+        expect { invoke("rbs:stdlib:prune") }.to output(
           "Added json to rbs_collection.yaml\n" \
           "Removed socket from rbs_collection.yaml: no Ruby file in lib/ or exe/ outside stdlib_exclude requires it\n",
         ).to_stdout
@@ -448,6 +448,19 @@ RSpec.describe Gempilot::RBSTask do
       end
     end
 
+    context "when the collection lists stdlib the gem does not require" do
+      before { collection.write("gems:\n  - name: json\n  - name: erb\n") }
+
+      it "keeps the entry" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(%w[json erb])
+      end
+
+      it "prints nothing" do
+        expect { invoke("rbs:stdlib") }.not_to output.to_stdout
+      end
+    end
+
     context "when the collection already lists gems" do
       before do
         collection.write(<<~YAML)
@@ -470,7 +483,7 @@ RSpec.describe Gempilot::RBSTask do
 
       it "keeps the entries' order and adds new libraries after them" do
         invoke("rbs:stdlib")
-        expect(gem_names(collection)).to eq(%w[json io-console tsort steep socket])
+        expect(gem_names(collection)).to eq(%w[json erb io-console tsort steep socket])
       end
 
       it "keeps an entry for a gem that is not stdlib" do
@@ -478,16 +491,13 @@ RSpec.describe Gempilot::RBSTask do
         expect(gem_names(collection)).to include("steep")
       end
 
-      it "removes stdlib the gem no longer requires" do
+      it "keeps stdlib the gem no longer requires" do
         invoke("rbs:stdlib")
-        expect(gem_names(collection)).not_to include("erb")
+        expect(gem_names(collection)).to include("erb")
       end
 
-      it "says what it removed and why" do
-        expect { invoke("rbs:stdlib") }.to output(
-          "Added socket to rbs_collection.yaml\n" \
-          "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it\n",
-        ).to_stdout
+      it "says only what it added" do
+        expect { invoke("rbs:stdlib") }.to output("Added socket to rbs_collection.yaml\n").to_stdout
       end
 
       it "keeps a stdlib entry that carries its own settings" do
@@ -498,6 +508,25 @@ RSpec.describe Gempilot::RBSTask do
       it "does not list a gem twice" do
         invoke("rbs:stdlib")
         expect(gem_names(collection).count("json")).to eq(1)
+      end
+    end
+
+    context "when pruning a collection that already lists gems" do
+      before do
+        collection.write("path: .gem_rbs_collection\ngems:\n  - name: json\n  - name: erb\n  - name: steep\n")
+        Pathname("lib/my_gem.rb").write(%(require "json"\nrequire "socket"\n))
+      end
+
+      it "removes stdlib the gem no longer requires" do
+        invoke("rbs:stdlib:prune")
+        expect(gem_names(collection)).to eq(%w[json steep socket])
+      end
+
+      it "says what it added and removed and why" do
+        expect { invoke("rbs:stdlib:prune") }.to output(
+          "Added socket to rbs_collection.yaml\n" \
+          "Removed erb from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it\n",
+        ).to_stdout
       end
     end
   end
