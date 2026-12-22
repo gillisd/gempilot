@@ -1,0 +1,30 @@
+module Gempilot
+  class GemRequires
+    class ParseError < StandardError
+    end
+
+    @root: Pathname
+    @exclude: Array[String]
+
+    def initialize: (Pathname | String root, ?exclude: String | Array[String]) -> void
+
+    def paths: () -> Array[String]
+
+    def to_s: () -> String
+
+    private
+
+    def sources: () -> Array[Pathname]
+
+    def excluded?: (Pathname file) -> bool
+
+    def ruby_script?: (Pathname file) -> bool
+
+    # Prism nodes are untyped, so gempilot's signatures need no other gem's signatures.
+    def parse: (Pathname file) -> untyped
+
+    def requires_in: (untyped node) -> Array[String]
+
+    def literal_require: (untyped node) -> String?
+  end
+end
