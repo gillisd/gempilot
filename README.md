@@ -145,7 +145,7 @@ bundle install
 bundle exec rake
 ```
 
-`rake` runs the Minitest suite, RSpec suite, and RuboCop.
+`rake` runs the RSpec suite, RuboCop, and RBS validation.
 
 ## License
 
