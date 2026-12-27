@@ -9,8 +9,6 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
 
   def latin1(text) = text.encode(Encoding::ISO_8859_1).b
 
-  def euro = 0x20AC.chr(Encoding::UTF_8)
-
   def bom = 0xFEFF.chr(Encoding::UTF_8)
 
   def utf8(path) = File.read(path, encoding: Encoding::UTF_8)
@@ -238,9 +236,9 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       expect(YAML.load_file(file)).to eq("path" => ".gem_rbs_collection", "gems" => [json])
     end
 
-    it "keeps the file's comments" do
+    it "writes the settings without the file's comments" do
       settings_file.write(gems: [json])
-      expect(read(file)).to eq("# Keep this comment\npath: .gem_rbs_collection\ngems:\n  - name: json\n")
+      expect(read(file)).not_to include("Keep this comment")
     end
 
     it "leaves later reads the gems list it wrote" do
@@ -261,12 +259,6 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
 
     it "writes the file in place, keeping its inode" do
       expect { settings_file.write(gems: [json]) }.not_to(change { file.stat.ino })
-    end
-
-    it "keeps a byte order mark before a comment, which rbs reads past" do
-      file.write("#{bom}# Keep this comment\ngems: []\n")
-      settings_file.write(gems: [json])
-      expect(utf8(file)).to eq("#{bom}# Keep this comment\ngems:\n  - name: json\n")
     end
 
     context "when the file is read-only" do
@@ -308,92 +300,72 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       end
     end
 
-    context "when Ruby reads files as US-ASCII, as under the C locale" do
+    context "when Ruby reads files as US-ASCII and the file holds UTF-8" do
       include_context "with Ruby reading files as", Encoding::US_ASCII
 
-      before { file.write("# Paquets réservés\ngems: []\n") }
+      before { file.binwrite("path: caf\u00E9\ngems: []\n".b) }
 
-      it "keeps a comment outside ASCII" do
+      it "reads and writes the setting as UTF-8" do
         settings_file.write(gems: [json])
-        expect(utf8(file)).to eq("# Paquets réservés\ngems:\n  - name: json\n")
+        expect(YAML.safe_load(utf8(file))).to include("path" => "caf\u00E9")
+      end
+    end
+
+    context "when Ruby reads files as US-ASCII and a new entry is outside ASCII" do
+      include_context "with Ruby reading files as", Encoding::US_ASCII
+
+      it "writes the entry in UTF-8" do
+        settings_file.write(gems: [{ "name" => "\u00E9" }])
+        expect(YAML.safe_load(utf8(file))).to include("gems" => [{ "name" => "\u00E9" }])
+      end
+    end
+
+    context "when Ruby reads files as ISO-8859-1 and the file is in it" do
+      include_context "with Ruby reading files as", Encoding::ISO_8859_1
+
+      before { file.binwrite(latin1("path: caf\u00E9\ngems: []\n")) }
+
+      it "writes the setting back in ISO-8859-1" do
+        settings_file.write(gems: [json])
+        expect(file.binread).to include(latin1("caf\u00E9"))
       end
 
-      it "raises naming the file for bytes that are neither UTF-8 nor ASCII, as rbs does" do
-        file.binwrite(latin1("# Paquets réservés\ngems: []\n"))
+      it "raises naming the file for YAML that does not parse" do
+        file.binwrite(latin1("path: caf\u00E9\ngems: [\n"))
         expect { settings_file.gems }.to raise_error(Psych::SyntaxError, a_string_including("(#{file})"))
       end
 
-      it "writes an entry outside ASCII in UTF-8, in a file all in ASCII" do
-        file.write("path: .gem_rbs_collection\ngems: []\n")
-        settings_file.write(gems: [{ "name" => "é" }])
-        expect(utf8(file)).to eq("path: .gem_rbs_collection\ngems:\n  - name: é\n")
+      it "refuses an entry ISO-8859-1 has no character for", :aggregate_failures do
+        expect { settings_file.write(gems: [{ "name" => "\u540D" }]) }.to raise_error(
+          Gempilot::RBSCollection::Invalid,
+          "#{file}: the settings can't be written in ISO-8859-1: run rake under a UTF-8 locale",
+        )
+        expect(file.binread).to eq(latin1("path: caf\u00E9\ngems: []\n"))
       end
     end
 
-    context "when Ruby reads files as ISO-8859-1, as under a Latin-1 locale, and the file is in it" do
-      include_context "with Ruby reading files as", Encoding::ISO_8859_1
+    context "when Ruby reads files as US-ASCII and the bytes are not UTF-8 either" do
+      include_context "with Ruby reading files as", Encoding::US_ASCII
 
-      before { file.binwrite(latin1("# Paquets réservés\npath: répertoire\ngems: []\n")) }
-
-      it "writes it back in that encoding, so rbs reads the same settings and comment" do
-        settings_file.write(gems: [json])
-        expect(file.binread).to eq(latin1("# Paquets réservés\npath: répertoire\ngems:\n  - name: json\n"))
-      end
-
-      it "writes the settings whole with YAML.dump, as the full rewrite did, for an entry no bytes would give rbs" do
-        settings_file.write(gems: [{ "name" => "名" }])
-        expect(file.binread).to eq(YAML.dump("path" => "répertoire", "gems" => [{ "name" => "名" }]).b)
-      end
-    end
-
-    context "when Ruby reads files as ISO-8859-1, and a UTF-8 file converts to text rbs refuses" do
-      include_context "with Ruby reading files as", Encoding::ISO_8859_1
-
-      before { file.binwrite("# Édité par rake rbs:stdlib\ngems: []\n".b) }
+      before { file.binwrite(latin1("path: caf\u00E9\ngems: []\n")) }
 
       it "raises naming the file, as rbs does" do
         expect { settings_file.gems }.to raise_error(Psych::SyntaxError, a_string_including("(#{file})"))
       end
-    end
 
-    context "when Ruby reads files as ISO-8859-7, and a UTF-8 file has bytes that keep it from converting" do
-      include_context "with Ruby reading files as", Encoding::ISO_8859_7
-
-      before do
-        file.binwrite("# Ρυθμίσεις του rbs\npath: .gem_rbs_collection\ngems:\n  - name: set # πλέον στον πυρήνα\n".b)
-      end
-
-      it "leaves rbs able to read it once the edit drops those bytes" do
-        settings_file.write(gems: [json])
-        expect(YAML.safe_load(file.read)).to eq("path" => ".gem_rbs_collection", "gems" => [json])
-      end
-
-      it "writes the settings whole in ISO-8859-7 when a kept comment has a character it lacks" do
-        file.binwrite("# café\npath: Ρυθμίσεις\ngems:\n  - name: set # ή\n".b)
-        settings_file.write(gems: [])
-        expect(YAML.safe_load(file.read)).to eq("path" => "Ρυθμίσεις", "gems" => [])
-      end
-    end
-
-    context "when Ruby reads files as Windows-1252, and the file's bytes are UTF-8 only by chance" do
-      include_context "with Ruby reading files as", Encoding::Windows_1252
-
-      before { file.binwrite("# prix: Â#{euro}\ngems: []\n".encode(Encoding::Windows_1252).b) }
-
-      it "reads and writes it in Windows-1252" do
-        settings_file.write(gems: [json])
-        expect(file.binread).to eq("# prix: Â#{euro}\ngems:\n  - name: json\n".encode(Encoding::Windows_1252).b)
+      it "leaves the file as it was", :aggregate_failures do
+        expect { settings_file.write(gems: [json]) }.to raise_error(Psych::SyntaxError)
+        expect(file.binread).to eq(latin1("path: caf\u00E9\ngems: []\n"))
       end
     end
 
     context "when Ruby converts what it reads to UTF-8 under the C locale" do
       include_context "with Ruby reading files as", Encoding::US_ASCII, Encoding::UTF_8
 
-      before { file.binwrite("# Paquets réservés\ngems: []\n".b) }
+      before { file.binwrite("path: caf\u00E9\ngems: []\n".b) }
 
       it "reads the file's bytes as they are" do
-        settings_file.write(gems: [json])
-        expect(file.binread).to eq("# Paquets réservés\ngems:\n  - name: json\n".b)
+        expect(settings_file.gems).to eq([])
       end
     end
 

@@ -64,7 +64,7 @@ RSpec.describe Gempilot::RBSTask do
 
   describe "task definitions" do
     %w[
-      rbs:setup rbs:clobber rbs:validate rbs:stdlib
+      rbs:setup rbs:clobber rbs:validate rbs:stdlib rbs:stdlib:prune
       rbs:collection:init rbs:collection:install rbs:collection:update
     ].each do |name|
       it "defines #{name}" do
@@ -254,13 +254,6 @@ RSpec.describe Gempilot::RBSTask do
         invoke("rbs:collection:init")
         expect { invoke("rbs:stdlib") }.not_to(change { YAML.load_file(collection).except("gems") })
       end
-
-      it "keeps every line init wrote, comments included, and lists the stdlib after them" do
-        invoke("rbs:collection:init")
-        written = read(collection)
-        invoke("rbs:stdlib")
-        expect(read(collection)).to eq("#{written}gems:\n  - name: socket\n")
-      end
     end
 
     context "when the gem excludes a template that is not Ruby" do
@@ -280,7 +273,7 @@ RSpec.describe Gempilot::RBSTask do
 
       it "says an excluded file may still require what it removes" do
         collection.write("gems:\n  - name: monitor\n")
-        expect { invoke("rbs:stdlib") }.to output(
+        expect { invoke("rbs:stdlib:prune") }.to output(
           "Added socket to rbs_collection.yaml\n" \
           "Removed monitor from rbs_collection.yaml: no Ruby file in lib/ or exe/ outside stdlib_exclude requires it\n",
         ).to_stdout
@@ -455,6 +448,38 @@ RSpec.describe Gempilot::RBSTask do
       end
     end
 
+    context "when the bundle's rbs lacks what rbs:stdlib reads" do
+      before do
+        require "rbs"
+        hide_const("RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS")
+        collection.write("gems: []\n")
+      end
+
+      it "says it skipped the sync" do
+        expect { invoke("rbs:stdlib") }.to output(
+          "Skipped rbs:stdlib: rbs #{RBS::VERSION} has no " \
+          "RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS, which rbs:stdlib reads to tell what is stdlib\n",
+        ).to_stderr
+      end
+
+      it "leaves the file as it was" do
+        expect { invoke("rbs:stdlib") }.to output.to_stderr.and(not_change { collection.read })
+      end
+    end
+
+    context "when the collection lists stdlib the gem does not require" do
+      before { collection.write("gems:\n  - name: socket\n  - name: objspace\n") }
+
+      it "keeps the entry" do
+        invoke("rbs:stdlib")
+        expect(gem_names(collection)).to eq(%w[socket objspace])
+      end
+
+      it "prints nothing" do
+        expect { invoke("rbs:stdlib") }.not_to output.to_stdout
+      end
+    end
+
     context "when the collection already lists gems" do
       before do
         collection.write(<<~YAML)
@@ -477,7 +502,7 @@ RSpec.describe Gempilot::RBSTask do
 
       it "keeps the entries' order and adds new libraries after them" do
         invoke("rbs:stdlib")
-        expect(gem_names(collection)).to eq(%w[socket io-console tsort steep monitor])
+        expect(gem_names(collection)).to eq(%w[socket objspace io-console tsort steep monitor])
       end
 
       it "keeps an entry for a gem that is not stdlib" do
@@ -485,16 +510,13 @@ RSpec.describe Gempilot::RBSTask do
         expect(gem_names(collection)).to include("steep")
       end
 
-      it "removes stdlib the gem no longer requires" do
+      it "keeps stdlib the gem no longer requires" do
         invoke("rbs:stdlib")
-        expect(gem_names(collection)).not_to include("objspace")
+        expect(gem_names(collection)).to include("objspace")
       end
 
-      it "says what it removed and why" do
-        expect { invoke("rbs:stdlib") }.to output(
-          "Added monitor to rbs_collection.yaml\n" \
-          "Removed objspace from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it\n",
-        ).to_stdout
+      it "says only what it added" do
+        expect { invoke("rbs:stdlib") }.to output("Added monitor to rbs_collection.yaml\n").to_stdout
       end
 
       it "keeps a stdlib entry that carries its own settings" do
@@ -505,6 +527,25 @@ RSpec.describe Gempilot::RBSTask do
       it "does not list a gem twice" do
         invoke("rbs:stdlib")
         expect(gem_names(collection).count("socket")).to eq(1)
+      end
+    end
+
+    context "when pruning a collection that already lists gems" do
+      before do
+        collection.write("path: .gem_rbs_collection\ngems:\n  - name: socket\n  - name: objspace\n  - name: steep\n")
+        Pathname("lib/my_gem.rb").write(%(require "socket"\nrequire "monitor"\n))
+      end
+
+      it "removes stdlib the gem no longer requires" do
+        invoke("rbs:stdlib:prune")
+        expect(gem_names(collection)).to eq(%w[socket steep monitor])
+      end
+
+      it "says what it added and removed and why" do
+        expect { invoke("rbs:stdlib:prune") }.to output(
+          "Added monitor to rbs_collection.yaml\n" \
+          "Removed objspace from rbs_collection.yaml: no Ruby file in lib/ or exe/ requires it\n",
+        ).to_stdout
       end
     end
   end

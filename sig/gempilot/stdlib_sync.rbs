@@ -4,8 +4,9 @@ module Gempilot
     @requires: GemRequires
     @stdlib: RBSStdlib
     @required: Array[String]
+    @prune: bool
 
-    def initialize: (RBSCollection collection, requires: GemRequires, stdlib: RBSStdlib) -> void
+    def initialize: (RBSCollection collection, requires: GemRequires, stdlib: RBSStdlib, ?prune: bool) -> void
 
     def call: () -> Array[RBSCollection::_Change]
 
@@ -16,6 +17,8 @@ module Gempilot
     attr_reader requires: GemRequires
 
     attr_reader stdlib: RBSStdlib
+
+    attr_reader prune: bool
 
     def additions: () -> Array[RBSCollection::Addition]
 

@@ -126,8 +126,8 @@ RSpec.describe Gempilot::RBSCollection, :tmpdir do
         )
       end
 
-      it "adds the entry after the others, keeping the file's comment and lines" do
-        expect(read(file)).to eq("#{listing}  - name: json\n")
+      it "writes the file without its comment" do
+        expect(read(file)).not_to include("Keep this comment")
       end
     end
   end

@@ -9,7 +9,7 @@ module Gempilot
     ##   text = Gempilot::RBSCollection::SettingsText.new("gems: # stdlib\n  - name: erb\n",
     ##                                                    filename: "rbs_collection.yaml")
     ##   text.gems                                   # => [{"name" => "erb"}]
-    ##   text.with_gems([{ "name" => "json" }]).to_s # => "gems: # stdlib\n  - name: json\n"
+    ##   text.with_gems([{ "name" => "json" }]).to_s # => "---\ngems:\n- name: json\n"
     class SettingsText
       EMPTY = "the file is empty: restore it, or delete it so rbs collection init writes a fresh one".freeze
       NOT_A_MAP = "the file must be a map of settings".freeze
@@ -39,35 +39,16 @@ module Gempilot
         Ractor.make_shareable(list, copy: true)
       end
 
-      ## The text with +list+ as its +gems:+ list, edited in place as GemsEdit does; when the edited
-      ## text would not read back as exactly the new settings, the text #rewritten_with_gems gives.
-      def with_gems(list)
-        edited = self.class.new(edit_gems(list), filename:)
-        edited.reads_as?(settings.merge("gems" => list)) ? edited : rewritten_with_gems(list)
-      end
-
       ## The settings with +list+ as their +gems:+ list, written out whole with YAML.dump, without
-      ## the text's comments.
-      def rewritten_with_gems(list) = self.class.new(YAML.dump(settings.merge("gems" => list)), filename:)
+      ## the text's comments. Raises Invalid when the text's own +gems:+ is not a list of entries.
+      def with_gems(list) = gems.then { self.class.new(YAML.dump(settings.merge("gems" => list)), filename:) }
 
       ## The text.
       def to_s = text
 
-      protected
-
-      def reads_as?(wanted)
-        begin
-          settings == wanted
-        rescue Invalid, Psych::SyntaxError
-          false
-        end
-      end
-
       private
 
       attr_reader :text, :filename
-
-      def edit_gems(list) = GemsEdit.new(text, outline, from: gems, to: list).to_s
 
       def refuse(problem, value)
         raise Invalid, "#{filename}: #{problem}, got #{value.inspect}"
@@ -118,10 +99,13 @@ module Gempilot
         begin
           Outline.new(text, filename:) { load_yaml(it) }
         rescue Psych::SyntaxError
-          refuse(BYTE_ORDER_MARK, BOM) if text.start_with?(BOM) && parses?(text.delete_prefix(BOM))
+          refuse(BYTE_ORDER_MARK, BOM) if marked? && parses?(text.delete_prefix(BOM))
           raise
         end
       end
+
+      # Only UTF-8 text can start with the mark: text in another encoding does not compare with it.
+      def marked? = text.encoding == Encoding::UTF_8 && text.start_with?(BOM)
 
       def parses?(yaml)
         begin

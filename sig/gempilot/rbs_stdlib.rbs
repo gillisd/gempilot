@@ -1,6 +1,10 @@
 module Gempilot
   class RBSStdlib
+    class Unsupported < StandardError
+    end
+
     DEPRECATED: Array[String]
+    ALUMNI: String
 
     @retired_names: Array[String]
 
@@ -16,6 +20,10 @@ module Gempilot
     def stdlib_source: () -> untyped
 
     def retired_names: () -> Array[String]
+
+    def alumni: () -> Hash[String, untyped]
+
+    def unsupported: (String missing) -> bot
 
     def hyphenated_prefixes: (String path) -> Array[String]
   end

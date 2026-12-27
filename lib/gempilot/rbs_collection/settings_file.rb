@@ -1,9 +1,8 @@
 module Gempilot
   class RBSCollection
-    ## An +rbs_collection.yaml+, whose settings are read the way rbs reads them, written in place as
-    ## #write describes. Reading raises Invalid, naming the file, when rbs can't use the file as
-    ## settings or a rewrite would lose content from it; YAML that does not parse raises
-    ## Psych::SyntaxError, which names the file too.
+    ## An +rbs_collection.yaml+, whose settings are read the way rbs reads them. Reading raises
+    ## Invalid, naming the file, when rbs can't use the file as settings or a rewrite would lose
+    ## content from it; YAML that does not parse raises Psych::SyntaxError, which names the file too.
     ##
     ##   # rbs_collection.yaml
     ##   gems: # stdlib the gem requires
@@ -12,7 +11,7 @@ module Gempilot
     ##   settings_file = Gempilot::RBSCollection::SettingsFile.new("rbs_collection.yaml")
     ##   settings_file.gems # => [{"name" => "erb"}]
     ##   settings_file.write(gems: [{ "name" => "erb" }, { "name" => "json" }])
-    ##   File.read("rbs_collection.yaml") # => "gems: # stdlib the gem requires\n  - name: erb\n  - name: json\n"
+    ##   File.read("rbs_collection.yaml") # => "---\ngems:\n- name: erb\n- name: json\n"
     class SettingsFile
       def initialize(path)
         @path = Pathname(path)
@@ -24,18 +23,13 @@ module Gempilot
       ## The entries of the +gems:+ list, as a frozen copy; empty when the file gives no list.
       def gems = contents.gems
 
-      ## Writes +gems+ as the file's +gems:+ list, as SettingsText#with_gems edits it, in bytes rbs reads
-      ## as that text (see FileText); or else whole, as SettingsText#rewritten_with_gems gives it, in
-      ## such bytes or in UTF-8. Returns the file.
+      ## Writes the settings whole, with +gems+ as their +gems:+ list and without the file's
+      ## comments, in the encoding the file was read in. Raises Invalid, leaving the file as it
+      ## was, when that encoding lacks a character of the settings. Returns the file.
       def write(gems:)
-        written = contents.with_gems(gems)
-        bytes = file_text.encode(written.to_s)
-        unless bytes
-          written = contents.rewritten_with_gems(gems)
-          bytes = file_text.encode(written.to_s) || written.to_s.b
-        end
-        path.binwrite(bytes)
-        @contents = written
+        written = encode(contents.with_gems(gems).to_s)
+        path.binwrite(written)
+        @contents = SettingsText.new(written, filename: path.to_s)
         self
       end
 
@@ -43,9 +37,25 @@ module Gempilot
 
       attr_reader :path
 
-      def contents = @contents ||= SettingsText.new(file_text.text, filename: path.to_s)
+      def contents = @contents ||= SettingsText.new(text, filename: path.to_s)
 
-      def file_text = @file_text ||= FileText.new(path.binread, locale: Encoding.default_external)
+      # The file's bytes in the locale's encoding, as rbs reads them, or in UTF-8 when the locale
+      # gives only ASCII or the bytes are not text in its encoding.
+      def text
+        @text ||= begin
+          read = path.binread.force_encoding(Encoding.default_external)
+          usable = read.valid_encoding? && read.encoding != Encoding::US_ASCII
+          usable ? read : read.force_encoding(Encoding::UTF_8)
+        end
+      end
+
+      def encode(written)
+        begin
+          written.encode(text.encoding)
+        rescue EncodingError
+          raise Invalid, "#{path}: the settings can't be written in #{text.encoding}: run rake under a UTF-8 locale"
+        end
+      end
     end
   end
 end

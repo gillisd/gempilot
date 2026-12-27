@@ -120,4 +120,27 @@ RSpec.describe Gempilot::RBSStdlib do
       expect(rbs_stdlib.resolve("my_gem/version")).to be_nil
     end
   end
+
+  context "with an rbs that lacks what it reads" do
+    def missing(name) = "rbs #{RBS::VERSION} has no #{name}, which rbs:stdlib reads to tell what is stdlib"
+
+    before { require "rbs" }
+
+    it "names the missing retirement list" do
+      hide_const("RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS")
+      expect { rbs_stdlib.retired?("logger") }
+        .to raise_error(described_class::Unsupported, missing("RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS"))
+    end
+
+    it "names the missing stdlib source" do
+      hide_const("RBS::Collection::Sources::Stdlib")
+      expect { rbs_stdlib.include?("socket") }
+        .to raise_error(described_class::Unsupported, missing("RBS::Collection::Sources::Stdlib#has?"))
+    end
+
+    it "names the missing stdlib source when a path is resolved" do
+      hide_const("RBS::Collection::Sources::Stdlib")
+      expect { rbs_stdlib.resolve("socket") }.to raise_error(described_class::Unsupported)
+    end
+  end
 end

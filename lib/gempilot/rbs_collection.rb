@@ -58,8 +58,8 @@ module Gempilot
       self
     end
 
-    ## Writes the list back when it differs from the file's, keeping the file's comments and
-    ## other settings as SettingsFile#write does, and returns the collection.
+    ## Writes the list back when it differs from the file's, with the file's other settings and
+    ## without its comments, as SettingsFile#write does, and returns the collection.
     def save
       list = map(&:settings)
       settings_file.write(gems: list) unless list == settings_file.gems

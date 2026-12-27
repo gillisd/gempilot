@@ -58,7 +58,7 @@ gems:
   source:
     type: stdlib
 - name: json
-  version: '3.0'
+  version: '2.18'
   source:
     type: git
     name: ruby/gem_rbs_collection

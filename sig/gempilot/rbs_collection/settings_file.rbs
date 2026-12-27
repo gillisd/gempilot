@@ -3,7 +3,7 @@ module Gempilot
     class SettingsFile
       @path: Pathname
       @contents: SettingsText
-      @file_text: FileText
+      @text: String
 
       def initialize: (Pathname | String path) -> void
 
@@ -19,7 +19,9 @@ module Gempilot
 
       def contents: () -> SettingsText
 
-      def file_text: () -> FileText
+      def text: () -> String
+
+      def encode: (String written) -> String
     end
   end
 end

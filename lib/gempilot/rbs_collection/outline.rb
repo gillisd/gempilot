@@ -3,18 +3,15 @@ require "yaml"
 module Gempilot
   class RBSCollection
     ## The shape of a YAML text, from its parse tree: how many documents it holds, which keys a
-    ## map in its first document ends up with more than once, which ordered-map tags it uses, the
-    ## nodes of a top-level setting, and the settings' column. The block loads YAML the way the
-    ## whole text is loaded.
+    ## map in its first document ends up with more than once, and which ordered-map tags it uses.
+    ## The block loads YAML the way the whole text is loaded.
     ##
     ##   outline = Gempilot::RBSCollection::Outline.new("gems: []\ngems: []\n", filename: "rbs_collection.yaml") do
     ##     YAML.safe_load(it)
     ##   end
-    ##   outline.document_count                      # => 1
-    ##   outline.repeated_keys                       # => ["gems"]
-    ##   outline.ordered_map_tags                    # => []
-    ##   outline.find_setting("gems").map(&:to_ruby) # => ["gems", []]
-    ##   outline.settings_column                     # => 0
+    ##   outline.document_count   # => 1
+    ##   outline.repeated_keys    # => ["gems"]
+    ##   outline.ordered_map_tags # => []
     class Outline
       STRING_TAG = "tag:yaml.org,2002:str".freeze
       ORDERED_MAP_TAGS = ["tag:yaml.org,2002:omap", "!omap"].freeze
@@ -24,7 +21,6 @@ module Gempilot
         raise ArgumentError, "Outline needs a block that loads YAML" unless load
 
         @stream = Psych.parse_stream(text, filename:)
-        @lines = TextLines.new(text)
         @load = load
       end
 
@@ -36,30 +32,9 @@ module Gempilot
       ## The ordered-map tags (+!!omap+) the first document uses.
       def ordered_map_tags = nodes.grep(Psych::Nodes::Sequence).map(&:tag).select { ORDERED_MAP_TAGS.include?(it) }.uniq
 
-      ## The key and value nodes of the top-level setting whose key loads as +name+, or nil when
-      ## the first document gives no such key of its own.
-      def find_setting(name)
-        return unless root.is_a?(Psych::Nodes::Mapping)
-
-        root.children.each_slice(2).find { |key, _value| loaded(key) == name }
-      end
-
-      ## The column at which the first document's top-level settings start, or nil when it holds no
-      ## map of settings.
-      def settings_column
-        return unless root.is_a?(Psych::Nodes::Mapping)
-
-        # A map starts at its first key, or at the "?" before it. A tag or anchor on the map moves its
-        # start onto them, on a line of their own; the first key's line then gives the column.
-        first = root.children.first
-        return root.start_column unless (root.tag || root.anchor) && first
-
-        lines[first.start_line][/\A[ \t]*/].length
-      end
-
       private
 
-      attr_reader :stream, :lines, :load
+      attr_reader :stream, :load
 
       def root = stream.children.first&.root
 

@@ -9,11 +9,20 @@ module Gempilot
   ##   stdlib.retired?("logger")    # => true
   ##   stdlib.resolve("net/https")  # => "net-http"
   class RBSStdlib
+    ## Raised by every query when the bundle's rbs lacks what this class reads from it, naming
+    ## the rbs version and what is missing.
+    ##
+    ##   Gempilot::RBSStdlib.new.include?("socket")
+    ##   # raises Gempilot::RBSStdlib::Unsupported: rbs 9.0.0 has no
+    ##   # RBS::Collection::Sources::Stdlib#has?, which rbs:stdlib reads to tell what is stdlib
+    class Unsupported < StandardError; end
+
     # rbs asks for these to be deleted from rbs_collection.yaml:
     # RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS, plus the names its
     # #assign_stdlib handles by hand: bigdecimal-math and kconv (deprecated) and set (now core).
     DEPRECATED = %w[bigdecimal-math kconv set].freeze
-    private_constant :DEPRECATED
+    ALUMNI = "RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS".freeze
+    private_constant :DEPRECATED, :ALUMNI
 
     def include?(name)
       !retired?(name) && !stdlib_source.has?(name, nil).nil?
@@ -39,14 +48,21 @@ module Gempilot
 
     def stdlib_source
       require "rbs"
-      RBS::Collection::Sources::Stdlib.instance
+      source = RBS::Collection::Sources::Stdlib.instance if defined?(RBS::Collection::Sources::Stdlib)
+      source.respond_to?(:has?) ? source : unsupported("RBS::Collection::Sources::Stdlib#has?")
     end
 
     def retired_names
-      @retired_names ||= begin
-        require "rbs"
-        RBS::Collection::Config::LockfileGenerator::ALUMNI_STDLIBS.keys + DEPRECATED
-      end
+      @retired_names ||= alumni.keys + DEPRECATED
+    end
+
+    def alumni
+      require "rbs"
+      Object.const_defined?(ALUMNI) ? Object.const_get(ALUMNI) : unsupported(ALUMNI)
+    end
+
+    def unsupported(missing)
+      raise Unsupported, "rbs #{RBS::VERSION} has no #{missing}, which rbs:stdlib reads to tell what is stdlib"
     end
 
     def hyphenated_prefixes(path)
