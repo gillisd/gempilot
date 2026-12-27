@@ -1,0 +1,25 @@
+module Gempilot
+  class RBSCollection
+    class SettingsFile
+      @path: Pathname
+      @contents: SettingsText
+      @file_text: FileText
+
+      def initialize: (Pathname | String path) -> void
+
+      def name: () -> String
+
+      def gems: () -> Array[Hash[String, untyped]]
+
+      def write: (gems: Array[Hash[String, untyped]]) -> self
+
+      private
+
+      attr_reader path: Pathname
+
+      def contents: () -> SettingsText
+
+      def file_text: () -> FileText
+    end
+  end
+end

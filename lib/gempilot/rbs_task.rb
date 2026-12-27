@@ -1,23 +1,34 @@
 require "rake/clean"
 require "rake/tasklib"
-require "yaml"
 require_relative "../gempilot"
 
 module Gempilot
-  ## Defines rake tasks that install and validate a gem's RBS collection.
+  ## Defines rake tasks that install and validate a gem's RBS collection. +rake setup+
+  ## lists the stdlib the gem's +lib/+ and +exe/+ code requires in +rbs_collection.yaml+, once
+  ## each, and removes plain entries for stdlib that nothing requires or that rbs has retired
+  ## (such as +logger+, even when the gem requires it), changing only the +gems:+ list: entries
+  ## for other gems or with a key besides +name+ stay, and so does the rest of the file, comments
+  ## included, unless its layout or encoding makes it rewrite the whole file.
   ##
   ##   # Rakefile
   ##   require "gempilot/rbs_task"
-  ##   Gempilot::RBSTask.new
+  ##   Gempilot::RBSTask.new(stdlib_exclude: ["lib/generators/**/templates/**/*.rb"])
   ##
-  ##   $ rake rbs:validate
-  ##   # It's done! 27 gems' RBSs now installed.
+  ##   # lib/my_gem.rb
+  ##   require "json"
+  ##
+  ##   $ rake setup
+  ##   created: /path/to/my_gem/rbs_collection.yaml
+  ##   Added json to rbs_collection.yaml
+  ##   ...
+  ##   It's done! 16 gems' RBSs now installed.
   class RBSTask < Rake::TaskLib
     attr_reader :root
 
-    def initialize(root: Dir.pwd)
+    def initialize(root: Dir.pwd, stdlib_exclude: [])
       super()
       @root = Pathname(root)
+      @stdlib_exclude = stdlib_exclude
       define_tasks
     end
 
@@ -27,12 +38,14 @@ module Gempilot
 
     private
 
+    attr_reader :stdlib_exclude
+
     def define_tasks
       namespace :rbs do
         define_setup_task
         define_clobber_task
         define_validate_task
-        define_default_gems_task
+        define_stdlib_task
         namespace(:collection) { define_collection_tasks }
       end
       define_top_level_hooks
@@ -45,22 +58,18 @@ module Gempilot
     end
 
     def define_setup_task
-      desc "Install the rbs collection rbs_collection.lock.yaml pins"
-      task setup: ["rbs:default_gems", "rbs:collection:install"]
+      desc "Sync rbs_collection.yaml with the stdlib the gem requires, then install the collection"
+      task setup: ["rbs:stdlib", "rbs:collection:install"]
     end
 
-    def define_default_gems_task
-      yaml = collection_yaml
-      desc "List the default gems the bundle uses in rbs_collection.yaml"
-      task(default_gems: ["rbs:collection:init"]) { add_collection_gems(yaml, Rubygems::Env.new.default_gems.map(&:name)) }
+    def define_stdlib_task
+      desc "Sync rbs_collection.yaml with the stdlib the gem's code requires"
+      task(stdlib: ["rbs:collection:init"]) { sync_stdlib }
     end
 
-    def add_collection_gems(yaml, names)
-      collection = YAML.load_file(yaml) || {}
-      listed = collection.fetch("gems", nil) || []
-      missing = names - listed.map { it["name"] }
-      collection["gems"] = listed + missing.map { { "name" => it } }
-      File.write(yaml, YAML.dump(collection))
+    def sync_stdlib
+      requires = GemRequires.new(root, exclude: stdlib_exclude)
+      StdlibSync.new(RBSCollection.new(collection_yaml), requires:, stdlib: RBSStdlib.new).call.each { puts it }
     end
 
     def define_clobber_task

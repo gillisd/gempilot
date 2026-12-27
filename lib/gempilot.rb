@@ -4,7 +4,8 @@ require "zeitwerk"
 module Gempilot
   ROOT = Pathname(__dir__).parent.expand_path.freeze
   LOADER = Zeitwerk::Loader.for_gem.tap do |l|
-    l.inflector.inflect("cli" => "CLI", "rbs_task" => "RBSTask")
+    l.inflector.inflect("cli" => "CLI", "rbs_task" => "RBSTask", "rbs_stdlib" => "RBSStdlib",
+                        "rbs_collection" => "RBSCollection")
     l.push_dir ROOT.join("lib/core_ext")
     l.collapse ROOT.join("lib/core_ext/*/refinements")
     l.setup

@@ -1,0 +1,38 @@
+module Gempilot
+  class RBSCollection
+    class TextLines
+      include Enumerable[String]
+
+      BREAK: Regexp
+      LINE: Regexp
+      FINAL_BREAK: Regexp
+
+      @text: String
+      @lines: Array[String]
+      @starts: Array[Integer]
+
+      def initialize: (String text) -> void
+
+      def each: () { (String line) -> void } -> self
+              | () -> Enumerator[String, self]
+
+      def []: (Integer number) -> String
+
+      def size: () -> Integer
+
+      def offset: (Integer line, Integer column) -> Integer
+
+      def newline: () -> String
+
+      def ends_with_break?: () -> bool
+
+      private
+
+      attr_reader text: String
+
+      def lines: () -> Array[String]
+
+      def starts: () -> Array[Integer]
+    end
+  end
+end
