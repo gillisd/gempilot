@@ -28,5 +28,9 @@ jobs:
       run: bundle exec rake spec
     - name: Run RuboCop
       run: bundle exec rake rubocop
+    # Gemfile.lock is not committed, so CI may resolve a newer rbs than
+    # rbs_collection.lock.yaml pins; rbs then drops that gem's dependencies.
+    - name: Update RBS collection
+      run: bundle exec rake rbs:collection:update
     - name: Validate RBS
       run: bundle exec rake rbs:validate
