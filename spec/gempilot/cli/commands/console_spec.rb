@@ -20,7 +20,10 @@ RSpec.describe Gempilot::CLI::Commands::Console do
   end
 
   context "without a gemspec" do
-    before { FileUtils.rm("my_gem.gemspec") }
+    before do
+      write_file("bin/console")
+      FileUtils.rm("my_gem.gemspec")
+    end
 
     it "exits 1" do
       expect(command.main([])).to eq(1)

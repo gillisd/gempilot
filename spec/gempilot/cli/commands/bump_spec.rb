@@ -16,7 +16,10 @@ RSpec.describe Gempilot::CLI::Commands::Bump do
   before { write_gem("my_gem", "MyGem", version: "1.2.3") }
 
   context "without a gemspec" do
-    before { FileUtils.rm("my_gem.gemspec") }
+    before do
+      stubs.stub("bundle", "exec", "rake", "version:bump[patch]")
+      FileUtils.rm("my_gem.gemspec")
+    end
 
     it "exits 1" do
       expect(command.main([])).to eq(1)
