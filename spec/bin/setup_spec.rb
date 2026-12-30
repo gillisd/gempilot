@@ -15,7 +15,7 @@ RSpec.describe "bin/setup", :integration do
   def copy_checkout
     files = Gempilot::Shell.capture("git", "ls-files", "--cached", "--others", "--exclude-standard",
                                     chdir: gempilot_root)
-    [*files.output.lines(chomp: true), "Gemfile.lock"].each do |file|
+    files.output.lines(chomp: true).each do |file|
       source = gempilot_root / file
       next unless source.file?
 
