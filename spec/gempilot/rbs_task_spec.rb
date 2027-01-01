@@ -190,6 +190,26 @@ RSpec.describe Gempilot::RBSTask do
       invoke("rbs:collection:install")
       expect(installed_collection).to be_directory
     end
+
+    context "when the lock pins an rbs the bundle no longer has" do
+      before do
+        invoke("rbs:collection:install")
+        Rake::Task["rbs:collection:install"].reenable
+        locked = YAML.load_file(lockfile)
+        locked["gems"].find { it["name"] == "rbs" }["version"] = "0.0.1"
+        lockfile.write(YAML.dump(locked))
+      end
+
+      it "stops, naming the stale pin" do
+        stale_pin = a_string_including("pins rbs 0.0.1, but the bundle has ")
+        expect { invoke("rbs:collection:install") }.to raise_error(Gempilot::RBSCollection::Lock::Stale, stale_pin)
+      end
+
+      it "leaves the lock as it was", :aggregate_failures do
+        expect { invoke("rbs:collection:install") }.to raise_error(Gempilot::RBSCollection::Lock::Stale)
+        expect(YAML.load_file(lockfile)["gems"].find { it["name"] == "rbs" }["version"]).to eq("0.0.1")
+      end
+    end
   end
 
   describe "rbs:collection:update" do

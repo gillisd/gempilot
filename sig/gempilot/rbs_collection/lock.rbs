@@ -1,0 +1,28 @@
+module Gempilot
+  class RBSCollection
+    class Lock
+      class Stale < StandardError
+      end
+
+      @path: Pathname
+      @settings: Hash[String, untyped]
+      @bundled_versions: Hash[String, String]
+
+      def initialize: (Pathname | String path) -> void
+
+      def stale_pins: () -> Array[String]
+
+      def verify: () -> self
+
+      private
+
+      attr_reader path: Pathname
+
+      def settings: () -> Hash[String, untyped]
+
+      def rubygems_pins: () -> Array[[String, String]]
+
+      def bundled_versions: () -> Hash[String, String]
+    end
+  end
+end
