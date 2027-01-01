@@ -9,16 +9,16 @@ Gem::Specification.new do |spec|
   spec.license = "MIT"
   spec.required_ruby_version = ">= <%= @ruby_version %>"
 
+  # The files the gem ships. Add any other directory your gem reads at runtime.
   runtime_paths = ["lib", "exe", "sig", "README.md", "LICENSE.txt"]
-  files = IO.popen(["git", "ls-files", "-z", "--", *runtime_paths], chdir: __dir__, err: IO::NULL) { |ls|
+  files = IO.popen(["git", "ls-files", "-z"], chdir: __dir__, err: IO::NULL) { |ls|
     ls.readlines("\x0", chomp: true)
   }
-  if files.empty?
-    files = Dir.glob("{lib,exe,sig}/**/*", base: __dir__)
-    files = files.select { |f| File.file?(File.join(__dir__, f)) }
-    files.push("README.md", "LICENSE.txt")
+  files = Dir.glob("**/*", base: __dir__) if files.empty?
+  spec.files = files.select do |f|
+    runtime_paths.any? { |path| f == path || f.start_with?("#{path}/") } &&
+      File.file?(File.join(__dir__, f))
   end
-  spec.files = files
   spec.bindir = "exe"
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]

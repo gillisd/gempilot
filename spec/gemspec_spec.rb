@@ -25,6 +25,10 @@ RSpec.describe "gempilot.gemspec" do
 
   context "without a git repository" do
     let(:files) { gemspec_files("gempilot.gemspec") }
+    let(:runtime_files) do
+      %w[LICENSE.txt README.md data/templates/new/command.rb.erb exe/gempilot
+         lib/gempilot.rb lib/gempilot/version.rb sig/manifest.yaml]
+    end
 
     around do |example|
       Dir.mktmpdir("gemspec_spec") { |dir| Dir.chdir(dir) { example.run } }
@@ -44,8 +48,18 @@ RSpec.describe "gempilot.gemspec" do
     end
 
     it "globs only the allowlisted files" do
-      expect(files).to eq(%w[LICENSE.txt README.md data/templates/new/command.rb.erb exe/gempilot
-                             lib/gempilot.rb lib/gempilot/version.rb sig/manifest.yaml])
+      expect(files).to eq(runtime_files)
+    end
+
+    it "globs its own files when loaded from another directory" do
+      mkdir_p("elsewhere/lib")
+      touch("elsewhere/lib/decoy.rb")
+      expect(gemspec_files("gempilot.gemspec", from: "elsewhere")).to eq(runtime_files)
+    end
+
+    it "leaves out a listed file that is missing" do
+      rm("LICENSE.txt")
+      expect(files).to eq(runtime_files - ["LICENSE.txt"])
     end
   end
 end
