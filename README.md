@@ -112,7 +112,7 @@ Every gem scaffolded by `gempilot create` includes:
 - **GitHub Actions CI** running tests and RuboCop
 - **Version management** rake tasks (see below)
 - **`bin/console`** and **`bin/setup`** scripts
-- **Gemspec** that ships only `lib/`, `exe/`, `sig/`, README and LICENSE (from `git ls-files`, with a glob fallback), MFA required for RubyGems
+- **Gemspec** that ships only `lib/`, `exe/`, `sig/`, README and LICENSE (tracked files from `git ls-files`, with a glob fallback); add any other runtime directory to its `runtime_paths`. MFA required for RubyGems
 
 ### Version Management Tasks
 
