@@ -96,9 +96,19 @@ module Gempilot
 
     def define_collection_tasks
       define_init_task
-      define_collection_command_task(:install, "Install the gem RBS files the collection lists",
-                                     ["rbs:collection:init"])
+      define_install_task
       define_collection_command_task(:update, "Re-resolve the collection and rewrite rbs_collection.lock.yaml")
+    end
+
+    # rbs installs a lock the bundle has moved on from without the stale gems' dependencies, and
+    # exits 0, so the lock is checked first.
+    def define_install_task
+      lock = RBSCollection::Lock.new(root / "rbs_collection.lock.yaml")
+      desc "Install the gem RBS files the collection lists"
+      task(install: ["rbs:collection:init"]) do
+        lock.verify
+        rbs_collection "install"
+      end
     end
 
     def define_init_task
