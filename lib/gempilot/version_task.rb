@@ -56,6 +56,7 @@ module Gempilot
         old_version = project.version
         new_version = old_version.bump(segment)
         project.write_version!(old_version, new_version)
+        sync_lockfile(project)
         project.refresh_version!
         puts "Version bumped from #{old_version.value} to #{project.version_value}"
       end
@@ -63,23 +64,23 @@ module Gempilot
 
     def define_commit_task(project)
       desc "Commit the version change"
-      task(:commit) { VersionTag.new(project.version).create }
+      task(:commit) { project.versioning.create }
     end
 
     def define_tag_task(project)
       desc "Tag the current version"
-      task(:tag) { VersionTag.new(project.version).tag }
+      task(:tag) { project.versioning.tag }
     end
 
     def define_untag_task(project)
       desc "Untag the current version"
-      task(:untag) { VersionTag.new(project.version).untag }
+      task(:untag) { project.versioning.untag }
     end
 
     def define_reset_task(project)
       desc "Reset the last version bump commit"
       task :reset do
-        VersionTag.new(project.version).reset
+        project.versioning.reset
         project.refresh_version!
       end
     end
@@ -87,9 +88,17 @@ module Gempilot
     def define_revert_task(project)
       desc "Revert the last version bump commit"
       task :revert do
-        VersionTag.new(project.version).revert
+        project.versioning.revert
         project.refresh_version!
       end
+    end
+
+    # Bundler rewrites the gem's own entry in Gemfile.lock, from the gems already installed,
+    # so version:commit stages a lock that matches the new version.
+    def sync_lockfile(project)
+      return unless project.lockfile
+
+      Shell.run("bundle", "lock", "--local", chdir: project.root, unbundled: true)
     end
   end
 end

@@ -83,6 +83,28 @@ RSpec.describe Gempilot::Project, :tmpdir do
       it_behaves_like "a gem project"
     end
 
+    describe "#lockfile" do
+      it "is the gem's Gemfile.lock" do
+        write_file("Gemfile.lock", "")
+        expect(project.lockfile).to eq(Pathname.pwd / "Gemfile.lock")
+      end
+
+      it "is nil when the gem has none" do
+        expect(project.lockfile).to be_nil
+      end
+    end
+
+    describe "#versioning" do
+      it "acts on the current version" do
+        expect(project.versioning.version).to eq(project.version)
+      end
+
+      it "takes the gem's Gemfile.lock along" do
+        write_file("Gemfile.lock", "")
+        expect(project.versioning.lockfile).to eq(project.lockfile)
+      end
+    end
+
     context "with a root written relative to the working directory" do
       subject(:project) { described_class.new(Pathname("..").join(Pathname.pwd.basename)) }
 
