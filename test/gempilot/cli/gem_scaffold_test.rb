@@ -414,7 +414,7 @@ module Gempilot
 
         gemspec = File.read("test_gem/test_gem.gemspec")
 
-        assert_includes gemspec, "Dir.glob"
+        assert_includes gemspec, ".glob("
         assert_includes gemspec, "files.empty?"
       end
 
