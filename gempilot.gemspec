@@ -12,14 +12,15 @@ Gem::Specification.new do |spec|
 
   spec.metadata["homepage_uri"] = spec.homepage
 
-  gemspec_file = File.basename(__FILE__)
-  files = IO.popen(["git", "ls-files", "-z"], chdir: __dir__, err: IO::NULL) { |ls|
-    ls.readlines("\x0", chomp: true).reject do |f|
-      (f == gemspec_file) ||
-        f.start_with?("bin/", "test/", "spec/", "features/", ".git", "Gemfile")
-    end
+  runtime_paths = ["lib", "exe", "sig", "data", "README.md", "LICENSE.txt"]
+  files = IO.popen(["git", "ls-files", "-z", "--", *runtime_paths], chdir: __dir__, err: IO::NULL) { |ls|
+    ls.readlines("\x0", chomp: true)
   }
-  files = Dir.glob("{lib,exe}/**/*").push("README.md", "LICENSE.txt", "Rakefile") if files.empty?
+  if files.empty?
+    files = Dir.glob("{lib,exe,sig,data}/**/*", base: __dir__)
+    files = files.select { |f| File.file?(File.join(__dir__, f)) }
+    files.push("README.md", "LICENSE.txt")
+  end
   spec.files = files
   spec.bindir = "exe"
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
