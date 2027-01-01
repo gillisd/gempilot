@@ -18,8 +18,8 @@ module Gempilot
       NOT_A_LIST = '"gems" must be a list of entries like "- name: json"'.freeze
       ENTRY_NOT_A_MAP = 'each "gems" entry must be a map like "name: json"'.freeze
       UNLOADABLE = "the file holds YAML that rbs does not load".freeze
-      ORDERED_MAP = "the file must not use ordered maps (!!omap), which Psych loads keeping one key and value per " \
-                    "entry: write a plain map instead".freeze
+      ORDERED_MAP = "the file must not use ordered maps (!!omap), which rbs either can't load or loads keeping one " \
+                    "value per key: write a plain map instead".freeze
       BYTE_ORDER_MARK = "the file starts with a byte order mark, which makes rbs read only part of it: remove the " \
                         "mark".freeze
       BOM = 0xFEFF.chr(Encoding::UTF_8).freeze
@@ -62,13 +62,18 @@ module Gempilot
       # rest. Documents are counted before loading, since loading reads only the first.
       def read_settings
         refuse(MANY_DOCUMENTS, outline.document_count) if outline.document_count > 1
-        loaded_map.tap { refuse_lossy_shapes }
+        refuse_ordered_maps
+        loaded_map.tap { refuse_repeated_keys }
       end
 
-      # Ordered maps first: the repeated-key check reads maps the way Psych revives plain ones.
-      def refuse_lossy_shapes
+      # Before loading: Ruby 4.1's Psych refuses an ordered map in safe_load, and Ruby 4.0's
+      # loads it as a plain map, which the repeated-key check reads the way Psych revives plain ones.
+      def refuse_ordered_maps
         tags = outline.ordered_map_tags
         refuse(ORDERED_MAP, tags) unless tags.empty?
+      end
+
+      def refuse_repeated_keys
         repeated = outline.repeated_keys
         refuse(REPEATED_KEYS, repeated) unless repeated.empty?
       end
@@ -93,8 +98,9 @@ module Gempilot
 
       def outline = @outline ||= parse_outline
 
-      # libyaml counts a byte order mark as a column, so keys on the first line sit one column past
-      # the rest: the text does not parse, and rbs's YAML.load reads only up to where it stops.
+      # Under Ruby 4.0's Psych, libyaml counts a byte order mark as a column, so keys on the
+      # first line sit one column past the rest: the text does not parse, and rbs's YAML.load reads
+      # only up to where it stops. Ruby 4.1's Psych drops the mark and parses the whole text.
       def parse_outline
         begin
           Outline.new(text, filename:) { load_yaml(it) }
