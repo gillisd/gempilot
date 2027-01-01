@@ -3,6 +3,7 @@ PATH
   specs:
     gempilot (0.4.2)
       command_kit
+      prism
       rake
       zeitwerk (>= 2.6.14)
 

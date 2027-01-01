@@ -1,0 +1,12 @@
+dependencies:
+  - name: erb
+  - name: fileutils
+  - name: forwardable
+  - name: json
+  - name: open3
+  - name: optparse
+  - name: pathname
+  - name: shellwords
+  - name: strscan
+  - name: tempfile
+  - name: yaml

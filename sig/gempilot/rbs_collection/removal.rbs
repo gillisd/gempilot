@@ -1,0 +1,21 @@
+module Gempilot
+  class RBSCollection
+    class Removal
+      include _Change
+
+      @collection: RBSCollection
+      @entry: Entry
+      @reason: String
+
+      def initialize: (RBSCollection collection, Entry entry, String reason) -> void
+
+      private
+
+      attr_reader collection: RBSCollection
+
+      attr_reader entry: Entry
+
+      attr_reader reason: String
+    end
+  end
+end
