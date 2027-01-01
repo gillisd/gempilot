@@ -24,7 +24,8 @@ RSpec.describe Gempilot::RBSCollection::SettingsText do
       end
     end
 
-    context "with a byte order mark before a first line that holds a key" do
+    context "with a byte order mark before a first line that holds a key, under a Psych it cuts off",
+            unless: PsychBehavior.reads_marked_text_whole? do
       let(:text) { "#{bom}gems:\n  - name: erb\npath: .gem_rbs_collection\n" }
       let(:message) do
         "config/rbs_collection.yaml: the file starts with a byte order mark, which makes rbs read only part " \
@@ -37,6 +38,19 @@ RSpec.describe Gempilot::RBSCollection::SettingsText do
 
       it "raises the same when asked for the text with a new list" do
         expect { settings_text.with_gems([json]) }.to raise_error(Gempilot::RBSCollection::Invalid, message)
+      end
+    end
+
+    context "with a byte order mark before a first line that holds a key, under a Psych that reads it whole",
+            if: PsychBehavior.reads_marked_text_whole? do
+      let(:text) { "#{bom}gems:\n  - name: erb\npath: .gem_rbs_collection\n" }
+
+      it "reads the whole file, as rbs does" do
+        expect(settings_text.gems).to eq([erb])
+      end
+
+      it "keeps the settings after the first line in the text with a new list" do
+        expect(YAML.safe_load(settings_text.with_gems([json]).to_s)).to include("path" => ".gem_rbs_collection")
       end
     end
 

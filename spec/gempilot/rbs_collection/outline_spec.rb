@@ -121,8 +121,12 @@ RSpec.describe Gempilot::RBSCollection::Outline do
     context "with << given twice with a tagged list Psych does not merge" do
       let(:text) { "<<: !!omap [{a: 1}]\n<<: !!omap [{a: 2}]\n" }
 
-      it "lists it" do
+      it "lists it", if: PsychBehavior.safe_loads_ordered_maps? do
         expect(repeated_keys).to eq(["<<"])
+      end
+
+      it "raises the loader's error, as loading the text would", unless: PsychBehavior.safe_loads_ordered_maps? do
+        expect { repeated_keys }.to raise_error(Psych::DisallowedClass)
       end
     end
 
@@ -169,16 +173,24 @@ RSpec.describe Gempilot::RBSCollection::Outline do
     context "with a merged list holding an ordered map that repeats a later key" do
       let(:text) { "<<: [!!omap [{gems: [{name: lost}]}]]\ngems: [{name: kept}]\n" }
 
-      it "lists it" do
+      it "lists it", if: PsychBehavior.safe_loads_ordered_maps? do
         expect(repeated_keys).to eq(["gems"])
+      end
+
+      it "raises the loader's error, as loading the text would", unless: PsychBehavior.safe_loads_ordered_maps? do
+        expect { repeated_keys }.to raise_error(Psych::DisallowedClass)
       end
     end
 
     context "with << holding an empty ordered map, given twice" do
       let(:text) { "<<: !!omap []\n<<: !!omap []\ngems: []\n" }
 
-      it "has none, since Psych merges nothing from either" do
+      it "has none, since Psych merges nothing from either", if: PsychBehavior.safe_loads_ordered_maps? do
         expect(repeated_keys).to be_empty
+      end
+
+      it "raises the loader's error, as loading the text would", unless: PsychBehavior.safe_loads_ordered_maps? do
+        expect { repeated_keys }.to raise_error(Psych::DisallowedClass)
       end
     end
 
