@@ -45,6 +45,40 @@ RSpec.describe Gempilot::VersionTag do
       end
     end
 
+    context "when git tracks the Gemfile.lock it was given" do
+      subject(:version_tag) { described_class.new(version, lockfile: Pathname("Gemfile.lock")) }
+
+      before do
+        File.write("Gemfile.lock", "PATH\n  specs:\n    my_gem (0.9.0)\n")
+        git("add", "Gemfile.lock")
+        git("commit", "--quiet", "-m", "Initial commit")
+        File.write("Gemfile.lock", "PATH\n  specs:\n    my_gem (#{version_value})\n")
+      end
+
+      it "commits it with the version file" do
+        version_tag.create
+        expect(git_output("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").split)
+          .to contain_exactly(version_path.to_s, "Gemfile.lock")
+      end
+    end
+
+    context "when the Gemfile.lock it was given is ignored" do
+      subject(:version_tag) { described_class.new(version, lockfile: Pathname("Gemfile.lock")) }
+
+      before do
+        File.write(".gitignore", "Gemfile.lock\n")
+        git("add", ".gitignore")
+        git("commit", "--quiet", "-m", "Initial commit")
+        File.write("Gemfile.lock", "PATH\n  specs:\n    my_gem (#{version_value})\n")
+      end
+
+      it "commits only the version file" do
+        version_tag.create
+        expect(git_output("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").split)
+          .to contain_exactly(version_path.to_s)
+      end
+    end
+
     context "when staging area has staged changes" do
       before do
         File.write("other.txt", "data")
@@ -89,6 +123,26 @@ RSpec.describe Gempilot::VersionTag do
     it "removes the last commit" do
       version_tag.reset
       expect(git_output("log", "--oneline").lines.count).to eq(1)
+    end
+  end
+
+  describe "#reset with a tracked Gemfile.lock" do
+    subject(:version_tag) { described_class.new(version, lockfile: Pathname("Gemfile.lock")) }
+
+    let(:old_lock) { "PATH\n  specs:\n    my_gem (1.0.0)\n" }
+
+    before do
+      File.write("Gemfile.lock", old_lock)
+      git("add", ".")
+      git("commit", "--quiet", "-m", "Initial commit")
+      File.write(version_path.to_s, "module MyGem\n  VERSION = \"2.0.0\".freeze\nend\n")
+      File.write("Gemfile.lock", "PATH\n  specs:\n    my_gem (2.0.0)\n")
+      version_tag.create
+    end
+
+    it "restores it with the version file" do
+      version_tag.reset
+      expect(File.read("Gemfile.lock")).to eq(old_lock)
     end
   end
 

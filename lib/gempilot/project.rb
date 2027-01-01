@@ -83,6 +83,27 @@ module Gempilot
 
     def version_value = version.value
 
+    ## The gem's Gemfile.lock, which lists the gem itself at its version; nil when it has none.
+    ##
+    ##   Gempilot::Project.new("/home/ada/html_utils").lockfile
+    ##   # => #<Pathname:/home/ada/html_utils/Gemfile.lock>
+    def lockfile
+      path = root / "Gemfile.lock"
+      path if path.file?
+    end
+
+    ## The git operations for releasing the current version, which commit and reset the
+    ## Gemfile.lock along with the version file.
+    ##
+    ##   Gempilot::Project.new("/home/ada/html_utils").versioning.create
+    ##
+    ##   $ git show --name-only --format=%s HEAD
+    ##   Bump version to 1.2.3
+    ##
+    ##   Gemfile.lock
+    ##   lib/html_utils/version.rb
+    def versioning = VersionTag.new(version, lockfile:)
+
     def write_version!(old_version, new_version)
       with_version_file do |f|
         source = f.read
