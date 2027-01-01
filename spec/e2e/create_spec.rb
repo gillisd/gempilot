@@ -22,6 +22,10 @@ RSpec.describe "gempilot create", :integration do
       expect(tracked.output.split).to contain_exactly("rbs_collection.yaml", "rbs_collection.lock.yaml")
     end
 
+    it "commits the Gemfile.lock the rbs collection lockfile was resolved from" do
+      expect(run("git", "ls-files", "--error-unmatch", "Gemfile.lock", chdir: "test_gem")).to be_success
+    end
+
     it "keeps the installed collection out of git" do
       expect(run("git", "check-ignore", "-q", ".gem_rbs_collection", chdir: "test_gem")).to be_success
     end

@@ -171,8 +171,8 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
 
     context "with an ordered map" do
       let(:message) do
-        "#{file}: the file must not use ordered maps (!!omap), which Psych loads keeping one key and value " \
-          "per entry: write a plain map instead, got [\"tag:yaml.org,2002:omap\"]"
+        "#{file}: the file must not use ordered maps (!!omap), which rbs either can't load or loads keeping one " \
+          "value per key: write a plain map instead, got [\"tag:yaml.org,2002:omap\"]"
       end
 
       it "raises, saying to write a plain map instead" do
@@ -218,11 +218,17 @@ RSpec.describe Gempilot::RBSCollection::SettingsFile, :tmpdir do
       )
     end
 
-    it "raises for a byte order mark before a first line that holds a key, which makes rbs read only that key" do
+    it "raises for a byte order mark before a first line that holds a key, which makes rbs read only that key",
+       unless: PsychBehavior.reads_marked_text_whole? do
       file.write("#{bom}gems: []\npath: .gem_rbs_collection\n")
       expect { settings_file.gems }.to raise_error(
         Gempilot::RBSCollection::Invalid, a_string_ending_with("remove the mark, got #{bom.inspect}")
       )
+    end
+
+    it "reads the whole file after a byte order mark where Psych does", if: PsychBehavior.reads_marked_text_whole? do
+      file.write("#{bom}gems:\n  - name: erb\npath: .gem_rbs_collection\n")
+      expect(settings_file.gems).to eq([{ "name" => "erb" }])
     end
   end
 

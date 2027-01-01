@@ -1,0 +1,204 @@
+PATH
+  remote: .
+  specs:
+    gempilot (0.4.2)
+      command_kit
+      prism
+      rake
+      zeitwerk (>= 2.6.14)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    ansi (1.6.1)
+      logger
+    ast (2.4.3)
+    benchmark (0.5.0)
+    builder (3.3.0)
+    command_kit (0.6.0)
+    debug (1.13.3)
+      irb (~> 1.17)
+      reline (>= 0.3.8)
+    diff-lcs (1.6.2)
+    drb (2.3.2)
+    erb (6.1.0)
+    io-console (0.9.6)
+    irb (1.19.0)
+      pp (>= 0.6.0)
+      prism (>= 1.3.0)
+      rdoc (>= 4.0.0)
+      reline (>= 0.4.2)
+    json (3.3.2)
+    language_server-protocol (3.17.0.6)
+    lint_roller (1.1.0)
+    logger (1.7.0)
+    minitest (6.1.0)
+      drb (~> 2.0)
+      prism (>= 1.5, < 3)
+    minitest-reporters (1.8.0)
+      ansi
+      builder
+      minitest (>= 5.0, < 7)
+      ruby-progressbar
+    observer (0.1.2)
+    parallel (2.3.1)
+    parser (3.3.14.0)
+      ast (~> 2.4.1)
+      racc
+    pp (0.6.4)
+      prettyprint
+    prettyprint (0.2.1)
+    prism (2.3.0)
+    racc (1.8.1)
+    rainbow (3.1.1)
+    rake (13.4.2)
+    rbs (4.4.1)
+      logger
+      prism (>= 1.6.0)
+      tsort
+    rdoc (8.2.0)
+      erb
+      prism (>= 1.6.0)
+      rbs (>= 4.0.0)
+      tsort
+    regexp_parser (2.14.2)
+    reline (0.8.0)
+      io-console (~> 0.9)
+    repl_type_completor (0.1.18)
+      prism (>= 1.0)
+      rbs (>= 2.7.0)
+    rspec (3.13.2)
+      rspec-core (~> 3.13.0)
+      rspec-expectations (~> 3.13.0)
+      rspec-mocks (~> 3.13.0)
+    rspec-core (3.13.8)
+      rspec-support (~> 3.13.0)
+    rspec-expectations (3.13.7)
+      diff-lcs (>= 1.2.0, < 2.0)
+      rspec-support (~> 3.13.0)
+    rspec-mocks (3.13.10)
+      diff-lcs (>= 1.2.0, < 2.0)
+      rspec-support (~> 3.13.0)
+    rspec-support (3.13.9)
+    rubocop (1.93.0)
+      json (>= 2.3)
+      language_server-protocol (~> 3.17.0.2)
+      lint_roller (~> 1.1.0)
+      parallel (>= 1.10)
+      parser (>= 3.3.0.2)
+      rainbow (>= 2.2.2, < 4.0)
+      regexp_parser (>= 2.11.3, < 3.0)
+      rubocop-ast (>= 1.54.0, < 2.0)
+      ruby-progressbar (~> 1.7)
+      unicode-display_width (>= 2.4.0, < 4.0)
+    rubocop-ast (1.54.0)
+      ast (~> 2.4)
+      parser (>= 3.3.7.2)
+      prism (>= 1.7)
+      racc
+    rubocop-claude (0.1.1)
+      lint_roller (~> 1.1)
+      rubocop (>= 1.50)
+    rubocop-minitest (0.42.1)
+      lint_roller (~> 1.1)
+      rubocop (>= 1.89.0, < 2.0)
+      rubocop-ast (>= 1.38.0, < 2.0)
+    rubocop-performance (1.27.0)
+      lint_roller (~> 1.1)
+      rubocop (>= 1.89.0, < 2.0)
+      rubocop-ast (>= 1.47.1, < 2.0)
+    rubocop-rake (0.7.1)
+      lint_roller (~> 1.1)
+      rubocop (>= 1.72.1)
+    rubocop-rspec (3.12.0)
+      lint_roller (~> 1.1)
+      rubocop (~> 1.92)
+    ruby-progressbar (1.13.0)
+    tsort (0.2.0)
+    unicode-display_width (3.3.0)
+      unicode-emoji (~> 4.3)
+    unicode-emoji (4.3.0)
+    zeitwerk (2.8.4)
+
+PLATFORMS
+  aarch64-linux
+  arm64-darwin
+  ruby
+  x86_64-darwin
+  x86_64-linux
+
+DEPENDENCIES
+  benchmark
+  debug (~> 1.10)
+  gempilot!
+  irb (~> 1.15)
+  json
+  minitest
+  minitest-reporters
+  observer
+  rake
+  rbs
+  rdoc
+  repl_type_completor
+  rspec
+  rubocop
+  rubocop-claude
+  rubocop-minitest
+  rubocop-performance
+  rubocop-rake
+  rubocop-rspec (~> 3.9)
+  zeitwerk
+
+CHECKSUMS
+  ansi (1.6.1)
+  ast (2.4.3)
+  benchmark (0.5.0)
+  builder (3.3.0)
+  command_kit (0.6.0)
+  debug (1.13.3)
+  diff-lcs (1.6.2)
+  drb (2.3.2)
+  erb (6.1.0)
+  gempilot (0.4.2)
+  io-console (0.9.6)
+  irb (1.19.0)
+  json (3.3.2)
+  language_server-protocol (3.17.0.6)
+  lint_roller (1.1.0)
+  logger (1.7.0)
+  minitest (6.1.0)
+  minitest-reporters (1.8.0)
+  observer (0.1.2)
+  parallel (2.3.1)
+  parser (3.3.14.0)
+  pp (0.6.4)
+  prettyprint (0.2.1)
+  prism (2.3.0)
+  racc (1.8.1)
+  rainbow (3.1.1)
+  rake (13.4.2)
+  rbs (4.4.1)
+  rdoc (8.2.0)
+  regexp_parser (2.14.2)
+  reline (0.8.0)
+  repl_type_completor (0.1.18)
+  rspec (3.13.2)
+  rspec-core (3.13.8)
+  rspec-expectations (3.13.7)
+  rspec-mocks (3.13.10)
+  rspec-support (3.13.9)
+  rubocop (1.93.0)
+  rubocop-ast (1.54.0)
+  rubocop-claude (0.1.1)
+  rubocop-minitest (0.42.1)
+  rubocop-performance (1.27.0)
+  rubocop-rake (0.7.1)
+  rubocop-rspec (3.12.0)
+  ruby-progressbar (1.13.0)
+  tsort (0.2.0)
+  unicode-display_width (3.3.0)
+  unicode-emoji (4.3.0)
+  zeitwerk (2.8.4) sha256=f400b6ff8361e23f594b17853d8a122a18a48666c8e7f68213db426b3b2681d2
+
+BUNDLED WITH
+  4.1.4

@@ -48,6 +48,11 @@ RSpec.describe Gempilot::CLI::GemScaffold do
     it "ignores the installed rbs collection" do
       expect(File.readlines("test_gem/.gitignore", chomp: true)).to include("/.gem_rbs_collection/")
     end
+
+    # rbs_collection.lock.yaml is resolved from Gemfile.lock, so both are committed.
+    it "tracks Gemfile.lock" do
+      expect(File.readlines("test_gem/.gitignore", chomp: true)).not_to include("Gemfile.lock")
+    end
   end
 
   describe "generated bin/setup" do
