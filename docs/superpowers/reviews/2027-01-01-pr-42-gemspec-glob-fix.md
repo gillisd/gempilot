@@ -100,3 +100,23 @@ The PR description also says removing `chdir: __dir__` fails a spec. That is tru
 2. Fix the four important items, and add `File::FNM_DOTMATCH`.
 3. Correct the PR description.
 4. Run the full `bundle exec rake`, then push to #42.
+
+## Resolution
+
+Fixed on `gemspec-glob-fix` after this review. The full `bundle exec rake` passes: 103 runs and 748 examples with 0 failures, and RuboCop is clean.
+
+| Finding | Fix | Test |
+| --- | --- | --- |
+| Missing tracked files dropped quietly | Git's list passes through the allowlist unchanged, so RubyGems refuses a missing file. Only the glob drops directories. Path handling uses `Pathname`: `Pathname(__dir__)`, `#glob`, `#directory?`, `#relative_path_from`, and `#descend` for the top-level part. | "lists a tracked file that is missing, so the build refuses it", in both specs |
+| gempilot's gemspec untested for the fixed bug | `spec/gemspec_spec.rb` has git contexts: every file tracked, and no runtime files tracked | "ships nothing untracked"; "ships the same files when loaded from another directory" fails if `chdir: root` is removed |
+| No prefix-boundary test | Fixtures include `signing_key.pem`, `data.txt`, `lib.rb`, `libfoo/x.rb`, `examples/demo.rb` and `README.md.bak`. The `#descend` check compares whole top-level names. | A `start_with?(path)` check fails 5 examples |
+| Helper swallowed warnings | A successful load passes captured warnings to stderr; a failed load puts them in the error | Checked by hand with a warning gemspec and a raising gemspec |
+| Comments said more than the code | New template comment, `CLAUDE.md` and README lines, and the helper's RDoc describe the actual rules | n/a |
+| Dotfiles (decision) | The glob uses `File::FNM_DOTMATCH`, so both sources ship `data/templates/new/.keep` | The no-git examples expect the dotfiles |
+
+Two changes came out of the fixes:
+
+- **Conditional `require "pathname"` in the template.** Generated gems may target a Ruby before 4.0, where `Pathname` is not core, so the template writes the require only for those. On Ruby 4 RuboCop flags it as redundant (`Lint/RedundantRequireStatement`), and the e2e suite caught that. `gempilot.gemspec` needs no require, since gempilot itself requires Ruby 4.0. Tested by "the pathname require" examples.
+- **Legacy test.** `test_gemspec_has_glob_fallback` checked the template for `Dir.glob`. It now checks for `.glob(`, because the change made the old assertion wrong. The RSpec examples cover the fallback's behaviour.
+
+The other two decisions stand as recommended: a missing `README.md` or `LICENSE.txt` with no git repo is left out, and a repo that tracks no runtime files builds an empty gem.

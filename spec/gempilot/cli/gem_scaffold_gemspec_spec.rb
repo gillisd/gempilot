@@ -8,7 +8,13 @@ RSpec.describe Gempilot::CLI::GemScaffold do
   let(:command) { described_class.new(stdout: StringIO.new) }
   let(:exe) { "--no-exe" }
   let(:files) { gemspec_files("test_gem/test_gem.gemspec") }
-  let(:runtime_files) { ["LICENSE.txt", "README.md", "lib/test_gem.rb", "lib/test_gem/version.rb"] }
+  let(:runtime_files) do
+    ["LICENSE.txt", "README.md", "lib/test_gem.rb", "lib/test_gem/.settings.yml", "lib/test_gem/version.rb"]
+  end
+  let(:development_files) do
+    ["CLAUDE.md", "docs/plan.md", ".claude/memory/x.md", "issues.rec",
+     "signing_key.pem", "lib.rb", "libfoo/x.rb", "examples/demo.rb", "README.md.bak"]
+  end
 
   before do
     command.main([
@@ -16,7 +22,7 @@ RSpec.describe Gempilot::CLI::GemScaffold do
                    "--summary", "A test gem", "--ruby-version", "3.4.8",
                    "--test", "minitest", exe, "--no-git", "test_gem"
                  ])
-    ["CLAUDE.md", "docs/plan.md", ".claude/memory/x.md", "issues.rec"].each { write_file("test_gem/#{it}") }
+    [*development_files, "lib/test_gem/.settings.yml"].each { write_file("test_gem/#{it}") }
   end
 
   def git(*args, chdir:)
@@ -32,6 +38,11 @@ RSpec.describe Gempilot::CLI::GemScaffold do
 
     it "ships only tracked runtime files" do
       expect(files).to eq(runtime_files)
+    end
+
+    it "lists a tracked file that is missing, so the build refuses it" do
+      File.delete("test_gem/lib/test_gem.rb")
+      expect(files).to include("lib/test_gem.rb")
     end
 
     it "declares no executables without exe/" do
@@ -82,6 +93,31 @@ RSpec.describe Gempilot::CLI::GemScaffold do
 
     it "lists the same paths when loaded from the repository root" do
       expect(gemspec_files("test_gem/test_gem.gemspec", from: ".")).to eq(runtime_files)
+    end
+  end
+
+  describe "the pathname require" do
+    def gemspec_source
+      File.read("test_gem/test_gem.gemspec")
+    end
+
+    it "is written for a Ruby before 4.0, where Pathname is not core" do
+      expect(gemspec_source).to start_with(%(require "pathname"\n))
+    end
+
+    context "with Ruby 4.0 or later" do
+      before do
+        FileUtils.rm_rf("test_gem")
+        command.main([
+                       "--author", "Test Author", "--email", "test@example.com",
+                       "--summary", "A test gem", "--ruby-version", "4.0.0",
+                       "--test", "minitest", "--no-exe", "--no-git", "test_gem"
+                     ])
+      end
+
+      it "is left out" do
+        expect(gemspec_source).not_to include(%(require "pathname"))
+      end
     end
   end
 

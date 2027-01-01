@@ -13,14 +13,15 @@ Gem::Specification.new do |spec|
   spec.metadata["homepage_uri"] = spec.homepage
 
   runtime_paths = ["lib", "exe", "sig", "data", "README.md", "LICENSE.txt"]
-  files = IO.popen(["git", "ls-files", "-z"], chdir: __dir__, err: IO::NULL) { |ls|
+  root = Pathname(__dir__)
+  files = IO.popen(["git", "ls-files", "-z"], chdir: root, err: IO::NULL) { |ls|
     ls.readlines("\x0", chomp: true)
   }
-  files = Dir.glob("**/*", base: __dir__) if files.empty?
-  spec.files = files.select do |f|
-    runtime_paths.any? { |path| f == path || f.start_with?("#{path}/") } &&
-      File.file?(File.join(__dir__, f))
+  if files.empty?
+    globbed = root.glob("**/*", File::FNM_DOTMATCH).reject(&:directory?)
+    files = globbed.map { |path| path.relative_path_from(root).to_s }
   end
+  spec.files = files.select { |f| runtime_paths.include?(Pathname(f).descend.first.to_s) }
   spec.bindir = "exe"
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
