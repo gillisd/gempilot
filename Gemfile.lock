@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    gempilot (0.4.2)
+    gempilot (0.5.0)
       command_kit
       prism
       rake
@@ -154,12 +154,13 @@ CHECKSUMS
   ast (2.4.3)
   benchmark (0.5.0)
   builder (3.3.0)
+  bundler (4.1.4) sha256=06422046a19bb67b046795d744a662f01d03a7c5e8ef44afbc3431f31c8dee2f
   command_kit (0.6.0)
   debug (1.13.3)
   diff-lcs (1.6.2)
   drb (2.3.2)
   erb (6.1.0)
-  gempilot (0.4.2)
+  gempilot (0.5.0)
   io-console (0.9.6)
   irb (1.19.0)
   json (3.3.2)
